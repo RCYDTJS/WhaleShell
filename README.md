@@ -3,7 +3,7 @@
 基于 AIDE Pro 开发的安卓文件管理工具，
 用于查看文件变化
 
-**用户协议、立即更新、显示正确的版本号，以上这些功能将在下星期完成**
+**用户协议、检查更新按钮、软件内告诉用户本次更新内容，以上这些功能将在下星期完成**
 
 An Android file management tool developed based on AIDE Pro.Used to view file changes
 
