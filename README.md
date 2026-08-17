@@ -6,4 +6,6 @@
 **用户协议、检查更新按钮、软件内告诉用户本次更新内容，以上这些功能将在下星期完成**
 
 
-![screenshot_20260816_142925_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/0734cb9f-6248-4671-a900-0ce3c7e96d88/screenshot_20260816_142925_com.DR.RF.jpg 'screenshot_20260816_142925_com.DR.RF.jpg')
+![screenshot_20260817_171210_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/dafe387d-2e2c-4598-a2b5-793284d898d1/screenshot_20260817_171210_com.DR.RF.jpg 'screenshot_20260817_171210_com.DR.RF.jpg')
+
+![screenshot_20260817_171212_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/4a4315f7-f8dd-4a77-8ec6-00b41ed215bd/screenshot_20260817_171212_com.DR.RF.jpg 'screenshot_20260817_171212_com.DR.RF.jpg')
