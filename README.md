@@ -6,7 +6,7 @@
 **用户协议、软件内告诉用户本次更新内容，以上这些功能将在这个星期完成**
 
 
-![screenshot_20260818_170105_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/9ee1e388-6989-46e7-b933-92540f23cc08/screenshot_20260818_170105_com.DR.RF.jpg 'screenshot_20260818_170105_com.DR.RF.jpg')
+![screenshot_20260818_171414_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/87fe4ec2-db3a-4a5e-9adb-04d14affcf0a/screenshot_20260818_171414_com.DR.RF.jpg 'screenshot_20260818_171414_com.DR.RF.jpg')
 
 
 **这是这个月和下个月将要更新的部分内容**
