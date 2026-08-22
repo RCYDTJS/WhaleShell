@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+            android:id="@+id/menu_mark"
+                    android:title="标记" />
+                        <item
+                                android:id="@+id/menu_close_mark"
+                                        android:title="清除状态" />
+                                            <item
+                                                    android:id="@+id/menu_protect"
+                                                            android:title="保护" />
+                                                                <item
+                                                                        android:id="@+id/menu_unprotect"
+                                                                                android:title="解除保护" />
+                                                                                    <item
+                                                                                            android:id="@+id/menu_delete_mark"
+                                                                                                    android:title="删除标记" />
+                                                                                                    </menu>
+                                                                                                    
