@@ -3,14 +3,33 @@
 基于 AIDE Pro 开发的安卓文件管理工具，
 用于查看文件变化
 
+1.操作：
+
+      1.长按文件可标记，如果标记文件被删除、修改、恢复，都会发消息提醒
+      2.在根目录下返回上一层会导致列表变空，退出重进即可恢复，未来将会修复bug
+      
+      
+2.帮助：
+      
+      1.需要开启所有文件访问权限：检查文件变化
+      2.需要开启应用自启动：为保证标记/被保护文件变化时实时通知
+      3.需要锁在后台：实时检查文件变化
+      
+      
+ 3.缺开发者
+     
+     1.缺开发者：面对一些不知道怎么写的添加功能 与 不会修的bug
+     2.只能请求感兴趣的开发者一起写：在项目讨论中可以说一下
+     3.门槛：只需要感兴趣行（哪怕是小白）也行
+
 ![screenshot_20260819_164942_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/6438cec6-3718-4fe5-b7c9-b2229170b1ee/screenshot_20260819_164942_com.DR.RF.jpg 'screenshot_20260819_164942_com.DR.RF.jpg')
 
 ![screenshot_20260819_165153_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/4cfc6665-bbb9-49e3-8e72-feb694eadde5/screenshot_20260819_165153_com.DR.RF.jpg 'screenshot_20260819_165153_com.DR.RF.jpg')
 
 
 
-**这是这个月和下个月将要更新的部分内容**
+**这是未来将要更新的部分内容**
 
 如下：
 
-![screenshot_20260819_165142_bin.mt.plus.canary.png](https://raw.gitcode.com/user-images/assets/10556968/a27d1b50-eff0-431d-aadd-5f04afbb69d0/screenshot_20260819_165142_bin.mt.plus.canary.png 'screenshot_20260819_165142_bin.mt.plus.canary.png')
+![screenshot_20260822_173642_bin.mt.plus.canary.png](https://raw.gitcode.com/user-images/assets/10556968/44dfca20-071f-41f1-83dc-bc040d1f42a7/screenshot_20260822_173642_bin.mt.plus.canary.png 'screenshot_20260822_173642_bin.mt.plus.canary.png')
