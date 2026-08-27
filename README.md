@@ -36,4 +36,4 @@
 
 如下：
 
-![screenshot_20260822_173642_bin.mt.plus.canary.png](https://raw.gitcode.com/user-images/assets/10556968/44dfca20-071f-41f1-83dc-bc040d1f42a7/screenshot_20260822_173642_bin.mt.plus.canary.png 'screenshot_20260822_173642_bin.mt.plus.canary.png')
+![screenshot_20260827_180656_bin.mt.plus.canary.png](https://raw.gitcode.com/user-images/assets/10556968/f159eb74-fbc8-406b-adaf-90ebed142da8/screenshot_20260827_180656_bin.mt.plus.canary.png 'screenshot_20260827_180656_bin.mt.plus.canary.png')
