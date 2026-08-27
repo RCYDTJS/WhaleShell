@@ -29,8 +29,7 @@
 
 ![screenshot_20260819_164942_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/6438cec6-3718-4fe5-b7c9-b2229170b1ee/screenshot_20260819_164942_com.DR.RF.jpg 'screenshot_20260819_164942_com.DR.RF.jpg')
 
-![screenshot_20260819_165153_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/4cfc6665-bbb9-49e3-8e72-feb694eadde5/screenshot_20260819_165153_com.DR.RF.jpg 'screenshot_20260819_165153_com.DR.RF.jpg')
-
+![screenshot_20260827_174009_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/acd6827a-a222-43c7-be64-97165cb10889/screenshot_20260827_174009_com.DR.RF.jpg 'screenshot_20260827_174009_com.DR.RF.jpg')
 
 
 **这是未来将要更新的部分内容**
