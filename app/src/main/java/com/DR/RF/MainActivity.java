@@ -1,0 +1,1007 @@
+package com.DR.RF;
+
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.Manifest;
+import android.net.Uri;
+import android.os.AsyncTask;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+import androidx.core.view.GravityCompat;
+import androidx.documentfile.provider.DocumentFile;
+import androidx.drawerlayout.widget.DrawerLayout;
+
+import com.google.android.material.navigation.NavigationView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.Uri;
+import android.widget.ImageView;
+import android.widget.ScrollView;
+import android.widget.PopupMenu;
+import android.view.Menu;
+import android.view.MenuItem;
+import java.util.HashSet;
+import java.util.Set;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+
+public class MainActivity extends AppCompatActivity {
+
+    // 文件浏览器
+    private ListView fileListView;
+    private ArrayAdapter<String> fileAdapter;
+    private ArrayList<String> fileList = new ArrayList<>();
+    private File currentDir;
+
+    // 变化检测
+    private ListView changeListView;
+    private ArrayAdapter<String> changeAdapter;
+    private ArrayList<String> changeList = new ArrayList<>();
+    private FileScanner scanner;
+    private Map<String, FileInfo> previousState;
+
+    // SAF 授权
+    private static final int REQUEST_CODE_SAF_TREE = 1000;
+        private Uri savedTreeUri;
+        private static final int REQUEST_CODE_MANAGE_STORAGE = 2001;
+        private BroadcastReceiver bgReceiver = new BroadcastReceiver() {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if ("ACTION_BG_UPDATED".equals(intent.getAction())) {
+            loadBackgroundImage();
+        }
+    }
+};
+
+    @Override
+protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    setContentView(R.layout.activity_main);
+
+    SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
+    boolean hasAgreed = prefs.getBoolean("user_agreed", false);
+
+    if (!hasAgreed) {
+        showUserAgreementDialog();
+    } else {
+        initAfterAgreement();
+    }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+                }
+        }
+        
+    // 注册广播接收器（无论是否同意协议，都需要监听背景图更新）
+    IntentFilter filter = new IntentFilter("ACTION_BG_UPDATED");
+    registerReceiver(bgReceiver, filter);
+}
+
+    private void initAfterAgreement() {
+    // 加载背景图
+    loadBackgroundImage();
+
+    // 检查更新
+    checkForUpdates();
+
+    // 初始化抽屉
+    initDrawer();
+
+    // 初始化变化检测列表
+    changeListView = findViewById(R.id.change_list_view);
+    if (changeListView != null) {
+        changeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, changeList);
+        changeListView.setAdapter(changeAdapter);
+    }
+
+
+
+    // 初始化文件浏览器
+fileListView = findViewById(R.id.file_list);
+if (fileListView != null) {
+    fileAdapter = new FileAdapter(this, fileList, currentDir);
+    fileListView.setAdapter(fileAdapter);
+
+    fileListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+        @Override
+        public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+            String fileName = fileList.get(position);
+            File selected = new File(currentDir, fileName);
+            if (selected.isDirectory()) {
+                currentDir = selected;
+                loadDirectory(currentDir);
+            } else {
+                checkFileStatus(selected);
+            }
+        }
+    });
+        fileListView.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+                        @Override
+                        public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                                String fileName = fileList.get(position);
+                                File selected = new File(currentDir, fileName);
+                                showPopupMenu(view, selected, position);
+                                return true;
+                        }
+                });
+    
+}
+
+    // 返回上级按钮
+    Button btnParent = findViewById(R.id.btn_parent);
+    if (btnParent != null) {
+        btnParent.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (currentDir == null) {
+                    Toast.makeText(MainActivity.this, "未初始化目录", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                File parent = currentDir.getParentFile();
+                if (parent != null) {
+                    currentDir = parent;
+                    loadDirectory(currentDir);
+                } else {
+                    Toast.makeText(MainActivity.this, "已是根目录，若列表显示空白重进即可", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    // 恢复 SAF 权限
+    String savedUri = getSharedPreferences("saf", MODE_PRIVATE).getString("tree_uri", null);
+    if (savedUri != null) {
+        savedTreeUri = Uri.parse(savedUri);
+    }
+
+    // 启动监控服务
+    if (!isServiceRunning(DirectoryMonitorService.class)) {
+        Intent serviceIntent = new Intent(this, DirectoryMonitorService.class);
+        startService(serviceIntent);
+    }
+
+    // 处理 MANAGE_EXTERNAL_STORAGE 权限
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (!Environment.isExternalStorageManager()) {
+            Toast.makeText(this, "需要开启「所有文件访问权限」才能监控根目录", Toast.LENGTH_LONG).show();
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+            Uri uri = Uri.fromParts("package", getPackageName(), null);
+            intent.setData(uri);
+            startActivity(intent);
+        } else {
+            if (!isServiceRunning(DirectoryMonitorService.class)) {
+                startService(new Intent(this, DirectoryMonitorService.class));
+            }
+        }
+    } else {
+        if (!isServiceRunning(DirectoryMonitorService.class)) {
+            startService(new Intent(this, DirectoryMonitorService.class));
+        }
+    }
+
+    // 加载日志（可选）
+    loadLogsFromFile();
+
+    // 初始化扫描器并自动扫描
+    scanner = new FileScanner(getFilesDir());
+    performScan();
+    
+    handleStoragePermissionAndLoadDirectory();
+}
+                    
+        private void showUserAgreementDialog() {
+                AlertDialog.Builder builder = new AlertDialog.Builder(this);
+                builder.setTitle("用户协议");
+
+                // 创建可滚动的 TextView 显示协议内容
+                TextView textView = new TextView(this);
+                textView.setText(getString(R.string.user_agreement_content));
+                textView.setPadding(40, 20, 40, 20);
+                textView.setTextSize(14);
+                textView.setTextIsSelectable(true);
+
+                // 将 TextView 放入 ScrollView
+                ScrollView scrollView = new ScrollView(this);
+                scrollView.addView(textView);
+                scrollView.setPadding(20, 20, 20, 20);
+
+                builder.setView(scrollView);
+                builder.setCancelable(false); // 不允许点击外部关闭
+                builder.setPositiveButton("同意", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                        getSharedPreferences("settings", MODE_PRIVATE)
+                                                .edit()
+                                                .putBoolean("user_agreed", true)
+                                                .apply();
+                                        // 同意后初始化应用
+                                        initAfterAgreement();
+                                        dialog.dismiss();
+                                }
+                        });
+                builder.setNegativeButton("不同意", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                        // 用户不同意，退出应用
+                                        finish();
+                                        System.exit(0);
+                                }
+                        });
+
+                builder.show();
+        }
+        
+        private void handleStoragePermissionAndLoadDirectory() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (!Environment.isExternalStorageManager()) {
+            // 权限未授予：显示提示，引导用户授权
+            Toast.makeText(this, "需要「所有文件访问权限」才能显示文件列表", Toast.LENGTH_LONG).show();
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+            Uri uri = Uri.fromParts("package", getPackageName(), null);
+            intent.setData(uri);
+            startActivityForResult(intent, REQUEST_CODE_MANAGE_STORAGE); // 注意这个请求码
+            return;
+        }
+    }
+    // 权限已授予，加载目录
+    currentDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+    loadDirectory(currentDir);
+}
+        
+        private void loadBackgroundImage() {
+                try {
+                        String savedBgUri = getSharedPreferences("settings", MODE_PRIVATE)
+                                .getString("bg_uri", null);
+                        if (savedBgUri != null && !savedBgUri.isEmpty()) {
+                                Uri uri = Uri.parse(savedBgUri);
+                                ImageView bgImage = findViewById(R.id.bg_image);
+                                if (bgImage != null) {
+                                        bgImage.setImageURI(uri);
+                                }
+                        }
+                } catch (Exception e) {
+                        Toast.makeText(this, "加载背景图方法被调用", Toast.LENGTH_SHORT).show();
+                        // 如果图片加载失败，忽略即可
+                }
+        }
+        
+    /**
+     * 初始化侧边抽屉菜单
+     */
+    private void initDrawer() {
+        final DrawerLayout drawerLayout = findViewById(R.id.drawer_layout);
+        NavigationView navView = findViewById(R.id.nav_view);
+
+        Toolbar toolbar = findViewById(R.id.toolbar);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setHomeAsUpIndicator(R.drawable.ic_menu);
+        }
+
+        navView.setNavigationItemSelectedListener(new NavigationView.OnNavigationItemSelectedListener() {
+            @Override
+            public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+                int id = item.getItemId();
+                if (id == R.id.nav_scan) {
+                    performScan();
+                } else if (id == R.id.nav_authorize) {
+                    requestSafPermission();
+                } else if (id == R.id.nav_update) {
+                    checkForUpdates();
+                } else if (id == R.id.nav_process) {
+                    // 打开进程管理（待实现）
+                    Toast.makeText(MainActivity.this, "进程管理开发中", Toast.LENGTH_SHORT).show();
+                } else if (id == R.id.nav_tutorial) {
+                     showTutorialDialog();
+                }else if (id == R.id.nav_settings) {
+                
+                     startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+                }else if (id == R.id.nav_about) {
+                    Toast.makeText(MainActivity.this, "关于", Toast.LENGTH_SHORT).show();
+                    startActivity(new Intent(MainActivity.this, AboutActivity.class));
+                }
+                drawerLayout.closeDrawers();
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == android.R.id.home) {
+            DrawerLayout drawerLayout = findViewById(R.id.drawer_layout);
+            if (drawerLayout != null) {
+                drawerLayout.openDrawer(GravityCompat.START);
+            }
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    // ===================== 文件浏览器方法 =====================
+
+private void loadDirectory(File dir) {
+
+    boolean zeroWidthEnabled = getSharedPreferences("settings", MODE_PRIVATE)
+            .getBoolean("zero_width_enabled", false);
+
+    if (dir != null) {
+        String path = dir.getAbsolutePath();
+        if (zeroWidthEnabled && path.contains("Android/data")) {
+            path = path.replace("Android/data", "Android/\u200Bdata");
+        } else if (zeroWidthEnabled && path.contains("Android/obb")) {
+            // 修正了原代码的逻辑漏洞：原代码在 zeroWidthEnabled 为 false 时也会替换 obb
+            path = path.replace("Android/obb", "Android/\u200Bobb");
+        }
+        dir = new File(path);
+    }
+
+    if (dir == null || !dir.exists() || !dir.isDirectory()) {
+        Toast.makeText(this, "无法访问该目录", Toast.LENGTH_SHORT).show();
+        return;
+    }
+
+    fileList.clear();
+    File[] files = dir.listFiles();
+    if (files != null) {
+        for (File file : files) {
+            fileList.add(file.getName());
+        }
+    }
+
+    if (fileAdapter != null) {
+        if (fileAdapter instanceof FileAdapter) { // 如果你以后用别的 Adapter，这里可能需要泛型
+            ((FileAdapter) fileAdapter).updateCurrentDir(dir);
+        }
+        fileAdapter.notifyDataSetChanged();
+    }
+}
+
+    private void checkFileStatus(File file) {
+        if (!file.exists()) {
+            Toast.makeText(this, "文件已被删除", Toast.LENGTH_SHORT).show();
+            loadDirectory(currentDir);
+            return;
+        }
+        String msg = "文件存在\n";
+        msg += "大小: " + file.length() + "B\n";
+        msg += "修改时间: " + new Date(file.lastModified()).toString();
+        new AlertDialog.Builder(this)
+                .setTitle("文件状态")
+                .setMessage(msg)
+                .setPositiveButton("确定", null)
+                .show();
+    }
+
+        private void showPopupMenu(View view, final File file, final int position) {
+                // 创建 PopupMenu
+                PopupMenu popup = new PopupMenu(this, view);
+                popup.inflate(R.menu.file_context_menu);
+                popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+                                @Override
+                                public boolean onMenuItemClick(MenuItem item) {
+                                        String path = file.getAbsolutePath();
+                                        SharedPreferences prefs = getSharedPreferences("file_status", MODE_PRIVATE);
+                                        SharedPreferences.Editor editor = prefs.edit();
+
+                                        int id = item.getItemId();
+                                        if (id == R.id.menu_mark) {
+                                                // 标记
+                                                editor.putStringSet("marked_files", addToSet(prefs.getStringSet("marked_files", new HashSet<>()), path));
+                                                editor.apply();
+                                                Toast.makeText(MainActivity.this, "已标记: " + file.getName(), Toast.LENGTH_SHORT).show();
+                                                return true;
+                                             } else if (id == R.id.menu_close_mark) {
+                                                // 清除状态：删除标记 + 解除保护
+                                            Set<String> markedSet = prefs.getStringSet("marked_files", new HashSet<>());
+                                             Set<String> protectedSet = prefs.getStringSet("protected_files", new HashSet<>());
+                                                 markedSet.remove(path);
+                                                 protectedSet.remove(path);
+                                                  editor.putStringSet("marked_files", markedSet);
+                                                   editor.putStringSet("protected_files", protectedSet);
+                                                editor.apply();
+                                                Toast.makeText(MainActivity.this, "已清除文件状态: " + file.getName(), Toast.LENGTH_SHORT).show();
+                                                    return true;
+                                         } else if (id == R.id.menu_protect) {
+    Set<String> protectedSet = prefs.getStringSet("protected_files", new HashSet<>());
+    protectedSet = new HashSet<>(protectedSet);
+    protectedSet.add(path);
+    prefs.edit().putStringSet("protected_files", protectedSet).apply();
+
+    // 创建备份
+    createBackup(file);
+
+    // ✅ 发送广播通知服务更新状态
+    Intent intent = new Intent("ACTION_ADD_PROTECTED_STATE");
+    intent.putExtra("file_path", path);
+    sendBroadcast(intent);
+
+    Toast.makeText(MainActivity.this, "已保护: " + file.getName(), Toast.LENGTH_SHORT).show();
+    return true;
+
+} else if (id == R.id.menu_unprotect) {
+    if (file == null) {
+        Toast.makeText(MainActivity.this, "文件对象为空", Toast.LENGTH_SHORT).show();
+        return true;
+    }
+
+    // 1. 从 SharedPreferences 移除保护状态
+    
+    Set<String> protectedSet = prefs.getStringSet("protected_files", new HashSet<>());
+    protectedSet = new HashSet<>(protectedSet);
+    protectedSet.remove(path);
+    prefs.edit().putStringSet("protected_files", protectedSet).apply();
+
+    // 2. 删除备份文件
+    File backupDir = new File(getExternalFilesDir(null), "backup");
+    File backup = new File(backupDir, file.getName() + ".backup");
+    if (backup.exists()) {
+        boolean deleted = backup.delete();
+        // 使用 Toast 提示，而不是 writeLog
+        Toast.makeText(MainActivity.this, "备份文件已" + (deleted ? "删除" : "删除失败"), Toast.LENGTH_SHORT).show();
+    }
+
+    // 3. 重启服务以刷新 previousStates
+    stopService(new Intent(MainActivity.this, DirectoryMonitorService.class));
+    startService(new Intent(MainActivity.this, DirectoryMonitorService.class));
+
+    Toast.makeText(MainActivity.this, "已解除保护: " + file.getName(), Toast.LENGTH_SHORT).show();
+    return true;
+}else if (id == R.id.menu_delete_mark) {
+                                                // 删除标记
+                                                editor.putStringSet("marked_files", removeFromSet(prefs.getStringSet("marked_files", new HashSet<>()), path));
+                                                editor.apply();
+                                                Toast.makeText(MainActivity.this, "已删除标记: " + file.getName(), Toast.LENGTH_SHORT).show();
+                                                return true;
+                                        }
+                                        return false;
+                                }
+
+                                
+                                private void writeErrorLog(String tag, Exception e) {
+                                        try {
+                                                File logFile = new File(getExternalFilesDir(null), "error_log.txt");
+                                                FileOutputStream fos = new FileOutputStream(logFile, true);
+                                                OutputStreamWriter writer = new OutputStreamWriter(fos);
+                                                writer.write("=== " + tag + " ===\n");
+                                                writer.write("时间: " + new Date().toString() + "\n");
+                                                writer.write("异常: " + e.toString() + "\n");
+                                                for (StackTraceElement elem : e.getStackTrace()) {
+                                                        writer.write("  at " + elem.toString() + "\n");
+                                                }
+                                                writer.write("\n");
+                                                writer.close();
+                                                fos.close();
+                                        } catch (Exception ex) {
+                                                ex.printStackTrace();
+                                        }
+                                }
+                                private File getBackupFile(File file) {
+                                        return null;
+                                }
+
+                                private void createBackup(File file) {
+                                }
+                        });
+
+                // 动态控制菜单项可见性
+                Menu menu = popup.getMenu();
+                String path = file.getAbsolutePath();
+                Set<String> markedSet = getSharedPreferences("file_status", MODE_PRIVATE)
+                        .getStringSet("marked_files", new HashSet<>());
+                Set<String> protectedSet = getSharedPreferences("file_status", MODE_PRIVATE)
+                        .getStringSet("protected_files", new HashSet<>());
+
+                boolean isMarked = markedSet.contains(path);
+                boolean isProtected = protectedSet.contains(path);
+
+                menu.findItem(R.id.menu_close_mark).setVisible(isMarked || isProtected);
+                menu.findItem(R.id.menu_unprotect).setVisible(isProtected);
+                menu.findItem(R.id.menu_delete_mark).setVisible(isMarked);
+
+                popup.show();
+        }
+        private Set<String> addToSet(Set<String> set, String value) {
+                Set<String> newSet = new HashSet<>(set);
+                newSet.add(value);
+                return newSet;
+        }
+
+        private Set<String> removeFromSet(Set<String> set, String value) {
+                Set<String> newSet = new HashSet<>(set);
+                newSet.remove(value);
+                return newSet;
+        }
+        
+    // ===================== 变化检测方法 =====================
+
+    private void performScan() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!Environment.isExternalStorageManager()) {
+                Toast.makeText(this, "需要授权「所有文件访问权限」", Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                Uri uri = Uri.fromParts("package", getPackageName(), null);
+                intent.setData(uri);
+                startActivity(intent);
+                return;
+            }
+        }
+        new ScanTask().execute();
+    }
+
+    private class ScanTask extends AsyncTask<Void, Void, List<ChangeEntry>> {
+        @Override
+        protected void onPreExecute() {
+            changeList.clear();
+            changeList.add("正在扫描...(首次扫描约170s，之后扫描约111s)");
+            changeAdapter.notifyDataSetChanged();
+        }
+
+        @Override
+        protected List<ChangeEntry> doInBackground(Void... voids) {
+            previousState = scanner.loadState();
+            Map<String, FileInfo> currentState = scanner.scan();
+            List<ChangeEntry> changes = scanner.compareMaps(previousState, currentState);
+            scanner.saveState(currentState);
+            return changes;
+        }
+
+        @Override
+        protected void onPostExecute(List<ChangeEntry> changes) {
+            changeList.clear();
+            if (changes == null || changes.isEmpty()) {
+                changeList.add("没有发现变化");
+            } else {
+                for (ChangeEntry entry : changes) {
+                    String sizeStr = entry.info != null ? formatSize(entry.info.size) : "未知";
+                    String timeStr = entry.info != null ? formatTime(entry.info.lastModified) : "未知";
+                    changeList.add(entry.type + " | " + entry.path + " | " + sizeStr + " | " + timeStr);
+                }
+            }
+            changeAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private String formatSize(long size) {
+        if (size < 1024) return size + "B";
+        if (size < 1024 * 1024) return (size / 1024) + "KB";
+        return (size / (1024 * 1024)) + "MB";
+    }
+
+    private String formatTime(long time) {
+        java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault());
+        return sdf.format(new java.util.Date(time));
+    }
+
+    // ===================== SAF 授权方法 =====================
+
+    private void requestSafPermission() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try {
+            Uri initialUri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3A");
+            intent.putExtra("android.provider.extra.INITIAL_URI", initialUri);
+        } catch (Exception e) {
+            // 忽略
+        }
+        startActivityForResult(intent, REQUEST_CODE_SAF_TREE);
+    }
+
+    
+    
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode == REQUEST_CODE_MANAGE_STORAGE) {
+        // 用户从设置页面返回，重新检查权限
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (Environment.isExternalStorageManager()) {
+                // 已授权，加载目录
+                currentDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                loadDirectory(currentDir);
+            } else {
+                Toast.makeText(this, "未授予权限，部分功能可能无法使用", Toast.LENGTH_LONG).show();
+            }
+        }
+        return;
+    }
+    // 其他原有处理...
+}
+    
+
+    private void testSafAccess(Uri treeUri) {
+        DocumentFile root = DocumentFile.fromTreeUri(this, treeUri);
+        if (root != null && root.exists() && root.isDirectory()) {
+            changeList.clear();
+            changeList.add("目录访问成功！");
+            changeList.add("路径: " + treeUri.toString());
+            DocumentFile[] files = root.listFiles();
+            int count = 0;
+            for (DocumentFile file : files) {
+                if (count++ > 20) break;
+                changeList.add(file.getName() + (file.isDirectory() ? " [目录]" : ""));
+            }
+            if (files.length > 20) {
+                changeList.add("... 还有 " + (files.length - 20) + " 项");
+            }
+            changeAdapter.notifyDataSetChanged();
+        } else {
+            Toast.makeText(this, "无法访问根目录", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ===================== 检查更新 =====================
+
+    private int compareVersions(String v1, String v2) {
+        String[] parts1 = v1.replace("v", "").split("\\.");
+        String[] parts2 = v2.split("\\.");
+        int len = Math.max(parts1.length, parts2.length);
+        for (int i = 0; i < len; i++) {
+            int num1 = i < parts1.length ? Integer.parseInt(parts1[i]) : 0;
+            int num2 = i < parts2.length ? Integer.parseInt(parts2[i]) : 0;
+            if (num1 != num2) {
+                return num1 - num2;
+            }
+        }
+        return 0;
+    }
+
+    private String getCurrentVersion() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            e.printStackTrace();
+            return "1.0";
+        }
+    }
+
+    private void checkForUpdates() {
+        new AsyncTask<Void, Void, String>() {
+            @Override
+            protected String doInBackground(Void... voids) {
+                try {
+                    java.net.URL url = new java.net.URL("https://api.gitcode.com/api/v5/repos/Fantasm_s/DR_File_Managent/releases/latest");
+                    java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(5000);
+
+                    BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(conn.getInputStream()));
+                    StringBuilder result = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        result.append(line);
+                    }
+                    reader.close();
+                    return result.toString();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    return null;
+                }
+            }
+
+            @Override
+            protected void onPostExecute(String result) {
+                if (result == null) {
+                    Toast.makeText(MainActivity.this, "检查更新失败，请检查网络", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                try {
+                    JSONObject json = new JSONObject(result);
+                    String latestVersion = json.getString("tag_name");
+                    String releaseNotes = json.getString("body");
+
+                    JSONArray assets = json.getJSONArray("assets");
+                    String downloadUrl = null;
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.getJSONObject(i);
+                        if ("attach".equals(asset.getString("type"))) {
+                            downloadUrl = asset.getString("browser_download_url");
+                            break;
+                        }
+                    }
+                    if (downloadUrl == null) return;
+
+                    final String finalDownloadUrl = downloadUrl;
+                    String currentVersion = getCurrentVersion();
+                    if (compareVersions(latestVersion, currentVersion) > 0) {
+                        showUpdateDialog(latestVersion, finalDownloadUrl, releaseNotes);
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        }.execute();
+    }
+
+    private void showUpdateDialog(String version, final String downloadUrl, String releaseNotes) {
+        new AlertDialog.Builder(this)
+                .setTitle("发现新版本 " + version)
+                .setMessage(releaseNotes)
+                .setPositiveButton("立即更新", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        downloadAndInstall(downloadUrl);
+                    }
+                })
+                .setNegativeButton("稍后", null)
+                .show();
+    }
+
+    private void downloadAndInstall(final String downloadUrl) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                MainActivity.this.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 200);
+                return;
+            }
+        }
+
+        Toast.makeText(MainActivity.this, "开始下载更新...", Toast.LENGTH_SHORT).show();
+        new AsyncTask<String, Integer, File>() {
+            @Override
+            protected File doInBackground(String... urls) {
+                try {
+                    java.net.URL url = new java.net.URL(urls[0]);
+                    java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(10000);
+                    int fileSize = conn.getContentLength();
+
+                    File downloadDir = getExternalFilesDir(null);
+                    if (downloadDir != null && !downloadDir.exists()) {
+                        downloadDir.mkdirs();
+                    }
+                    File apkFile = new File(downloadDir, "DR_File_Manager_update.apk");
+
+                    java.io.InputStream input = conn.getInputStream();
+                    java.io.FileOutputStream output = new java.io.FileOutputStream(apkFile);
+                    byte[] buffer = new byte[4096];
+                    int bytesRead;
+                    long totalRead = 0;
+                    while ((bytesRead = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, bytesRead);
+                        totalRead += bytesRead;
+                        publishProgress((int) (totalRead * 100 / fileSize));
+                    }
+                    output.close();
+                    input.close();
+                    conn.disconnect();
+                    return apkFile;
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    return null;
+                }
+            }
+ @Override
+            protected void onProgressUpdate(Integer... values) {
+                Toast.makeText(MainActivity.this, "下载中: " + values[0] + "%", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            protected void onPostExecute(File apkFile) {
+                if (apkFile == null || !apkFile.exists()) {
+                    Toast.makeText(MainActivity.this, "下载失败，请稍后重试", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Toast.makeText(MainActivity.this, "下载完成，正在准备安装...", Toast.LENGTH_SHORT).show();
+                installApk(apkFile);
+            }
+        }.execute(downloadUrl);
+    }
+    private void installApk(final File apkFile) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivityForResult(intent, 300);
+                return;
+            }
+        }
+
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(Uri.fromFile(apkFile), "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (apkFile.exists()) {
+                    boolean deleted = apkFile.delete();
+                    if (deleted) {
+                        Log.d("Update", "APK 已删除");
+                    }
+                }
+            }
+        }, 5000);
+    }
+      // ===================== 其他 =====================
+
+    private void loadLogsFromFile() {
+        // 可以根据需要实现
+    }
+
+  private void showTutorialDialog() {
+    AlertDialog.Builder builder = new AlertDialog.Builder(this);
+    builder.setTitle("📖 使用教程");
+
+    // 教程内容
+    String tutorial =
+        "【长按文件】\n" +
+        "弹出菜单，可选择：标记/保护等\n\n" +
+        
+        "【点击文件】\n"+
+        "可以查看文件状态\n\n"+
+        
+        "【标记】\n" +
+        "被标记的文件变化时会收到通知提醒\n\n" +
+
+        "【保护】\n" +
+        "被保护的文件被删除或修改时会自动恢复\n" +
+        "并收到通知提醒\n\n" +
+
+        "【清除状态】\n" +
+        "清除该文件的标记和保护状态\n\n" +
+
+        "【扫描变化】\n" +
+        "对比这次与上次扫描的结果列出有哪些新增文件\n"+
+        "扫描目录变化，首次约170秒\n" +
+        "首次扫描会把所有文件都算为新增文件\n"+
+        "之后约111秒\n\n" +
+
+        "【实验性功能】\n" +
+        "零宽字符漏洞绕过∝ 利用其他方法访问 Android/data/ 目录\n" +
+        "[暂不开放]零宽字符漏洞绕过β 利用其他方法访问 Android/data/ 目录\n\n"+
+        
+        " 因为学业原因，作者更新频率会很慢，为您带来不便请见谅";
+
+    // 创建可滚动的 TextView
+    TextView textView = new TextView(this);
+    textView.setText(tutorial);
+    textView.setPadding(40, 20, 40, 20);
+    textView.setTextSize(14);
+    textView.setTextIsSelectable(true);
+
+    ScrollView scrollView = new ScrollView(this);
+    scrollView.addView(textView);
+    scrollView.setPadding(20, 20, 20, 20);
+
+    builder.setView(scrollView);
+    builder.setPositiveButton("知道了", null);
+    builder.show();
+}
+
+        @Override
+protected void onResume() {
+    super.onResume();
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (Environment.isExternalStorageManager()) {
+            // 权限已授予，如果当前目录为空，重新加载
+            if (fileList.isEmpty() && currentDir != null) {
+                loadDirectory(currentDir);
+            }
+        }
+    }
+    // 原有的服务启动逻辑...
+}
+    
+
+    private boolean isServiceRunning(Class<?> serviceClass) {
+        ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        for (ActivityManager.RunningServiceInfo service : manager.getRunningServices(Integer.MAX_VALUE)) {
+            if (serviceClass.getName().equals(service.service.getClassName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+// ===================== 自定义适配器 =====================
+
+    private class FileAdapter extends ArrayAdapter<String> {
+        private Context context;
+        private List<String> fileNames;
+        private File currentDir;
+
+        public FileAdapter(Context context, List<String> fileNames, final File currentDir) {
+            super(context, android.R.layout.simple_list_item_1, fileNames);
+            this.context = context;
+            this.fileNames = fileNames;
+            this.currentDir = currentDir;
+            
+                fileListView.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+                                @Override
+                                public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                                        String fileName = fileList.get(position);
+                                        File selected = new File(currentDir, fileName);
+                                        showPopupMenu(view, selected, position);
+                                        return true;
+                                }
+
+                                
+                        });
+                        
+        }
+
+        public void updateCurrentDir(File newDir) {
+            this.currentDir = newDir;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            if (convertView == null) {
+                convertView = LayoutInflater.from(context).inflate(R.layout.list_item_file, parent, false);
+            }
+
+            String fileName = fileNames.get(position);
+            File file = new File(currentDir, fileName);
+
+            TextView textView = convertView.findViewById(R.id.file_name);
+            ImageView iconView = convertView.findViewById(R.id.icon);
+
+            textView.setText(fileName);
+
+            if (file.isDirectory()) {
+                iconView.setImageResource(R.drawable.ic_folder);
+            } else {
+                iconView.setImageResource(R.drawable.ic_file);
+            }
+
+// 检查是否受保护
+SharedPreferences prefs = context.getSharedPreferences("file_status", MODE_PRIVATE);
+Set<String> protectedSet = prefs.getStringSet("protected_files", new HashSet<>());
+String fullPath = file.getAbsolutePath();
+boolean isProtected = protectedSet.contains(fullPath);
+
+textView.setText(fileName + (isProtected ? " 🔒" : ""));
+            return convertView;
+        }
+    }
+    
+    
+}
