@@ -26,6 +26,11 @@
      1.缺开发者：面对一些不知道怎么写的添加功能 与 不会修的bug
      2.只能请求感兴趣的开发者一起写：在项目讨论中可以说一下
      3.门槛：只需要感兴趣行（哪怕是小白）也行
+     
+ 4.项目更新
+ 
+     1.每次更新该项目时，开发者都会将该项目设为个人，以及避免下载的文件不完整
+
 
 ![screenshot_20260819_164942_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/6438cec6-3718-4fe5-b7c9-b2229170b1ee/screenshot_20260819_164942_com.DR.RF.jpg 'screenshot_20260819_164942_com.DR.RF.jpg')
 
