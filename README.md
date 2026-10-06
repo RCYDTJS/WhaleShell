@@ -16,7 +16,7 @@ AIDE Pro的所有 构建&运行 仅开启“重新分配Dex”“使用D8方式�
 
    本项目是基于 VS Code 开发的
    
-   由AIDE Pro开发的请看[DR_File_Managent-AIDE Pro](https://gitcode.com/Fantasm_s/DR_File_Managent)
+   由AIDE Pro开发的请看[DR_File_Managent-VS_Code](https://gitcode.com/Fantasm_s/DR_File_Managent-VS_Code)
 
  2.操作：
 
