@@ -12,11 +12,12 @@
 AIDE Pro的所有 构建&运行 仅开启“重新分配Dex”“使用D8方式分配”“Java项目的安卓Api”选项。
 实验性功能仅开启使用D8构建Dex
 
+
 1.下载：
 
-   本项目是基于 VS Code 开发的
+   本项目是基于 AIDE Pro 开发的
    
-   由AIDE Pro开发的请看[DR_File_Managent-VS_Code](https://gitcode.com/Fantasm_s/DR_File_Managet-VS_Code)
+   由VS Code开发的请看[DR_File_Managent-VS_Code](https://gitcode.com/Fantasm_s/DR_File_Managet-VS_Code)
 
  2.操作：
 
@@ -41,6 +42,11 @@ AIDE Pro的所有 构建&运行 仅开启“重新分配Dex”“使用D8方式�
  
      1.每次更新该项目时，开发者都会将该项目设为个人，以及避免下载的文件不完整
      
+ 6.注意
+ 
+     1.首次进入软件会申请权限，授予即可
+     2.保护功能，不要用于保护重要文件
+     3.不要依赖任何功能
 
 ![screenshot_20260819_164942_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/6438cec6-3718-4fe5-b7c9-b2229170b1ee/screenshot_20260819_164942_com.DR.RF.jpg 'screenshot_20260819_164942_com.DR.RF.jpg')
 
