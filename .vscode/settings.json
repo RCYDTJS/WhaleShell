@@ -1,0 +1,14 @@
+{
+  // 这台机器系统级 JAVA_HOME 指向 JDK 26，AGP 不支持；本项目固定用 Temurin JDK 17
+  "java.import.gradle.java.home": "D:\\temurin-jdk-17\\jdk-17.0.20.1+1",
+  "java.import.gradle.wrapper.enabled": true,
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-17",
+      "path": "D:\\temurin-jdk-17\\jdk-17.0.20.1+1",
+      "default": true
+    }
+  ],
+  // 别用 WSL bash 跑这个工程（Windows 版 Android SDK 在 Linux 下用不了），默认开 PowerShell
+  "terminal.integrated.defaultProfile.windows": "PowerShell"
+}
