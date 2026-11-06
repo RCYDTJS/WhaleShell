@@ -1,9 +1,9 @@
 # DR_File_Managent
 
-**本项目是基于 AIDE Pro 开发的安卓文件管理工具，
+**本项目是基于 Android Studio 开发的安卓文件管理工具，
 可以查看文件变化和用户自己控制保护文件**
 
-      
+      由AIDE Pro开发的不能覆盖安装
       
 ## 开发者帮助
 #### 下载注意：
@@ -15,9 +15,9 @@ AIDE Pro的所有 构建&运行 仅开启“重新分配Dex”“使用D8方式�
 
 1.下载：
 
-   本项目是基于 AIDE Pro 开发的
+   本项目是基于 Android Studio 开发的
    
-   由VS Code开发的请看[DR_File_Managent-VS_Code](https://gitcode.com/Fantasm_s/DR_File_Managet-VS_Code)
+
 
  2.操作：
 
@@ -48,7 +48,7 @@ AIDE Pro的所有 构建&运行 仅开启“重新分配Dex”“使用D8方式�
      2.保护功能，不要用于保护重要文件
      3.不要依赖任何功能
 
-![screenshot_20260819_164942_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/6438cec6-3718-4fe5-b7c9-b2229170b1ee/screenshot_20260819_164942_com.DR.RF.jpg 'screenshot_20260819_164942_com.DR.RF.jpg')
+![01.jpg](https://raw.gitcode.com/user-images/assets/10556968/d58cbfa5-73a5-4f34-8009-9bc6bd35d081/01.jpg '01.jpg')
 
 ![screenshot_20260827_174009_com.DR.RF.jpg](https://raw.gitcode.com/user-images/assets/10556968/acd6827a-a222-43c7-be64-97165cb10889/screenshot_20260827_174009_com.DR.RF.jpg 'screenshot_20260827_174009_com.DR.RF.jpg')
 
@@ -57,4 +57,4 @@ AIDE Pro的所有 构建&运行 仅开启“重新分配Dex”“使用D8方式�
 
 如下：
 
-![screenshot_20260827_180656_bin.mt.plus.canary.png](https://raw.gitcode.com/user-images/assets/10556968/f159eb74-fbc8-406b-adaf-90ebed142da8/screenshot_20260827_180656_bin.mt.plus.canary.png 'screenshot_20260827_180656_bin.mt.plus.canary.png')
+![02.jpg](https://raw.gitcode.com/user-images/assets/10556968/cfdf5502-9eba-44aa-889a-66688d772dd0/02.jpg '02.jpg')
