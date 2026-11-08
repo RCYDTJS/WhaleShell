@@ -45,6 +45,7 @@ import com.DR.RF.filelogic.FileInfo;
 import com.DR.RF.filelogic.FileScanner;
 import com.DR.RF.page.AboutActivity;
 import com.DR.RF.page.SettingsActivity;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationView;
 
 import org.json.JSONArray;
@@ -83,6 +84,7 @@ public class MainActivity extends AppCompatActivity {
     private FileScanner scanner;
     private Map<String, FileInfo> previousState;
     private ProgressBar scanProgressBar;
+    private BottomNavigationView bottomNav;
 
     // SAF 授权
     private static final int REQUEST_CODE_SAF_TREE = 1000;
@@ -122,7 +124,15 @@ protected void onCreate(Bundle savedInstanceState) {
     // 注册广播接收器（无论是否同意协议，都需要监听背景图更新）
     IntentFilter filter = new IntentFilter("ACTION_BG_UPDATED");
     registerReceiver(bgReceiver, filter);
+
+    // 底部导航：文件 / Whale / 终端
+    setupBottomNav();
 }
+
+    private void setupBottomNav() {
+        bottomNav = findViewById(R.id.bottom_nav);
+        BottomNavHelper.setup(this, bottomNav, R.id.file_scan);
+    }
 
     private void initAfterAgreement() {
     // 加载背景图
@@ -995,6 +1005,10 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         @Override
 protected void onResume() {
     super.onResume();
+    // 从其它底部导航页面切回来时，恢复本页的选中状态
+    if (bottomNav != null) {
+        bottomNav.setSelectedItemId(R.id.file_scan);
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         if (Environment.isExternalStorageManager()) {
             // 权限已授予，如果当前目录为空，重新加载

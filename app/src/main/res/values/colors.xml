@@ -3,5 +3,6 @@
     <color name="colorPrimary">#00000000</color>
     <color name="colorPrimaryDark">#00FFFFFF</color>
     <color name="colorAccent">#FF9800</color>
+    <color name="app_launcher">#FAFAFA</color>
   
 </resources>

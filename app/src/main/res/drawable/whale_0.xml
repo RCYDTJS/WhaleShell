@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="77dp"
+    android:viewportWidth="420"
+    android:viewportHeight="300">
+
+    <!-- 背景海水（如果不需要背景可删除此 path） -->
+    <path
+        android:fillColor="#eaf6ff"
+        android:pathData="M0,0h420v300h-420z" />
+
+    <!-- 喷出的水花 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#5bb8e8"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M172,92 C166,70 156,54 144,44 M172,92 C174,68 178,50 188,36 M172,92 C182,76 194,64 206,58" />
+
+    <!-- 尾巴 + 鱼鳍 -->
+    <path
+        android:fillColor="#3d8fd1"
+        android:pathData="M338,152 C358,126 384,110 398,112 C390,132 376,148 370,156 C378,166 390,180 396,192 C380,192 354,176 338,162 Z M190,192 C196,218 212,234 234,238 C224,218 210,202 200,190 Z" />
+
+    <!-- 身体 -->
+    <path
+        android:fillColor="#4aa3e0"
+        android:pathData="M90,130 C120,84 220,84 292,120 C322,135 342,150 352,160 C342,176 322,188 292,194 C220,212 120,196 90,170 C74,160 74,140 90,130 Z" />
+
+    <!-- 肚子浅色 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#bfe4fa"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:pathData="M95,168 C130,196 220,208 292,190" />
+
+    <!-- 眼睛深色部分 -->
+    <path
+        android:fillColor="#123a5a"
+        android:pathData="M131,140 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+
+    <!-- 眼睛高光 -->
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M140,137 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+
+    <!-- 嘴巴 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#123a5a"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M92,156 C112,172 132,176 152,172" />
+
+</vector>

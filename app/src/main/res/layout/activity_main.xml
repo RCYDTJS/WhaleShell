@@ -25,52 +25,68 @@
             android:layout_height="match_parent"
             android:background="#1A000000" />
 
-
-
-
     </FrameLayout>
-    
+
     <!-- 主内容 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- 工具栏（包含返回上级按钮） -->
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
+        <!-- 文件页面 -->
+        <LinearLayout
+            android:id="@+id/page_files"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorPrimary"
-            app:navigationIcon="@drawable/ic_menu"
-            app:title="DR File Managet" />
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-        <!-- 列表和内容 -->
-        <ListView
-            android:id="@+id/file_list"
+            <!-- 工具栏（包含返回上级按钮） -->
+            <androidx.appcompat.widget.Toolbar
+                android:id="@+id/toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="?attr/actionBarSize"
+                android:background="?attr/colorPrimary"
+                app:navigationIcon="@drawable/ic_menu"
+                app:title="DR File Managet" />
+
+            <!-- 列表和内容 -->
+            <ListView
+                android:id="@+id/file_list"
+                android:layout_width="match_parent"
+                android:layout_height="210dp"/>
+
+            <ProgressBar
+                style="?android:attr/progressBarStyleHorizontal"
+                android:id="@+id/progress_bar"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:progress="30"
+                android:progressTint="#00EBFF"
+                android:visibility="gone" />
+
+            <ListView
+                android:id="@+id/change_list_view"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"/>
+
+            <Button
+                android:id="@+id/btn_parent"
+                android:layout_width="90dp"
+                android:layout_height="50dp"
+                android:text="返回上级" />
+
+        </LinearLayout>
+
+        <!-- 底部导航：文件 / Whale / 终端 -->
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottom_nav"
             android:layout_width="match_parent"
-            android:layout_height="210dp"/>
-
-        <ProgressBar
-            style="?android:attr/progressBarStyleHorizontal"
-            android:id="@+id/progress_bar"
-            android:layout_width="match_parent"
-            android:layout_height="10dp"
-            android:progress="30"
-            android:progressTint="#00EBFF"
-            android:text="ProgressBarDemo"
-            android:visibility="gone" />
-
-        <ListView
-            android:id="@+id/change_list_view"
-            android:layout_width="match_parent"
-            android:layout_height="220dp"/>
-
-        <Button
-            android:id="@+id/btn_parent"
-            android:layout_width="90dp"
-            android:layout_height="50dp"
-            android:text="返回上级" />
+            android:layout_height="wrap_content"
+            android:background="#F2F2F2"
+            app:itemTextColor="@color/bottom_nav_item"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/bottom_nav_menu" />
 
     </LinearLayout>
 
@@ -84,5 +100,3 @@
         app:menu="@menu/drawer_menu" />
 
 </androidx.drawerlayout.widget.DrawerLayout>
-
-
