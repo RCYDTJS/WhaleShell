@@ -11,7 +11,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -50,6 +52,28 @@ public final class AlpineRuntime {
             this.homeDir = homeDir;
         }
     }
+
+    /**
+     * proot 启动配置变体。
+     *
+     * 不同 ROM / 兼容层（如鸿蒙卓易通）对 seccomp 加速、link2symlink、/proc 绑定的支持不一样，
+     * 这里给出若干组合，启动时先探测哪个真正能跑外部命令，再把结果缓存起来。
+     */
+    public static final class Variant {
+        public final String id;
+        public final String label;
+        public final String[] prootArgs;
+        public final Map<String, String> environment;
+
+        Variant(String id, String label, String[] prootArgs, Map<String, String> environment) {
+            this.id = id;
+            this.label = label;
+            this.prootArgs = prootArgs;
+            this.environment = environment;
+        }
+    }
+
+    private static final String PREF_PROOT_VARIANT = "terminal_proot_variant";
 
     /** 支持的 ABI 列表（与 assets/jniLibs 对应） */
     public static final String[] SUPPORTED_ABIS = {"x86_64", "arm64-v8a"};
@@ -93,10 +117,279 @@ public final class AlpineRuntime {
                 .edit().putString("terminal_abi", abi).apply();
     }
 
-    /** 是否支持该 ABI（APK 里带了该 ABI 的 proot 库） */
+    /** 兼容模式：关闭 proot 的 seccomp 加速（默认关闭，个别 ROM/兼容层需要） */
+    public static boolean isNoSeccompEnabled(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getBoolean("terminal_no_seccomp", false);
+    }
+
+    public static void setNoSeccompEnabled(Context context, boolean enabled) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putBoolean("terminal_no_seccomp", enabled).apply();
+    }
+
+    /** 是否强制使用系统 Shell（proot 在部分兼容层不可用时可手动选择） */
+    public static boolean isSystemShellForced(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getBoolean("terminal_system_shell", false);
+    }
+
+    public static void setSystemShellForced(Context context, boolean forced) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putBoolean("terminal_system_shell", forced).apply();
+    }
+
+    /** 已探测到的可用 proot 配置 id（null 表示还没探测过） */
+    public static String getCachedVariantId(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getString(PREF_PROOT_VARIANT, null);
+    }
+
+    public static void setCachedVariantId(Context context, String variantId) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putString(PREF_PROOT_VARIANT, variantId).apply();
+    }
+
+    public static void resetCachedVariantId(Context context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().remove(PREF_PROOT_VARIANT).apply();
+    }
+
+    private static final String PREF_LOGIN_SHELL = "terminal_login_shell";
+
+    /** 上次自检通过的 proot 配置是否带登录 shell（-l） */
+    public static boolean getCachedLoginShell(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getBoolean(PREF_LOGIN_SHELL, true);
+    }
+
+    public static void setCachedLoginShell(Context context, boolean loginShell) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putBoolean(PREF_LOGIN_SHELL, loginShell).apply();
+    }
+
+    /** 按“是否登录 shell”生成最终的 proot 参数（不登录时去掉末尾的 -l） */
+    public static String[] buildArgsWithLogin(Variant variant, boolean loginShell) {
+        String[] args = variant.prootArgs;
+        if (loginShell) {
+            return args.clone();
+        }
+        boolean endsWithLogin = args.length > 0 && "-l".equals(args[args.length - 1]);
+        if (!endsWithLogin) {
+            return args.clone();
+        }
+        String[] result = new String[args.length - 1];
+        System.arraycopy(args, 0, result, 0, result.length);
+        return result;
+    }
+
+    // ==================== 终端执行模式 ====================
+
+    public static final String EXEC_MODE_AUTO = "auto";
+    public static final String EXEC_MODE_INTERACTIVE = "interactive";
+    public static final String EXEC_MODE_COMMAND = "command";
+
+    /** 执行模式：auto（自动检测）/ interactive（长驻交互式 shell）/ command（逐条命令独立进程） */
+    public static String getExecMode(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getString("terminal_exec_mode", EXEC_MODE_AUTO);
+    }
+
+    public static void setExecMode(Context context, String mode) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putString("terminal_exec_mode", mode).apply();
+    }
+
+    /** 自动模式下是否已确认交互式 shell 可用（否则直接用逐条命令模式） */
+    public static boolean isInteractiveKnownGood(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getBoolean("terminal_interactive_ok", false);
+    }
+
+    public static void setInteractiveKnownGood(Context context, boolean good) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putBoolean("terminal_interactive_ok", good).apply();
+    }
+
+    /**
+     * 之前自动检测到 proot/Alpine 在当前系统上不可用：
+     * 下次启动直接使用系统 Shell，不再花十几秒重试；重新探测会清除这个标记。
+     */
+    public static boolean isAlpineAutoDisabled(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getBoolean("terminal_alpine_auto_disabled", false);
+    }
+
+    public static void setAlpineAutoDisabled(Context context, boolean disabled) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putBoolean("terminal_alpine_auto_disabled", disabled).apply();
+    }
+
+    /**
+     * 诊断专用：即使当前用系统 Shell / 已标记 Alpine 不可用，也强制准备一次 Alpine 环境，
+     * 用来在「诊断」里给出 proot 到底差在哪里的信息。执行完会恢复原来的标记。
+     */
+    public static ExecSpec prepareForDiagnostics(Context context, Progress progress) {
+        boolean systemShellForced = isSystemShellForced(context);
+        boolean autoDisabled = isAlpineAutoDisabled(context);
+        setSystemShellForced(context, false);
+        setAlpineAutoDisabled(context, false);
+        try {
+            return prepare(context, progress);
+        } finally {
+            setSystemShellForced(context, systemShellForced);
+            setAlpineAutoDisabled(context, autoDisabled);
+        }
+    }
+
+    /**
+     * 逐条命令模式：每条命令单独启动一个 proot 进程执行，
+     * 用 /bin/sh -c 传脚本（和“诊断探针”同一条路径，兼容性最好）。
+     * 末尾用 marker 汇报退出码和 PWD。
+     */
+    public static String[] buildCommandArgs(ExecSpec spec, Variant variant, String script,
+                                            Map<String, String> extraEnv) {
+        return buildCommandArgs(spec, variant, script, extraEnv, null);
+    }
+
+    /**
+     * 同上，但可以覆盖 guest 工作目录（-w 参数）：逐条命令模式下每条命令用当前 cwd 启动，
+     * 避免在命令脚本里再写 cd（某些兼容层上 cd 之后路径翻译会出错）。
+     */
+    public static String[] buildCommandArgs(ExecSpec spec, Variant variant, String script,
+                                            Map<String, String> extraEnv, String workingDir) {
+        String[] args = variant.prootArgs;
+        int envIndex = -1;
+        int shIndex = -1;
+        for (int i = 0; i < args.length; i++) {
+            if (envIndex < 0 && "/usr/bin/env".equals(args[i])) {
+                envIndex = i;
+            }
+            if ("/bin/sh".equals(args[i])) {
+                shIndex = i;
+            }
+        }
+        int prefixEnd = (envIndex >= 0) ? envIndex : ((shIndex >= 0) ? shIndex : args.length);
+        List<String> command = new ArrayList<>();
+        for (int i = 0; i < prefixEnd; i++) {
+            if (workingDir != null && "-w".equals(args[i]) && i + 1 < prefixEnd) {
+                command.add("-w");
+                command.add(workingDir);
+                i++;
+                continue;
+            }
+            command.add(args[i]);
+        }
+        if (envIndex >= 0 && shIndex > envIndex) {
+            for (int i = envIndex; i < shIndex; i++) {
+                command.add(args[i]);
+            }
+        }
+        if (extraEnv != null) {
+            for (Map.Entry<String, String> entry : extraEnv.entrySet()) {
+                command.add(entry.getKey() + "=" + entry.getValue());
+            }
+        }
+        command.add("/bin/sh");
+        command.add("-c");
+        command.add(script);
+        return command.toArray(new String[0]);
+    }
+
+    /** 生成 proot 启动配置变体列表（按“最可能可用”排序） */
+    public static List<Variant> buildVariants(ExecSpec spec) {
+        List<Variant> variants = new ArrayList<>();
+        variants.add(new Variant("default", "默认（seccomp 加速）",
+                spec.prootArgs.clone(), new HashMap<>(spec.environment)));
+
+        Map<String, String> compatEnv = new HashMap<>(spec.environment);
+        compatEnv.put("PROOT_NO_SECCOMP", "1");
+        variants.add(new Variant("no_seccomp", "兼容模式（关闭 seccomp 加速）",
+                spec.prootArgs.clone(), compatEnv));
+
+        String[] noLink = removeFlag(spec.prootArgs, "--link2symlink");
+        variants.add(new Variant("no_link2symlink", "不使用 link2symlink",
+                noLink, new HashMap<>(spec.environment)));
+
+        String[] minimal = removeBind(removeBind(noLink, "/proc"), "/sys");
+        variants.add(new Variant("minimal", "最小挂载（不绑定 /proc、/sys）",
+                minimal, new HashMap<>(compatEnv)));
+        return variants;
+    }
+
+    /** 在变体参数基础上，把最后的 “/usr/bin/env ... /bin/sh -l” 换成 “/bin/sh -c <script>” */
+    public static String[] buildProbeArgs(ExecSpec spec, Variant variant, String script) {
+        String[] args = variant.prootArgs;
+        int envIndex = -1;
+        int shIndex = -1;
+        for (int i = 0; i < args.length; i++) {
+            if (envIndex < 0 && "/usr/bin/env".equals(args[i])) {
+                envIndex = i;
+            }
+            if ("/bin/sh".equals(args[i])) {
+                shIndex = i;
+            }
+        }
+        int prefixEnd = (envIndex >= 0) ? envIndex : ((shIndex >= 0) ? shIndex : args.length);
+        List<String> command = new ArrayList<>();
+        for (int i = 0; i < prefixEnd; i++) {
+            command.add(args[i]);
+        }
+        if (envIndex >= 0 && shIndex > envIndex) {
+            for (int i = envIndex; i < shIndex; i++) {
+                command.add(args[i]);
+            }
+        }
+        command.add("/bin/sh");
+        command.add("-c");
+        command.add(script);
+        return command.toArray(new String[0]);
+    }
+
+    private static String[] removeFlag(String[] args, String flag) {
+        List<String> out = new ArrayList<>();
+        for (String arg : args) {
+            if (!flag.equals(arg)) {
+                out.add(arg);
+            }
+        }
+        return out.toArray(new String[0]);
+    }
+
+    private static String[] removeBind(String[] args, String guestPath) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < args.length; i++) {
+            if ("-b".equals(args[i]) && i + 1 < args.length && guestPath.equals(args[i + 1])) {
+                i++;
+                continue;
+            }
+            out.add(args[i]);
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /**
+     * 是否支持该 ABI：设备本身支持，且 nativeLibraryDir 里确实有 proot 库。
+     *
+     * 注意：64 位真机的 nativeLibraryDir 通常是 .../lib/arm64（或 lib/arm64-v8a），
+     * 不一定等于 ABI 名称 "arm64-v8a"，所以不能拿目录名和 ABI 名直接比较，
+     * 否则 arm64 真机会被误判成“不支持”而静默回退到系统 Shell。
+     */
     public static boolean isAbiSupported(Context context, String abi) {
         File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
-        return new File(nativeDir, "libproot.so").isFile() && nativeDir.getName().equals(abi);
+        if (!new File(nativeDir, "libproot.so").isFile()) {
+            return false;
+        }
+        String[] deviceAbis = Build.SUPPORTED_ABIS;
+        if (deviceAbis == null) {
+            return false;
+        }
+        for (String deviceAbi : deviceAbis) {
+            if (deviceAbi.equals(abi)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 该 ABI 的 rootfs 资产是否在 APK 里 */
@@ -165,10 +458,28 @@ public final class AlpineRuntime {
         try {
             // Termux 的 proot 二进制 .note.android.ident = 24，Android 7.0 以下跑不起来
             if (Build.VERSION.SDK_INT < 24) {
+                fail(progress, "系统版本低于 Android 7.0，无法运行 proot");
+                return null;
+            }
+            if (isSystemShellForced(context)) {
+                if (progress != null) {
+                    progress.onProgress("已选择系统 Shell 模式（可在终端设置里切回 Alpine）");
+                }
+                return null;
+            }
+            if (isAlpineAutoDisabled(context)) {
+                if (progress != null) {
+                    progress.onProgress("上次检测到当前系统的 proot 不可用，直接使用系统 Shell"
+                            + "（「设置 → 重新探测」可重新尝试 Alpine）");
+                }
                 return null;
             }
             String abi = resolveAbi(context, progress);
             if (abi == null) {
+                File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
+                fail(progress, "没有可用的 ABI：设备=" + getDeviceAbi()
+                        + "，nativeLibraryDir=" + nativeDir.getAbsolutePath()
+                        + "，libproot.so=" + new File(nativeDir, "libproot.so").isFile());
                 return null;
             }
 
@@ -176,9 +487,11 @@ public final class AlpineRuntime {
             File root = getRootfsDir(context);
             File home = getHomeDir(context);
             if (!baseDir.exists() && !baseDir.mkdirs()) {
+                fail(progress, "无法创建目录 " + baseDir.getAbsolutePath());
                 return null;
             }
             if (!home.exists() && !home.mkdirs()) {
+                fail(progress, "无法创建目录 " + home.getAbsolutePath());
                 return null;
             }
             cleanLegacyDirs(context);
@@ -190,15 +503,17 @@ public final class AlpineRuntime {
                 progress.onProgress("首次启动：正在解压 Alpine 文件系统（" + abi + "，约 8MB）…");
                 deleteRecursively(root);
                 if (!root.mkdirs()) {
+                    fail(progress, "无法创建 Alpine 目录 " + root.getAbsolutePath());
                     return null;
                 }
                 String assetName = findRootfsAsset(context, abi);
                 if (assetName == null) {
+                    fail(progress, "APK 内缺少 " + abi + " 的 rootfs 资产");
                     return null;
                 }
                 boolean ok = extractRootfs(context, root, assetName);
                 if (!ok) {
-                    progress.onProgress("Alpine 解压失败");
+                    fail(progress, "Alpine 文件系统解压失败（" + assetName + "）");
                     deleteRecursively(root);
                     return null;
                 }
@@ -210,11 +525,16 @@ public final class AlpineRuntime {
                 // 老版本解压的 rootfs，没有 ABI 标记，补一个
                 writeFile(abiMarker, abi + "\n");
             }
+            ensureResolvConf(root);
+            ensureAlpineRepos(root);
 
             File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
             File proot = new File(nativeDir, "libproot.so");
             File loader = new File(nativeDir, "libproot-loader.so");
             if (!proot.isFile() || !loader.isFile()) {
+                fail(progress, "native 库缺失：libproot.so=" + proot.isFile()
+                        + "，libproot-loader.so=" + loader.isFile()
+                        + "（目录 " + nativeDir.getAbsolutePath() + "）");
                 return null;
             }
 
@@ -228,6 +548,7 @@ public final class AlpineRuntime {
             // 不再依赖各 ROM 对 LD_LIBRARY_PATH 的不同处理（部分兼容层会忽略它）。
             File libDir = new File(baseDir, "L");
             if (!libDir.exists() && !libDir.mkdirs()) {
+                fail(progress, "无法创建 proot 依赖库目录 " + libDir.getAbsolutePath());
                 return null;
             }
             copyRuntimeLibs(nativeDir, libDir);
@@ -236,6 +557,10 @@ public final class AlpineRuntime {
             Map<String, String> env = new HashMap<>();
             env.put("PROOT_LOADER", loader.getAbsolutePath());
             env.put("PROOT_TMP_DIR", prootTmp.getAbsolutePath());
+            // 默认使用 proot 的 seccomp 加速（最快）；只有个别 ROM/兼容层不支持时才打开兼容模式
+            if (isNoSeccompEnabled(context)) {
+                env.put("PROOT_NO_SECCOMP", "1");
+            }
 
             // 注意：/dev/pts 在部分兼容层（如鸿蒙卓易通）不可 bind，这里不再绑定
             String[] prootArgs = new String[]{
@@ -264,7 +589,14 @@ public final class AlpineRuntime {
             return new ExecSpec(proot.getAbsolutePath(), prootArgs, env, abi,
                     "Alpine Linux " + version + " (" + abi + " · proot)", root, home);
         } catch (Exception e) {
+            fail(progress, "Alpine 初始化异常：" + e);
             return null;
+        }
+    }
+
+    private static void fail(Progress progress, String message) {
+        if (progress != null) {
+            progress.onProgress("Alpine 不可用：" + message);
         }
     }
 
@@ -392,7 +724,59 @@ public final class AlpineRuntime {
 
     private static void writeResolvConf(File root) {
         File resolvConf = new File(root, "etc/resolv.conf");
-        writeFile(resolvConf, "nameserver 223.5.5.5\nnameserver 8.8.8.8\n");
+        writeFile(resolvConf, "nameserver 223.5.5.5\nnameserver 119.29.29.29\n");
+    }
+
+    /** 解析配置缺失时补上（否则 apk add 无法联网） */
+    private static void ensureResolvConf(File root) {
+        File resolvConf = new File(root, "etc/resolv.conf");
+        String current = readFileContent(resolvConf).trim();
+        if (current.isEmpty()) {
+            writeResolvConf(root);
+        }
+    }
+
+    /**
+     * 默认软件源指向 dl-cdn.alpinelinux.org，国内经常很慢或连不上，
+     * 这里在没有自定义源时换成清华镜像（只改默认源，用户自己改过的不动）。
+     */
+    private static void ensureAlpineRepos(File root) {
+        File repos = new File(root, "etc/apk/repositories");
+        String current = readFileContent(repos).trim();
+        if (!current.isEmpty() && !current.contains("dl-cdn.alpinelinux.org")) {
+            return;
+        }
+        String version = readFirstLineOrEmpty(new File(root, "etc/alpine-release"));
+        String branch = "v3.20";
+        if (!version.isEmpty()) {
+            String[] parts = version.split("\\.");
+            if (parts.length >= 2) {
+                branch = "v" + parts[0] + "." + parts[1];
+            }
+        }
+        String base = "https://mirrors.tuna.tsinghua.edu.cn/alpine/" + branch;
+        writeFile(repos, base + "/main\n" + base + "/community\n");
+    }
+
+    private static String readFileContent(File file) {
+        if (file == null || !file.isFile()) {
+            return "";
+        }
+        InputStream in = null;
+        try {
+            in = new FileInputStream(file);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[8 * 1024];
+            int len;
+            while ((len = in.read(buffer)) != -1) {
+                out.write(buffer, 0, len);
+            }
+            return new String(out.toByteArray(), "UTF-8");
+        } catch (IOException e) {
+            return "";
+        } finally {
+            closeQuietly(in);
+        }
     }
 
     private static void writeFile(File file, String content) {

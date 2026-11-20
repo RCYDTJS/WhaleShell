@@ -171,6 +171,10 @@ if (fileListView != null) {
             String fileName = fileList.get(position);
             File selected = new File(currentDir, fileName);
             if (selected.isDirectory()) {
+                if (!canReadDir(selected)) {
+                    Toast.makeText(MainActivity.this, "无法访问该目录（系统权限限制）", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 currentDir = selected;
                 loadDirectory(currentDir);
             } else {
@@ -201,12 +205,18 @@ if (fileListView != null) {
                     return;
                 }
                 File parent = currentDir.getParentFile();
-                if (parent != null) {
-                    currentDir = parent;
-                    loadDirectory(currentDir);
-                } else {
-                    Toast.makeText(MainActivity.this, "已是根目录，若列表显示空白重进即可", Toast.LENGTH_SHORT).show();
+                if (parent == null) {
+                    Toast.makeText(MainActivity.this, "已是根目录", Toast.LENGTH_SHORT).show();
+                    return;
                 }
+                // /storage/emulated/0 这类系统受限目录，再往上（/storage/emulated、/storage）
+                // 普通应用读不到，listFiles() 返回 null。此时保持当前列表，不要跳到一个空目录。
+                if (!canReadDir(parent)) {
+                    Toast.makeText(MainActivity.this, "已是可访问的最上层目录（更上层受系统权限限制）", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                currentDir = parent;
+                loadDirectory(currentDir);
             }
         });
     }
@@ -345,6 +355,8 @@ if (fileListView != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setHomeAsUpIndicator(R.drawable.ic_menu);
         }
+        // setSupportActionBar 之后会重置标题，这里再按当前目录刷新一次
+        updateToolbarTitle();
 
         navView.setNavigationItemSelectedListener(new NavigationView.OnNavigationItemSelectedListener() {
             @Override
@@ -388,6 +400,14 @@ if (fileListView != null) {
 
     // ===================== 文件浏览器方法 =====================
 
+    /** 目录是否可读（listFiles 返回 null 说明被系统权限限制） */
+    private boolean canReadDir(File dir) {
+        if (dir == null || !dir.isDirectory()) {
+            return false;
+        }
+        return dir.listFiles() != null;
+    }
+
 private void loadDirectory(File dir) {
 
     boolean zeroWidthEnabled = getSharedPreferences("settings", MODE_PRIVATE)
@@ -408,12 +428,16 @@ private void loadDirectory(File dir) {
         return;
     }
 
-    fileList.clear();
     File[] files = dir.listFiles();
-    if (files != null) {
-        for (File file : files) {
-            fileList.add(file.getName());
-        }
+    if (files == null) {
+        // 权限受限目录（例如 /storage/emulated、/storage）：不要清空当前列表
+        Toast.makeText(this, "无法读取该目录（系统权限限制）", Toast.LENGTH_SHORT).show();
+        return;
+    }
+
+    fileList.clear();
+    for (File file : files) {
+        fileList.add(file.getName());
     }
 
     if (fileAdapter != null) {
@@ -422,7 +446,30 @@ private void loadDirectory(File dir) {
         }
         fileAdapter.notifyDataSetChanged();
     }
+
+    updateToolbarTitle();
 }
+
+    /** 标题栏显示当前目录，并支持左右滑动查看完整路径（路径很长时可拖动） */
+    private void updateToolbarTitle() {
+        Toolbar toolbar = findViewById(R.id.toolbar);
+        if (toolbar == null || currentDir == null) {
+            return;
+        }
+        toolbar.setTitle(currentDir.getAbsolutePath());
+        for (int i = 0; i < toolbar.getChildCount(); i++) {
+            View child = toolbar.getChildAt(i);
+            if (child instanceof TextView) {
+                TextView title = (TextView) child;
+                title.setSingleLine(true);
+                title.setHorizontallyScrolling(true);
+                title.setEllipsize(null);
+                title.setMovementMethod(android.text.method.ScrollingMovementMethod.getInstance());
+                title.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+                break;
+            }
+        }
+    }
 
     private void checkFileStatus(File file) {
         if (!file.exists()) {
@@ -645,11 +692,13 @@ private void loadDirectory(File dir) {
             if (scanProgressBar == null || values.length < 2) return;
             int scanned = values[0];
             int expected = values[1];
+            scanProgressBar.setVisibility(View.VISIBLE);
             if (expected > 0) {
                 scanProgressBar.setIndeterminate(false);
-                if (scanned > scanProgressBar.getMax()) {
-                    // 本次扫描的文件比上次多，动态扩大最大值，避免进度条卡在 100%
-                    scanProgressBar.setMax(scanned + 1);
+                // 关键：把进度条最大值设为上次扫描的文件数，否则进度条会一直显示 100% 看不到进度
+                int max = Math.max(expected, scanned + 1);
+                if (scanProgressBar.getMax() != max) {
+                    scanProgressBar.setMax(max);
                 }
                 scanProgressBar.setProgress(scanned);
             } else {

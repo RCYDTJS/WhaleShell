@@ -76,7 +76,8 @@
         <activity
             android:name=".terminal.TerminalActivity"
             android:exported="false"
-            android:label="终端" />
+            android:label="终端"
+            android:windowSoftInputMode="adjustResize" />
 
         <meta-data
             android:name="android.max_aspect"

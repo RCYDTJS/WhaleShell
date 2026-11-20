@@ -66,59 +66,53 @@
         android:textColor="#8A8A8A"
         android:textSize="11sp" />
 
-    <!-- 输出区 -->
+    <!-- 快捷按键栏：粘贴/复制/键盘/诊断、历史命令、常用符号（安全键盘打不出来的字符） -->
+    <HorizontalScrollView
+        android:id="@+id/term_keys_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#141A1F"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/term_keys"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp" />
+    </HorizontalScrollView>
+
+    <!-- 终端输出区：触摸这里即可直接输入（不需要输入框） -->
     <ScrollView
         android:id="@+id/term_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:clickable="true"
+        android:focusable="false">
 
         <TextView
             android:id="@+id/term_output"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="false"
             android:fontFamily="monospace"
             android:padding="12dp"
             android:textColor="#33FF77"
-            android:textIsSelectable="true"
             android:textSize="12sp" />
     </ScrollView>
 
-    <!-- 输入区 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#1A2028"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="8dp">
-
-        <EditText
-            android:id="@+id/term_input"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="#0F1419"
-            android:fontFamily="monospace"
-            android:hint="输入命令，如 uname -a / cat /etc/alpine-release"
-            android:imeOptions="actionSend"
-            android:inputType="textNoSuggestions"
-            android:maxLines="1"
-            android:padding="10dp"
-            android:textColor="#E0E0E0"
-            android:textColorHint="#777777"
-            android:textSize="13sp" />
-
-        <Button
-            android:id="@+id/btn_run"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:minWidth="0dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="运行" />
-    </LinearLayout>
+    <!-- 隐藏的输入视图：只用来和输入法建立连接，界面上不可见 -->
+    <com.DR.RF.terminal.TerminalInputView
+        android:id="@+id/term_hidden_input"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:focusable="true"
+        android:focusableInTouchMode="true" />
 
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottom_nav"
