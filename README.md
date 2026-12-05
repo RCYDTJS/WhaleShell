@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**2.1.1（versionCode 20）**
+> 当前版本：**0.1.0.0（versionCode 21）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -122,6 +122,7 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.0.0**：按需求把版本号调整为 0.1.0.0（versionCode 21），内容与 2.1.1 相同；
 - **2.1.1**：终端提示符 `DFM` → `WSM`；Whale 增加 AI 执行环境切换（自动 / 仅系统 Shell），
   自动模式限制 proot 探测次数，鸿蒙卓易通上更快回退 `/system/bin/sh`；仓库更名为 `WhaleShell`；
 - **2.1.0**：AI 接入内置 Linux（Tool Calls：执行命令、读写文件、浏览目录）；
