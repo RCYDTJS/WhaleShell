@@ -79,6 +79,14 @@
             android:label="终端"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- 文本文件编辑器 -->
+        <activity
+            android:name=".page.FileEditorActivity"
+            android:exported="false"
+            android:label="编辑文件"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <meta-data
             android:name="android.max_aspect"
             android:value="4.0"/>

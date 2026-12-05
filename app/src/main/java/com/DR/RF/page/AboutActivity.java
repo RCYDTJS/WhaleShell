@@ -80,13 +80,15 @@ public class AboutActivity extends AppCompatActivity {
     // 显示参与人员弹窗
     private void showContributorsDialog() {
         String contributors =
-            "开发者：Fantasm_RC\n\n" +
+            "开发者：Fantasm_RC\n" +
+            "维护：DeepSeek Harness AI 编码代理（由 Fantasm_RC 授权并验收）\n\n" +
             "感谢以下朋友的支持与贡献：\n" +
             "• 素材提供：浆果\n" +
             "                     \n"+
             "❇️测试与反馈：群内各位小伙伴\n\n" +
-            "本软件为开源项目，欢迎提交代码或建议。\n" +
-            "项目地址：https://gitcode.com/Fantasm_s/DR_File_Managent";
+            "本软件为开源项目，代码由 AI 持续维护，欢迎提交 Issue 或建议。\n" +
+            "项目地址：https://gitcode.com/Fantasm_s/DR_File_Managent\n" +
+            "AI 维护声明见仓库 README。";
 
         new AlertDialog.Builder(this)
             .setTitle("参与人员")

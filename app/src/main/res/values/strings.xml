@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">DR File Managet</string>
+    <string name="app_name">WhaleShell Managet</string>
     <string name="user_agreement_title">用户协议</string>
 <string name="user_agreement_content">
 1. 本软件为个人业余开源项目，按“现状”和“现有”基础提供，不提供任何明示或暗示的担保。使用过程中若发生数据丢失、损坏、无法访问或其他直接、间接损失，开发者不承担任何责任。

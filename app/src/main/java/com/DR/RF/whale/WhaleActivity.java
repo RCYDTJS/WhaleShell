@@ -1,5 +1,6 @@
 package com.DR.RF.whale;
 
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -23,21 +24,51 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.DR.RF.R;
 import com.DR.RF.main.BottomNavHelper;
 import com.DR.RF.page.DeepSeekClient;
+import com.DR.RF.terminal.AlpineExec;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Whale：与 DeepSeek AI 聊天的页面。
+ *
+ * 2.1 起支持 Tool Calls：AI 可以调用内置 Alpine Linux 虚拟机执行命令，
+ * 也可以读取/写入手机文件和浏览目录（见 {@link WhaleTools}）。
  */
 public class WhaleActivity extends AppCompatActivity {
 
     private static final String PREF_API_KEY = "deepseek_api_key";
+    private static final String PREF_LINUX_ENABLED = "whale_linux_enabled";
+    private static final String PREF_TOOLS_UNSUPPORTED = "whale_tools_unsupported";
+
+    /** 一次提问里最多允许的“模型思考 + 工具调用”轮数 */
+    private static final int MAX_TOOL_ROUNDS = 6;
+    private static final int MAX_HISTORY_MESSAGES = 40;
+    private static final int TOOL_BUBBLE_LIMIT = 1400;
 
     private LinearLayout chatContainer;
     private ScrollView chatScroll;
     private EditText chatInput;
     private Button btnSend;
+    private Button btnLinux;
+    private TextView tvLinuxStatus;
     private BottomNavigationView bottomNav;
     private SharedPreferences prefs;
+
+    private final List<DeepSeekClient.Message> history = new ArrayList<>();
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+
+    private volatile boolean busy = false;
+    private boolean toolsUnsupported = false;
+
+    private AlpineExec linuxExec;
+    private WhaleTools whaleTools;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,7 +79,10 @@ public class WhaleActivity extends AppCompatActivity {
         chatScroll = findViewById(R.id.chat_scroll);
         chatInput = findViewById(R.id.chat_input);
         btnSend = findViewById(R.id.btn_send);
+        btnLinux = findViewById(R.id.btn_linux);
+        tvLinuxStatus = findViewById(R.id.tv_linux_status);
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        toolsUnsupported = prefs.getBoolean(PREF_TOOLS_UNSUPPORTED, false);
 
         BottomNavHelper.setup(this, (BottomNavigationView) findViewById(R.id.bottom_nav), R.id.DeepSeek_AI);
         bottomNav = findViewById(R.id.bottom_nav);
@@ -57,6 +91,23 @@ public class WhaleActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 showApiKeyDialog();
+            }
+        });
+
+        btnLinux.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean enabled = !isLinuxEnabled();
+                prefs.edit().putBoolean(PREF_LINUX_ENABLED, enabled).apply();
+                if (enabled && toolsUnsupported) {
+                    // 用户重新打开 Linux 时再给工具调用一次机会
+                    toolsUnsupported = false;
+                    prefs.edit().remove(PREF_TOOLS_UNSUPPORTED).apply();
+                }
+                updateLinuxUi();
+                Toast.makeText(WhaleActivity.this,
+                        enabled ? "已允许 AI 使用内置 Linux" : "已禁止 AI 使用内置 Linux",
+                        Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -78,10 +129,17 @@ public class WhaleActivity extends AppCompatActivity {
             }
         });
 
-        appendBubble("你好，我是 Whale 🐋（DeepSeek AI）。\n先点右上角「API Key」填入你的 DeepSeek API Key，就可以开始聊天了。", false);
+        appendBubble("你好，我是 Whale 🐋（DeepSeek AI）。\n"
+                + "点右上角「API Key」填入 DeepSeek API Key 即可开始。\n\n"
+                + "我已经接入了软件内置的 Alpine Linux 虚拟机：你可以让我\n"
+                + "• 执行命令（ls、grep、apk add、python3…）\n"
+                + "• 查看 / 修改手机里的文件\n"
+                + "• 分析项目、写脚本\n"
+                + "右上角「Linux: 开/关」可以随时关闭这个能力。", false);
         if (getApiKey().isEmpty()) {
             appendBubble("提示：API Key 可在 platform.deepseek.com 的 API Keys 页面申请，只保存在本机。", false);
         }
+        updateLinuxUi();
     }
 
     @Override
@@ -90,10 +148,54 @@ public class WhaleActivity extends AppCompatActivity {
         if (bottomNav != null) {
             bottomNav.setSelectedItemId(R.id.DeepSeek_AI);
         }
+        updateLinuxUi();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        worker.shutdownNow();
+    }
+
+    private boolean isLinuxEnabled() {
+        return prefs.getBoolean(PREF_LINUX_ENABLED, true);
     }
 
     private String getApiKey() {
         return prefs.getString(PREF_API_KEY, "").trim();
+    }
+
+    private void updateLinuxUi() {
+        boolean enabled = isLinuxEnabled();
+        btnLinux.setText(enabled ? "Linux: 开" : "Linux: 关");
+        btnLinux.setTextColor(enabled ? 0xFF7CFFB2 : 0xFFB0B0B0);
+        if (!enabled) {
+            tvLinuxStatus.setText("内置 Linux：已关闭，AI 只能聊天（在文件页仍可手动使用终端）");
+        } else if (linuxExec != null && linuxExec.isPrepared()) {
+            tvLinuxStatus.setText("内置 Linux：" + linuxExec.getBackendLabel());
+        } else {
+            tvLinuxStatus.setText("内置 Linux：就绪，首次执行命令时会自动准备环境");
+        }
+    }
+
+    private synchronized WhaleTools getWhaleTools() {
+        if (whaleTools == null) {
+            linuxExec = new AlpineExec(this, new AlpineExec.Progress() {
+                @Override
+                public void onProgress(final String message) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (!isFinishing() && tvLinuxStatus != null) {
+                                tvLinuxStatus.setText("内置 Linux：" + message);
+                            }
+                        }
+                    });
+                }
+            });
+            whaleTools = new WhaleTools(this, linuxExec);
+        }
+        return whaleTools;
     }
 
     private void showApiKeyDialog() {
@@ -106,10 +208,13 @@ public class WhaleActivity extends AppCompatActivity {
                 .setTitle("DeepSeek API Key")
                 .setMessage("在 platform.deepseek.com → API Keys 里创建，形如 sk-xxxx")
                 .setView(editText)
-                .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
+                    public void onClick(DialogInterface dialog, int which) {
                         prefs.edit().putString(PREF_API_KEY, editText.getText().toString().trim()).apply();
+                        // 换了 Key，重新尝试工具调用
+                        toolsUnsupported = false;
+                        prefs.edit().remove(PREF_TOOLS_UNSUPPORTED).apply();
                         Toast.makeText(WhaleActivity.this, "API Key 已保存", Toast.LENGTH_SHORT).show();
                     }
                 })
@@ -118,6 +223,10 @@ public class WhaleActivity extends AppCompatActivity {
     }
 
     private void sendMessage() {
+        if (busy) {
+            Toast.makeText(this, "上一条消息还在处理，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
         final String text = chatInput.getText().toString().trim();
         if (text.isEmpty()) {
             return;
@@ -131,44 +240,224 @@ public class WhaleActivity extends AppCompatActivity {
 
         chatInput.setText("");
         appendBubble(text, true);
-        btnSend.setEnabled(false);
+        history.add(DeepSeekClient.Message.user(text));
         final TextView thinking = appendBubble("思考中…", false);
 
-        new DeepSeekClient(apiKey, buildSystemPrompt()).sendMessage(text, new DeepSeekClient.Callback() {
+        busy = true;
+        btnSend.setEnabled(false);
+        worker.execute(new Runnable() {
             @Override
-            public void onSuccess(final String reply) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (isFinishing()) {
-                            return;
-                        }
-                        thinking.setText(reply);
-                        btnSend.setEnabled(true);
-                        scrollToBottom();
-                    }
-                });
-            }
-
-            @Override
-            public void onError(final String error) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (isFinishing()) {
-                            return;
-                        }
-                        thinking.setText("⚠ " + error);
-                        btnSend.setEnabled(true);
-                        scrollToBottom();
-                    }
-                });
+            public void run() {
+                runAgentLoop(apiKey, thinking);
             }
         });
     }
 
     /**
-     * 告诉 AI 是哪个软件在承载这次对话，以及当前运行环境。
+     * Agent 循环：模型请求 → 执行工具 → 把结果回传 → 直到模型给出最终回答。
+     */
+    private void runAgentLoop(String apiKey, final TextView thinking) {
+        String finalAnswer = null;
+        final boolean[] usedTools = {false};
+        try {
+            DeepSeekClient client = new DeepSeekClient(apiKey, buildSystemPrompt());
+            List<DeepSeekClient.Message> messages = new ArrayList<>();
+            messages.add(DeepSeekClient.Message.system(buildSystemPrompt()));
+            messages.addAll(history);
+
+            for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
+                final boolean useTools = isLinuxEnabled() && !toolsUnsupported;
+                DeepSeekClient.Reply reply;
+                try {
+                    reply = client.complete(messages, useTools ? WhaleTools.definitions() : null);
+                } catch (DeepSeekClient.ApiException apiError) {
+                    if (useTools && apiError.statusCode == 400
+                            && looksLikeToolsUnsupported(apiError.responseBody)) {
+                        // 当前 API Key / 模型不支持工具调用：退化为普通聊天，并记住
+                        toolsUnsupported = true;
+                        prefs.edit().putBoolean(PREF_TOOLS_UNSUPPORTED, true).apply();
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!isFinishing()) {
+                                    tvLinuxStatus.setText("内置 Linux：当前模型不支持工具调用，已退化为普通聊天");
+                                }
+                            }
+                        });
+                        reply = client.complete(messages, null);
+                    } else {
+                        throw apiError;
+                    }
+                }
+
+                if (!reply.hasToolCalls()) {
+                    finalAnswer = reply.content;
+                    if (finalAnswer == null || finalAnswer.trim().isEmpty()) {
+                        finalAnswer = "（模型没有返回内容，请再试一次）";
+                    }
+                    messages.add(DeepSeekClient.Message.assistant(finalAnswer));
+                    break;
+                }
+
+                if (!usedTools[0]) {
+                    usedTools[0] = true;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (!isFinishing()) {
+                                thinking.setText("🔧 正在使用内置工具…");
+                            }
+                        }
+                    });
+                }
+
+                messages.add(DeepSeekClient.Message.assistantToolCalls(reply.content, reply.toolCalls));
+                for (final DeepSeekClient.ToolCall call : reply.toolCalls) {
+                    final String action = describeToolCall(call);
+                    postBubble("🛠 " + action, false, true);
+                    String result;
+                    try {
+                        result = getWhaleTools().execute(call.name, call.arguments);
+                    } catch (Exception e) {
+                        result = "工具执行异常：" + e.getMessage();
+                    }
+                    postBubble(result, false, true);
+                    refreshLinuxStatus();
+                    messages.add(DeepSeekClient.Message.tool(call.id, result));
+                }
+            }
+
+            if (finalAnswer == null) {
+                finalAnswer = "（本轮工具调用次数已达上限，先停在这里。可以继续追问，或让我分步处理。）";
+                messages.add(DeepSeekClient.Message.assistant(finalAnswer));
+            }
+
+            history.add(DeepSeekClient.Message.assistant(finalAnswer));
+            trimHistory();
+
+            final String answer = finalAnswer;
+            final boolean withTools = usedTools[0];
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing()) {
+                        if (withTools) {
+                            // 用过工具时，最终回答放到最下面，状态气泡移除
+                            chatContainer.removeView(thinking);
+                            appendBubble(answer, false);
+                        } else {
+                            thinking.setText(answer);
+                        }
+                        scrollToBottom();
+                    }
+                }
+            });
+        } catch (final Exception e) {
+            final String friendly = friendlyError(e);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing()) {
+                        thinking.setText("⚠ " + friendly);
+                        scrollToBottom();
+                    }
+                }
+            });
+        } finally {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    busy = false;
+                    btnSend.setEnabled(true);
+                    scrollToBottom();
+                }
+            });
+        }
+    }
+
+    private void refreshLinuxStatus() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (!isFinishing()) {
+                    updateLinuxUi();
+                }
+            }
+        });
+    }
+
+    private void postBubble(final String text, final boolean user, final boolean monospace) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (!isFinishing()) {
+                    appendBubble(text, user, monospace);
+                }
+            }
+        });
+    }
+
+    private String describeToolCall(DeepSeekClient.ToolCall call) {
+        JSONObject args = null;
+        try {
+            args = new JSONObject(call.arguments == null ? "{}" : call.arguments);
+        } catch (Exception ignored) {
+        }
+        String command = args == null ? "" : args.optString("command", "");
+        String path = args == null ? "" : args.optString("path", "");
+        if (WhaleTools.TOOL_RUN_COMMAND.equals(call.name)) {
+            return "执行命令\n$ " + (command.length() > 400 ? command.substring(0, 400) + "…" : command);
+        }
+        if (WhaleTools.TOOL_READ_FILE.equals(call.name)) {
+            return "读取文件 " + path;
+        }
+        if (WhaleTools.TOOL_WRITE_FILE.equals(call.name)) {
+            return "写入文件 " + path;
+        }
+        if (WhaleTools.TOOL_LIST_DIR.equals(call.name)) {
+            return "列出目录 " + (path.isEmpty() ? "（手机存储根目录）" : path);
+        }
+        return "调用工具 " + call.name;
+    }
+
+    private static boolean looksLikeToolsUnsupported(String body) {
+        if (body == null) {
+            return false;
+        }
+        String lower = body.toLowerCase(Locale.ROOT);
+        return lower.contains("tool") || lower.contains("function");
+    }
+
+    private String friendlyError(Exception e) {
+        if (e instanceof DeepSeekClient.ApiException) {
+            DeepSeekClient.ApiException apiError = (DeepSeekClient.ApiException) e;
+            if (apiError.statusCode == 401) {
+                return "API Key 无效或已过期（401），请重新设置。";
+            }
+            if (apiError.statusCode == 402) {
+                return "DeepSeek 账户余额不足（402），请充值后再试。";
+            }
+            if (apiError.statusCode == 429) {
+                return "请求太频繁（429），请稍后再试。";
+            }
+            return "请求失败（HTTP " + apiError.statusCode + "）。\n" + apiError.getMessage();
+        }
+        String message = e.getMessage();
+        return message == null || message.trim().isEmpty() ? e.toString() : message;
+    }
+
+    private void trimHistory() {
+        while (history.size() > MAX_HISTORY_MESSAGES) {
+            history.remove(0);
+        }
+        // 保证历史的第一条是用户消息，避免把 assistant/tool 的半截工具调用发给 API
+        while (!history.isEmpty() && !"user".equals(history.get(0).role)) {
+            history.remove(0);
+        }
+    }
+
+    /**
+     * 告诉 AI 是哪个软件在承载这次对话、当前运行环境，以及它可以调用哪些工具。
      */
     private String buildSystemPrompt() {
         String version = "";
@@ -179,24 +468,60 @@ public class WhaleActivity extends AppCompatActivity {
         }
         String abi = (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0)
                 ? Build.SUPPORTED_ABIS[0] : "unknown";
-        return "本次对话发生在「DR File Managet」App（包名 com.DR.RF"
-                + (version.isEmpty() ? "" : "，版本 " + version)
-                + "）的 Whale 页面中。它是一款 Android 文件管理工具，内置文件扫描/变化检测、"
-                + "以及基于 proot 的 Alpine Linux 终端（本次对话的请求由 App 内的 DeepSeekClient "
-                + "通过 OkHttp 调用 DeepSeek 官方 API、模型 deepseek-chat 发送）。"
-                + "当前运行环境：Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT
-                + ")，设备主 ABI " + abi + "。"
-                + "请用中文回答，简洁、准确、可操作；需要命令时给出现成可执行的命令。";
+        StringBuilder sb = new StringBuilder();
+        sb.append("本次对话发生在「WhaleShell Managet」App（包名 com.DR.RF")
+                .append(version.isEmpty() ? "" : "，版本 " + version)
+                .append("，由 AI 维护）的 Whale 页面中。它是一款 Android 文件管理工具，")
+                .append("内置文件扫描/变化检测、文件编辑，以及基于 proot 的 Alpine Linux 虚拟机终端。")
+                .append("当前运行环境：Android ").append(Build.VERSION.RELEASE)
+                .append(" (API ").append(Build.VERSION.SDK_INT)
+                .append(")，设备主 ABI ").append(abi).append("。");
+        if (isLinuxEnabled() && !toolsUnsupported) {
+            sb.append("\n\n你可以调用以下工具来真正操作这台手机：\n")
+                    .append("1) run_linux_command：在软件内置的 Alpine Linux 虚拟机里执行 shell 命令；");
+            if (linuxExec != null && linuxExec.isPrepared()) {
+                sb.append("当前后端是「").append(linuxExec.getBackendLabel()).append("」。");
+            } else {
+                sb.append("首次调用时会自动准备环境（可能需要几秒解压 rootfs）。");
+            }
+            sb.append("\n2) read_file / write_file：读写手机存储里的文本文件（~ 表示 /sdcard）。")
+                    .append("\n3) list_dir：列出目录内容。")
+                    .append("\n规则：需要执行命令或查看/修改文件时，直接调用工具，不要只说“我做不到”，也不要编造命令输出；")
+                    .append("修改或删除用户的重要文件前，先用一句话说明目的；不要操作系统关键目录和无关应用的数据。")
+                    .append("Alpine 不可用时工具会自动改用系统 Shell，此时在结果里会注明。");
+        } else if (toolsUnsupported) {
+            sb.append("\n\n当前 API Key / 模型不支持工具调用，本次对话只能聊天，不能执行命令或直接读写文件。")
+                    .append("可以提示用户更换支持 Tool Calls 的模型或 API Key。");
+        } else {
+            sb.append("\n\n用户已关闭「AI 使用内置 Linux」开关，本次对话只能聊天，不能执行命令或直接读写文件。")
+                    .append("如果用户需要执行命令，可以提示他在 Whale 页面右上角打开「Linux: 开」。");
+        }
+        sb.append("\n\n请用中文回答，简洁、准确、可操作。");
+        return sb.toString();
     }
 
     private TextView appendBubble(String text, boolean user) {
+        return appendBubble(text, user, false);
+    }
+
+    private TextView appendBubble(String text, boolean user, boolean monospace) {
+        String display = text == null ? "" : text;
+        if (monospace && display.length() > TOOL_BUBBLE_LIMIT) {
+            display = display.substring(0, TOOL_BUBBLE_LIMIT)
+                    + "\n…（界面显示已截断，完整结果已交给 AI）";
+        }
         TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(15);
-        tv.setTextColor(0xFF222222);
+        tv.setText(display);
+        tv.setTextSize(monospace ? 12 : 15);
+        if (monospace) {
+            tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+            tv.setTextColor(0xFF334455);
+        } else {
+            tv.setTextColor(0xFF222222);
+        }
         tv.setPadding(28, 18, 28, 18);
         tv.setBackgroundResource(user ? R.drawable.bubble_user : R.drawable.bubble_ai);
-        int maxWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.78f);
+        int maxWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.82f);
         tv.setMaxWidth(maxWidth);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

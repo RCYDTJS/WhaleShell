@@ -24,6 +24,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.ProgressBar;
@@ -43,7 +44,9 @@ import com.DR.RF.filelogic.ChangeEntry;
 import com.DR.RF.filelogic.DirectoryMonitorService;
 import com.DR.RF.filelogic.FileInfo;
 import com.DR.RF.filelogic.FileScanner;
+import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.page.AboutActivity;
+import com.DR.RF.page.FileEditorActivity;
 import com.DR.RF.page.SettingsActivity;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationView;
@@ -76,6 +79,8 @@ public class MainActivity extends AppCompatActivity {
     private ArrayAdapter<String> fileAdapter;
     private ArrayList<String> fileList = new ArrayList<>();
     private File currentDir;
+    /** 从编辑器返回后需要刷新目录 */
+    private boolean pendingReload = false;
 
     // 变化检测
     private ListView changeListView;
@@ -178,7 +183,7 @@ if (fileListView != null) {
                 currentDir = selected;
                 loadDirectory(currentDir);
             } else {
-                checkFileStatus(selected);
+                openFile(selected);
             }
         }
     });
@@ -388,10 +393,25 @@ if (fileListView != null) {
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
+        int id = item.getItemId();
+        if (id == android.R.id.home) {
             DrawerLayout drawerLayout = findViewById(R.id.drawer_layout);
             if (drawerLayout != null) {
                 drawerLayout.openDrawer(GravityCompat.START);
+            }
+            return true;
+        }
+        if (id == R.id.menu_new_file) {
+            showCreateDialog(true);
+            return true;
+        }
+        if (id == R.id.menu_new_folder) {
+            showCreateDialog(false);
+            return true;
+        }
+        if (id == R.id.menu_refresh) {
+            if (currentDir != null) {
+                loadDirectory(currentDir);
             }
             return true;
         }
@@ -561,7 +581,16 @@ private void loadDirectory(File dir) {
 
     Toast.makeText(MainActivity.this, "已解除保护: " + file.getName(), Toast.LENGTH_SHORT).show();
     return true;
-}else if (id == R.id.menu_delete_mark) {
+}else if (id == R.id.menu_edit) {
+    openEditor(file);
+    return true;
+} else if (id == R.id.menu_rename) {
+    showRenameDialog(file);
+    return true;
+} else if (id == R.id.menu_delete) {
+    confirmDelete(file);
+    return true;
+} else if (id == R.id.menu_delete_mark) {
                                                 // 删除标记
                                                 editor.putStringSet("marked_files", removeFromSet(prefs.getStringSet("marked_files", new HashSet<>()), path));
                                                 editor.apply();
@@ -612,6 +641,11 @@ private void loadDirectory(File dir) {
                 menu.findItem(R.id.menu_close_mark).setVisible(isMarked || isProtected);
                 menu.findItem(R.id.menu_unprotect).setVisible(isProtected);
                 menu.findItem(R.id.menu_delete_mark).setVisible(isMarked);
+                menu.findItem(R.id.menu_edit).setVisible(file.isFile()
+                        && file.length() <= TextFile.EDITOR_LIMIT
+                        && TextFile.isProbablyText(file));
+                menu.findItem(R.id.menu_rename).setVisible(true);
+                menu.findItem(R.id.menu_delete).setVisible(true);
 
                 popup.show();
         }
@@ -627,6 +661,228 @@ private void loadDirectory(File dir) {
                 return newSet;
         }
         
+    // ===================== 文件编辑 / 新建 / 重命名 / 删除 =====================
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.main_menu, menu);
+        return true;
+    }
+
+    /** 点击文件：文本文件直接进编辑器，其它文件显示状态 */
+    private void openFile(File selected) {
+        if (!selected.exists()) {
+            Toast.makeText(this, "文件被删除或无法访问", Toast.LENGTH_SHORT).show();
+            loadDirectory(currentDir);
+            return;
+        }
+        if (selected.isFile() && selected.length() <= TextFile.EDITOR_LIMIT
+                && TextFile.isProbablyText(selected)) {
+            openEditor(selected);
+        } else {
+            checkFileStatus(selected);
+        }
+    }
+
+    private void openEditor(File target) {
+        if (target == null) {
+            return;
+        }
+        Intent intent = new Intent(this, FileEditorActivity.class);
+        intent.putExtra(FileEditorActivity.EXTRA_PATH, target.getAbsolutePath());
+        intent.putExtra(FileEditorActivity.EXTRA_IS_NEW, !target.exists());
+        pendingReload = true;
+        startActivity(intent);
+    }
+
+    /** 新建文件 / 新建文件夹（在当前目录） */
+    private void showCreateDialog(final boolean isFile) {
+        if (currentDir == null) {
+            Toast.makeText(this, "未初始化目录", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint(isFile ? "例如 note.txt" : "例如 新文件夹");
+        new AlertDialog.Builder(this)
+                .setTitle(isFile ? "新建文件" : "新建文件夹")
+                .setMessage("位置：" + currentDir.getAbsolutePath())
+                .setView(input)
+                .setPositiveButton("创建", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String name = input.getText().toString().trim();
+                        if (!isValidFileName(name)) {
+                            Toast.makeText(MainActivity.this,
+                                    "名称不能为空、不能包含 /", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        File target = new File(currentDir, name);
+                        if (target.exists()) {
+                            Toast.makeText(MainActivity.this, "已存在同名文件或文件夹", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (isFile) {
+                            // 真正写入发生在编辑器点“保存”时，取消就不会留下空文件
+                            openEditor(target);
+                        } else if (target.mkdirs()) {
+                            Toast.makeText(MainActivity.this, "已创建文件夹：" + name, Toast.LENGTH_SHORT).show();
+                            loadDirectory(currentDir);
+                        } else {
+                            Toast.makeText(MainActivity.this, "创建失败（权限不足）", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+        input.requestFocus();
+    }
+
+    private void showRenameDialog(final File file) {
+        final EditText input = new EditText(this);
+        input.setText(file.getName());
+        input.setSelection(file.getName().length());
+        input.setSingleLine(true);
+        new AlertDialog.Builder(this)
+                .setTitle("重命名")
+                .setView(input)
+                .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String name = input.getText().toString().trim();
+                        if (!isValidFileName(name)) {
+                            Toast.makeText(MainActivity.this,
+                                    "名称不能为空、不能包含 /", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (name.equals(file.getName())) {
+                            return;
+                        }
+                        File parent = file.getParentFile();
+                        if (parent == null) {
+                            return;
+                        }
+                        File target = new File(parent, name);
+                        if (target.exists()) {
+                            Toast.makeText(MainActivity.this, "目标已存在", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        String oldPath = file.getAbsolutePath();
+                        if (file.renameTo(target)) {
+                            remapFileStatus(oldPath, target.getAbsolutePath());
+                            Toast.makeText(MainActivity.this, "已重命名为 " + name, Toast.LENGTH_SHORT).show();
+                            loadDirectory(currentDir);
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    "重命名失败（权限不足或目标已存在）", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+        input.requestFocus();
+    }
+
+    private void confirmDelete(final File file) {
+        boolean isProtected = getSharedPreferences("file_status", MODE_PRIVATE)
+                .getStringSet("protected_files", new HashSet<String>())
+                .contains(file.getAbsolutePath());
+        String message = "确定要删除「" + file.getName() + "」吗？";
+        if (file.isDirectory()) {
+            message += "\n该文件夹里的所有内容都会被一并删除。";
+        }
+        if (isProtected) {
+            message += "\n\n注意：该文件受保护，删除后监控服务可能会尝试恢复它。";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("删除")
+                .setMessage(message)
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (deleteRecursively(file)) {
+                            clearFileStatus(file.getAbsolutePath());
+                            Toast.makeText(MainActivity.this, "已删除：" + file.getName(), Toast.LENGTH_SHORT).show();
+                            loadDirectory(currentDir);
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    "删除失败（权限不足或文件被占用）", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private static boolean deleteRecursively(File file) {
+        if (file == null) {
+            return false;
+        }
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    if (!deleteRecursively(child)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return file.delete();
+    }
+
+    private static boolean isValidFileName(String name) {
+        if (name == null || name.isEmpty() || name.length() > 255) {
+            return false;
+        }
+        if (".".equals(name) || "..".equals(name)) {
+            return false;
+        }
+        return name.indexOf('/') < 0 && name.indexOf('\0') < 0;
+    }
+
+    /** 重命名后同步标记/保护的路径记录 */
+    private void remapFileStatus(String oldPath, String newPath) {
+        SharedPreferences prefs = getSharedPreferences("file_status", MODE_PRIVATE);
+        Set<String> marked = new HashSet<>(prefs.getStringSet("marked_files", new HashSet<String>()));
+        Set<String> protectedSet = new HashSet<>(prefs.getStringSet("protected_files", new HashSet<String>()));
+        boolean changed = false;
+        if (marked.remove(oldPath)) {
+            marked.add(newPath);
+            changed = true;
+        }
+        if (protectedSet.remove(oldPath)) {
+            protectedSet.add(newPath);
+            changed = true;
+        }
+        if (changed) {
+            prefs.edit()
+                    .putStringSet("marked_files", marked)
+                    .putStringSet("protected_files", protectedSet)
+                    .apply();
+        }
+    }
+
+    /** 删除文件后清掉标记/保护和备份 */
+    private void clearFileStatus(String path) {
+        SharedPreferences prefs = getSharedPreferences("file_status", MODE_PRIVATE);
+        Set<String> marked = new HashSet<>(prefs.getStringSet("marked_files", new HashSet<String>()));
+        Set<String> protectedSet = new HashSet<>(prefs.getStringSet("protected_files", new HashSet<String>()));
+        boolean changed = marked.remove(path);
+        changed |= protectedSet.remove(path);
+        if (changed) {
+            prefs.edit()
+                    .putStringSet("marked_files", marked)
+                    .putStringSet("protected_files", protectedSet)
+                    .apply();
+        }
+        File backup = new File(new File(getExternalFilesDir(null), "backup"),
+                new File(path).getName() + ".backup");
+        if (backup.exists()) {
+            backup.delete();
+        }
+    }
+
     // ===================== 变化检测方法 =====================
 
     private void performScan() {
@@ -1065,6 +1321,11 @@ protected void onResume() {
                 loadDirectory(currentDir);
             }
         }
+    }
+    // 从编辑器返回：刷新当前目录，显示新建/修改/重命名的结果
+    if (pendingReload && currentDir != null) {
+        pendingReload = false;
+        loadDirectory(currentDir);
     }
     // 原有的服务启动逻辑...
 }

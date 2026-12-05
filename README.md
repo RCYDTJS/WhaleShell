@@ -1,16 +1,36 @@
-# DR File Managet
+# WhaleShell Managet
 
-**Android 文件管理器 + AI 助手 + Alpine Linux 终端**
+**Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**2.0.0.4（versionCode 18）**
+> 当前版本：**2.1.0（versionCode 19）**
+> 仓库地址：<https://gitcode.com/Fantasm_s/DR_File_Managent>
+
+---
+
+## 🤖 AI 维护声明
+
+**本项目自 2026 年 12 月起由 AI 持续维护。**
+
+- **维护者**：DeepSeek Harness AI 编码代理（在仓库所有者 Fantasm_s / Fantasm_RC 的授权下工作）；
+- **人类角色**：提出需求、验收结果、决定产品方向；
+- **AI 职责**：阅读与修改源码、修复问题、编写测试、构建 APK、撰写文档、提交并推送代码；
+- **提交标识**：由 AI 完成的提交信息以 `AI:` 开头，便于追溯；
+- **质量要求**：AI 的每次改动都会先通过 `assembleDebug` 编译与单元测试，再推送到本仓库；
+- **历史代码**：2.0 及更早版本的代码由前序开发者/AI 编写，AI 维护者会逐步阅读、整理并在改动时补充说明。
+
+> 如果你发现构建失败、行为异常或有功能建议，欢迎提交 Issue——AI 会直接阅读并处理。
+> 人类维护者不再逐行手写代码，但保留对仓库的最终审核权。
+
+---
 
 ## 项目简介
 
-DR File Managet 是基于 Android Studio 开发的安卓文件管理工具，最初用于查看文件变化、标记/保护文件。
-2.0 版本在文件管理之外增加了两项能力：
+WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开发的安卓文件管理工具，
+最初用于查看文件变化、标记/保护文件。2.1 版本形成了三块核心能力：
 
-- **Whale（AI 助手）**：接入 DeepSeek，带项目上下文的对话问答；
-- **终端（Alpine Linux）**：内置 proot + Alpine 3.20 运行环境（arm64-v8a / x86_64），也可以切换成系统 Shell。
+- **文件**：浏览、编辑、新建、重命名、删除，配合文件变化监控与保护；
+- **Whale（AI 助手）**：接入 DeepSeek，**可以调用内置 Alpine Linux 虚拟机执行命令、读写手机文件**；
+- **终端（Alpine Linux）**：内置 proot + Alpine 3.20 运行环境（arm64-v8a / x86_64），也可切换系统 Shell。
 
 界面采用底部导航：**文件 / Whale / 终端**。
 
@@ -18,14 +38,28 @@ DR File Managet 是基于 Android Studio 开发的安卓文件管理工具，最
 
 ### 文件
 
-- 浏览/打开常见文件，标题栏显示当前目录（路径太长时可在标题上左右滑动查看）；
+- 浏览目录，标题栏显示当前目录（路径太长时可在标题上左右滑动查看）；
+- **文本文件编辑器**：点击文本文件即可打开编辑、保存；自动识别 UTF-8 / GB18030 / UTF-16 编码，
+  保存时沿用原编码；超过 2MB 或二进制文件会拒绝编辑；
+- **新建文件 / 新建文件夹**：工具栏右上角菜单；
+- **重命名 / 删除**：长按文件（目录可递归删除），保护中的文件会有额外提示；
 - 扫描进度实时显示；返回上级、无权限目录等边界情况已处理；
 - 文件变化实时监控（通知）、长按标记/保护文件。
 
 ### Whale（AI 助手）
 
-- DeepSeek 对话；
-- 系统提示词包含项目信息（包名、版本、Android/ABI 等），方便协助分析问题。
+- DeepSeek 对话，保留多轮上下文；
+- **工具调用（Tool Calls）**：AI 会自己判断何时调用工具，而不是凭空回答：
+  - `run_linux_command`：在内置 Alpine Linux 里执行任意 shell 命令（`apk add`、`python3`、`grep`、脚本等），
+    返回退出码、工作目录与输出；Alpine 不可用时自动回退系统 Shell 并注明；
+  - `read_file` / `write_file`：读取、写入手机存储中的文本文件（`~` 表示 `/sdcard`）；
+  - `list_dir`：列出目录内容，便于先了解结构再操作；
+- 聊天界面会显示每次工具调用的命令与结果，过程透明；
+- 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
+- 系统提示词包含软件信息（包名、版本、Android/ABI）与工具使用规则，并要求修改重要文件前先说明。
+
+> 首次让 AI 执行命令时，会自动解压 Alpine rootfs 并探测可用的 proot 配置（几秒到十几秒），
+> 之后复用缓存，速度会快很多。
 
 ### 终端
 
@@ -56,7 +90,7 @@ DR File Managet 是基于 Android Studio 开发的安卓文件管理工具，最
   ```
 
 - 产物：`app/build/outputs/apk/debug/app-debug.apk`；
-- 单元测试（终端路径解析 / 命令脚本 / proot 参数生成）：
+- 单元测试（终端路径解析 / 命令脚本 / proot 参数生成 / AI 命令脚本 / 文本编码识别）：
 
   ```bash
   ./gradlew :app:testDebugUnitTest
@@ -69,16 +103,21 @@ DR File Managet 是基于 Android Studio 开发的安卓文件管理工具，最
 ```text
 app/src/main/java/com/DR/RF/
 ├─ main/        文件页、底部导航
-├─ page/        DeepSeek 客户端等
-└─ terminal/    终端：AlpineRuntime / TerminalSession / TerminalActivity
-                / TerminalDiagnostics / TerminalInputView
+├─ page/        DeepSeek 客户端、文件编辑器、关于页
+├─ whale/       Whale 页面、AI 工具集（Linux 命令 / 文件读写）
+├─ filelogic/   文件扫描、变化监控、文本编码工具
+└─ terminal/    终端：AlpineRuntime / TerminalSession / AlpineExec
+                / TerminalActivity / TerminalDiagnostics / TerminalInputView
 app/src/main/assets/alpine/{arm64-v8a,x86_64}/rootfs.tar.gz
 app/src/main/jniLibs/{arm64-v8a,x86_64}/libproot.so 等
-app/src/test/java/com/DR/RF/terminal/  终端逻辑单元测试
+app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 ```
 
 ## 更新日志
 
+- **2.1.0**：AI 接入内置 Linux（Tool Calls：执行命令、读写文件、浏览目录）；
+  新增文本文件编辑器、新建文件/文件夹、重命名、删除；软件更名为 **WhaleShell Managet**；
+  README 增加 AI 维护声明；新增 AI 命令执行器与编码识别单元测试；
 - **2.0.0.4**：终端剪贴板（粘贴/复制）、点击任意处弹键盘、快捷按键栏与历史命令、
   启动自检 + 自动回退系统 Shell、诊断（真实命令执行测试）、执行模式设置、终端单元测试；
 - **2.0.0.3**：文件页标题改为当前目录（可左右滑动）、终端设置增加启动方式；
@@ -90,4 +129,6 @@ app/src/test/java/com/DR/RF/terminal/  终端逻辑单元测试
 
 1. 首次进入软件会申请存储等权限，授予即可；
 2. “保护文件”功能不建议用于保护重要文件（仅能及时提醒变化）；
-3. 终端里的 Alpine 文件系统位于应用私有目录，卸载应用会一并删除；`home` 目录会尽量保留。
+3. 终端里的 Alpine 文件系统位于应用私有目录，卸载应用会一并删除；`home` 目录会尽量保留；
+4. AI 执行命令/写文件使用的是 App 自身权限，能操作你授权给本应用的目录；
+   修改或删除重要文件前，请先确认 AI 的说明，并做好备份。

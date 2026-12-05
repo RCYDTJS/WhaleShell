@@ -1,0 +1,370 @@
+package com.DR.RF.whale;
+
+import android.content.Context;
+
+import com.DR.RF.filelogic.TextFile;
+import com.DR.RF.terminal.AlpineExec;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Whale（AI）可以调用的工具集：内置 Linux 命令、文件读取/写入、目录浏览。
+ *
+ * 工具定义符合 OpenAI / DeepSeek 的 function calling 格式；
+ * 所有方法都会阻塞，必须在后台线程调用。
+ */
+public final class WhaleTools {
+
+    public static final String TOOL_RUN_COMMAND = "run_linux_command";
+    public static final String TOOL_READ_FILE = "read_file";
+    public static final String TOOL_WRITE_FILE = "write_file";
+    public static final String TOOL_LIST_DIR = "list_dir";
+
+    /** 单次返回给模型的输出上限（字符） */
+    private static final int MODEL_OUTPUT_LIMIT = 8000;
+    private static final int MAX_LIST_ENTRIES = 300;
+
+    private final Context context;
+    private final AlpineExec exec;
+
+    public WhaleTools(Context context, AlpineExec exec) {
+        this.context = context.getApplicationContext();
+        this.exec = exec;
+    }
+
+    /** 工具定义（每次新建，避免 JSONArray 被复用修改） */
+    public static JSONArray definitions() {
+        JSONArray tools = new JSONArray();
+
+        JSONObject runParams = schemaObject();
+        putObject(runParams, "properties", object(
+                "command", stringProperty("要执行的 shell 命令。可以直接用 apk、python3、gcc、ls、cat 等 Alpine 里的命令。"),
+                "cwd", stringProperty("工作目录（Alpine 内路径，如 /home、/etc、/tmp）。不填则沿用上次目录，首次为 /home。"),
+                "timeout_seconds", integerProperty("超时时间（秒），默认 120，范围 5-600。")
+        ));
+        putArray(runParams, "required", arrayOf("command"));
+        tools.put(tool(TOOL_RUN_COMMAND,
+                "在内置的 Alpine Linux 虚拟机（proot）里执行一条 shell 命令，返回退出码、工作目录和输出。"
+                        + "适合查看环境、处理文本、安装软件包（apk add）、运行脚本等。若 Alpine 不可用会自动改用系统 Shell。",
+                runParams));
+
+        JSONObject listParams = schemaObject();
+        putObject(listParams, "properties", object(
+                "path", stringProperty("要列出的目录。绝对路径，或 ~/xxx（~ 表示手机存储 /sdcard）。不填默认手机存储根目录。")
+        ));
+        putArray(listParams, "required", arrayOf());
+        tools.put(tool(TOOL_LIST_DIR,
+                "列出手机目录里的文件和子目录（名称、类型、大小、修改时间）。用于了解文件结构后再读写文件。",
+                listParams));
+
+        JSONObject readParams = schemaObject();
+        putObject(readParams, "properties", object(
+                "path", stringProperty("要读取的文件绝对路径，或 ~/xxx（~ 表示 /sdcard）。支持 UTF-8 / GB18030 / UTF-16 文本。")
+        ));
+        putArray(readParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_READ_FILE,
+                "读取手机上的一个文本文件（最多 256KB）。二进制文件会拒绝读取，可改用 run_linux_command 里的 file/xxd 等命令。",
+                readParams));
+
+        JSONObject writeParams = schemaObject();
+        putObject(writeParams, "properties", object(
+                "path", stringProperty("要写入的文件绝对路径，或 ~/xxx（~ 表示 /sdcard）。父目录不存在会自动创建。"),
+                "content", stringProperty("要写入的完整文本内容（UTF-8 编码，最多 1MB）。会覆盖原文件。")
+        ));
+        putArray(writeParams, "required", arrayOf("path", "content"));
+        tools.put(tool(TOOL_WRITE_FILE,
+                "把文本写入/覆盖手机上的文件（UTF-8）。修改用户的重要文件前，应先说明将要做什么。",
+                writeParams));
+
+        return tools;
+    }
+
+    /**
+     * 执行一个工具调用。
+     *
+     * @param name          工具名
+     * @param argumentsJson 模型给出的 arguments 字符串（JSON）
+     * @return 给模型看的文本结果（不会抛异常，失败时返回错误说明）
+     */
+    public String execute(String name, String argumentsJson) {
+        JSONObject arguments;
+        try {
+            arguments = (argumentsJson == null || argumentsJson.trim().isEmpty())
+                    ? new JSONObject() : new JSONObject(argumentsJson);
+        } catch (JSONException e) {
+            return "参数不是合法 JSON：" + e.getMessage();
+        }
+        try {
+            if (TOOL_RUN_COMMAND.equals(name)) {
+                return runCommand(arguments);
+            }
+            if (TOOL_READ_FILE.equals(name)) {
+                return readFile(arguments);
+            }
+            if (TOOL_WRITE_FILE.equals(name)) {
+                return writeFile(arguments);
+            }
+            if (TOOL_LIST_DIR.equals(name)) {
+                return listDir(arguments);
+            }
+            return "未知工具：" + name;
+        } catch (Exception e) {
+            return "工具 " + name + " 执行失败：" + e.getMessage();
+        }
+    }
+
+    // ==================== 具体工具 ====================
+
+    private String runCommand(JSONObject args) {
+        String command = args.optString("command", "").trim();
+        if (command.isEmpty()) {
+            return "缺少 command 参数。";
+        }
+        String workDir = args.optString("cwd", "").trim();
+        int timeoutSeconds = args.optInt("timeout_seconds", 120);
+        if (timeoutSeconds < 5) {
+            timeoutSeconds = 5;
+        }
+        if (timeoutSeconds > 600) {
+            timeoutSeconds = 600;
+        }
+
+        AlpineExec.Result result = exec.run(command,
+                workDir.isEmpty() ? null : workDir, timeoutSeconds * 1000L);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("后端：").append(result.backend).append('\n');
+        sb.append("工作目录：").append(result.cwd).append('\n');
+        if (result.completed) {
+            sb.append("退出码：").append(result.exitCode).append('\n');
+        } else {
+            sb.append("退出码：无（命令未正常结束").append(result.timedOut ? "，已超时" : "").append("）\n");
+        }
+        if (result.timedOut) {
+            sb.append("注意：命令超过 ").append(timeoutSeconds).append(" 秒，已被强制结束。\n");
+        }
+        sb.append("输出：\n").append(result.output.isEmpty() ? "（无输出）" : result.output);
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String readFile(JSONObject args) throws Exception {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File file = new File(absolute);
+        if (!file.exists()) {
+            return "文件不存在：" + absolute;
+        }
+        if (file.isDirectory()) {
+            return "这是一个目录，请用 list_dir 查看内容：" + absolute;
+        }
+        TextFile.Content content = TextFile.load(file, TextFile.TOOL_READ_LIMIT);
+        if (content.binary) {
+            return "这是二进制文件（" + content.size + " 字节），不能按文本读取。"
+                    + "可以在 run_linux_command 里用 file / xxd / strings 等命令分析。";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("路径：").append(file.getAbsolutePath()).append('\n');
+        sb.append("编码：").append(content.charset.name()).append('\n');
+        sb.append("大小：").append(content.size).append(" 字节");
+        if (content.truncated) {
+            sb.append("（文件较大，仅读取前 256KB）");
+        }
+        sb.append("\n\n").append(content.text);
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String writeFile(JSONObject args) throws Exception {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        String content = args.optString("content", "");
+        if (content.length() > TextFile.WRITE_LIMIT) {
+            return "内容太长（" + content.length() + " 字符），单次最多写入 1MB。请拆分成多个文件或分段写入。";
+        }
+        File file = new File(absolute);
+        if (file.isDirectory()) {
+            return "目标是目录，不能写入：" + absolute;
+        }
+        long bytes = TextFile.save(file, content, java.nio.charset.StandardCharsets.UTF_8);
+        return "已写入 " + bytes + " 字节到 " + file.getAbsolutePath() + "（UTF-8）。";
+    }
+
+    private String listDir(JSONObject args) throws Exception {
+        String absolute = resolvePath(args.optString("path", ""));
+        File dir = absolute.isEmpty() ? AlpineExec.externalRoot() : new File(absolute);
+        if (!dir.exists()) {
+            return "目录不存在：" + dir.getAbsolutePath();
+        }
+        if (!dir.isDirectory()) {
+            return "不是目录：" + dir.getAbsolutePath();
+        }
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return "没有权限读取该目录：" + dir.getAbsolutePath();
+        }
+        List<File> entries = new ArrayList<>(Arrays.asList(children));
+        Collections.sort(entries, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                if (a.isDirectory() != b.isDirectory()) {
+                    return a.isDirectory() ? -1 : 1;
+                }
+                return a.getName().toLowerCase(Locale.ROOT)
+                        .compareTo(b.getName().toLowerCase(Locale.ROOT));
+            }
+        });
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
+        StringBuilder sb = new StringBuilder();
+        sb.append("目录：").append(dir.getAbsolutePath()).append('\n');
+        int shown = 0;
+        for (File child : entries) {
+            if (shown >= MAX_LIST_ENTRIES) {
+                sb.append("…（还有 ").append(entries.size() - shown).append(" 项未显示）\n");
+                break;
+            }
+            sb.append(child.isDirectory() ? "d " : "- ");
+            sb.append(child.getName());
+            if (child.isDirectory()) {
+                sb.append('/');
+            } else {
+                sb.append("  ").append(child.length()).append("B");
+            }
+            sb.append("  ").append(format.format(new Date(child.lastModified()))).append('\n');
+            shown++;
+        }
+        if (entries.isEmpty()) {
+            sb.append("（空目录）\n");
+        }
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    // ==================== 路径 / JSON 辅助 ====================
+
+    /** 把 ~/xxx、相对路径统一成绝对路径（相对路径基于手机存储根目录） */
+    String resolvePath(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String path = raw.trim();
+        if (path.isEmpty()) {
+            return "";
+        }
+        File root = AlpineExec.externalRoot();
+        if ("~".equals(path)) {
+            return root.getAbsolutePath();
+        }
+        if (path.startsWith("~/")) {
+            return new File(root, path.substring(2)).getAbsolutePath();
+        }
+        if (path.startsWith("/")) {
+            return path;
+        }
+        return new File(root, path).getAbsolutePath();
+    }
+
+    private static String truncate(String text, int maxChars) {
+        if (text == null) {
+            return "";
+        }
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        int head = maxChars * 8 / 10;
+        int tail = maxChars - head;
+        return text.substring(0, head)
+                + "\n…（内容过长，中间省略 " + (text.length() - maxChars) + " 个字符）…\n"
+                + text.substring(text.length() - tail);
+    }
+
+    private static JSONObject tool(String name, String description, JSONObject parameters) {
+        JSONObject function = new JSONObject();
+        put(function, "name", name);
+        put(function, "description", description);
+        put(function, "parameters", parameters);
+        JSONObject tool = new JSONObject();
+        put(tool, "type", "function");
+        put(tool, "function", function);
+        return tool;
+    }
+
+    private static JSONObject schemaObject() {
+        JSONObject schema = new JSONObject();
+        put(schema, "type", "object");
+        return schema;
+    }
+
+    private static JSONObject stringProperty(String description) {
+        JSONObject property = new JSONObject();
+        put(property, "type", "string");
+        put(property, "description", description);
+        return property;
+    }
+
+    private static JSONObject integerProperty(String description) {
+        JSONObject property = new JSONObject();
+        put(property, "type", "integer");
+        put(property, "description", description);
+        return property;
+    }
+
+    private static JSONObject object(String key1, JSONObject value1) {
+        JSONObject result = new JSONObject();
+        put(result, key1, value1);
+        return result;
+    }
+
+    private static JSONObject object(String key1, JSONObject value1,
+                                     String key2, JSONObject value2) {
+        JSONObject result = new JSONObject();
+        put(result, key1, value1);
+        put(result, key2, value2);
+        return result;
+    }
+
+    private static JSONObject object(String key1, JSONObject value1,
+                                     String key2, JSONObject value2,
+                                     String key3, JSONObject value3) {
+        JSONObject result = object(key1, value1, key2, value2);
+        put(result, key3, value3);
+        return result;
+    }
+
+    private static JSONArray arrayOf(String... values) {
+        JSONArray array = new JSONArray();
+        for (String value : values) {
+            array.put(value);
+        }
+        return array;
+    }
+
+    private static void put(JSONObject object, String key, Object value) {
+        try {
+            object.put(key, value);
+        } catch (JSONException e) {
+            throw new IllegalStateException("构建 JSON 失败：" + e.getMessage(), e);
+        }
+    }
+
+    private static void putObject(JSONObject object, String key, JSONObject value) {
+        put(object, key, value);
+    }
+
+    private static void putArray(JSONObject object, String key, JSONArray value) {
+        put(object, key, value);
+    }
+}
