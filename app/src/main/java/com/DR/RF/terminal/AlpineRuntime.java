@@ -578,7 +578,7 @@ public final class AlpineRuntime {
                     "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                     "TERM=xterm-256color",
                     "LANG=C.UTF-8",
-                    "PS1=DFM \\[\\e[1;36m\\]\\t \\[\\e[1;32m\\]$? \\[\\e[1;34m\\]\\w \\[\\e[1;31m\\]\\$\\[\\e[0m\\] ",
+                    "PS1=WSM \\[\\e[1;36m\\]\\t \\[\\e[1;32m\\]$? \\[\\e[1;34m\\]\\w \\[\\e[1;31m\\]\\$\\[\\e[0m\\] ",
                     "/bin/sh", "-l"
             };
 
@@ -628,8 +628,13 @@ public final class AlpineRuntime {
         if (!profileDir.exists()) {
             profileDir.mkdirs();
         }
-        String prompt = "PS1='DFM \\[\\e[1;36m\\]\\t \\[\\e[1;32m\\]$? \\[\\e[1;34m\\]\\w \\[\\e[1;31m\\]\\$\\[\\e[0m\\] '\n";
-        writeFile(new File(profileDir, "dfm_prompt.sh"), prompt);
+        String prompt = "PS1='WSM \\[\\e[1;36m\\]\\t \\[\\e[1;32m\\]$? \\[\\e[1;34m\\]\\w \\[\\e[1;31m\\]\\$\\[\\e[0m\\] '\n";
+        writeFile(new File(profileDir, "wsm_prompt.sh"), prompt);
+        // 升级后清掉旧前缀（DFM）的脚本，避免两个 profile 同时生效
+        File legacy = new File(profileDir, "dfm_prompt.sh");
+        if (legacy.isFile()) {
+            legacy.delete();
+        }
     }
 
     private static void copyFile(File src, File dst) throws IOException {

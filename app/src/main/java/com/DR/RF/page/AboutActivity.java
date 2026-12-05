@@ -87,7 +87,7 @@ public class AboutActivity extends AppCompatActivity {
             "                     \n"+
             "❇️测试与反馈：群内各位小伙伴\n\n" +
             "本软件为开源项目，代码由 AI 持续维护，欢迎提交 Issue 或建议。\n" +
-            "项目地址：https://gitcode.com/Fantasm_s/DR_File_Managent\n" +
+            "项目地址：https://gitcode.com/Fantasm_s/WhaleShell\n" +
             "AI 维护声明见仓库 README。";
 
         new AlertDialog.Builder(this)

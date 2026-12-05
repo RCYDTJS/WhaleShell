@@ -46,6 +46,8 @@ public class WhaleActivity extends AppCompatActivity {
     private static final String PREF_API_KEY = "deepseek_api_key";
     private static final String PREF_LINUX_ENABLED = "whale_linux_enabled";
     private static final String PREF_TOOLS_UNSUPPORTED = "whale_tools_unsupported";
+    /** true = AI 只用 /system/bin/sh（鸿蒙卓易通等 proot 不可用的环境） */
+    private static final String PREF_FORCE_SYSTEM = "whale_force_system_shell";
 
     /** 一次提问里最多允许的“模型思考 + 工具调用”轮数 */
     private static final int MAX_TOOL_ROUNDS = 6;
@@ -111,6 +113,14 @@ public class WhaleActivity extends AppCompatActivity {
             }
         });
 
+        // 点击状态栏：切换 AI 执行环境（自动 / 仅系统 Shell）
+        tvLinuxStatus.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showExecModeDialog();
+            }
+        });
+
         btnSend.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -135,6 +145,8 @@ public class WhaleActivity extends AppCompatActivity {
                 + "• 执行命令（ls、grep、apk add、python3…）\n"
                 + "• 查看 / 修改手机里的文件\n"
                 + "• 分析项目、写脚本\n"
+                + "鸿蒙/卓易通上 proot 不可用时，AI 会自动改用系统 Shell；"
+                + "也可以点下方状态栏手动选「仅系统 Shell」。\n"
                 + "右上角「Linux: 开/关」可以随时关闭这个能力。", false);
         if (getApiKey().isEmpty()) {
             appendBubble("提示：API Key 可在 platform.deepseek.com 的 API Keys 页面申请，只保存在本机。", false);
@@ -161,6 +173,10 @@ public class WhaleActivity extends AppCompatActivity {
         return prefs.getBoolean(PREF_LINUX_ENABLED, true);
     }
 
+    private boolean isForceSystemShell() {
+        return prefs.getBoolean(PREF_FORCE_SYSTEM, false);
+    }
+
     private String getApiKey() {
         return prefs.getString(PREF_API_KEY, "").trim();
     }
@@ -171,11 +187,49 @@ public class WhaleActivity extends AppCompatActivity {
         btnLinux.setTextColor(enabled ? 0xFF7CFFB2 : 0xFFB0B0B0);
         if (!enabled) {
             tvLinuxStatus.setText("内置 Linux：已关闭，AI 只能聊天（在文件页仍可手动使用终端）");
+        } else if (isForceSystemShell()) {
+            tvLinuxStatus.setText("内置 Linux：AI 使用系统 Shell（/system/bin/sh），点击可切换");
         } else if (linuxExec != null && linuxExec.isPrepared()) {
-            tvLinuxStatus.setText("内置 Linux：" + linuxExec.getBackendLabel());
+            tvLinuxStatus.setText("内置 Linux：" + linuxExec.getBackendLabel() + "（点击切换执行环境）");
         } else {
-            tvLinuxStatus.setText("内置 Linux：就绪，首次执行命令时会自动准备环境");
+            tvLinuxStatus.setText("内置 Linux：就绪，首次执行命令时自动准备（点击切换执行环境）");
         }
+    }
+
+    /** 切换 AI 执行环境：自动（优先 Alpine）/ 仅系统 Shell */
+    private void showExecModeDialog() {
+        if (busy) {
+            Toast.makeText(this, "当前对话进行中，等这条消息完成后再切换", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String[] items = {
+                "自动：优先 Alpine，失败自动回退系统 Shell",
+                "仅系统 Shell：/system/bin/sh（鸿蒙 / 卓易通推荐）"
+        };
+        int checked = isForceSystemShell() ? 1 : 0;
+        new AlertDialog.Builder(this)
+                .setTitle("AI 执行环境")
+                .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        boolean forceSystem = which == 1;
+                        prefs.edit().putBoolean(PREF_FORCE_SYSTEM, forceSystem).apply();
+                        resetLinux();
+                        updateLinuxUi();
+                        Toast.makeText(WhaleActivity.this,
+                                forceSystem ? "AI 将只使用 /system/bin/sh" : "AI 将优先使用 Alpine",
+                                Toast.LENGTH_SHORT).show();
+                        dialog.dismiss();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 切换执行环境后重建执行器，让设置立刻生效 */
+    private synchronized void resetLinux() {
+        linuxExec = null;
+        whaleTools = null;
     }
 
     private synchronized WhaleTools getWhaleTools() {
@@ -192,7 +246,7 @@ public class WhaleActivity extends AppCompatActivity {
                         }
                     });
                 }
-            });
+            }, isForceSystemShell());
             whaleTools = new WhaleTools(this, linuxExec);
         }
         return whaleTools;
@@ -478,8 +532,11 @@ public class WhaleActivity extends AppCompatActivity {
                 .append(")，设备主 ABI ").append(abi).append("。");
         if (isLinuxEnabled() && !toolsUnsupported) {
             sb.append("\n\n你可以调用以下工具来真正操作这台手机：\n")
-                    .append("1) run_linux_command：在软件内置的 Alpine Linux 虚拟机里执行 shell 命令；");
-            if (linuxExec != null && linuxExec.isPrepared()) {
+                    .append("1) run_linux_command：执行 shell 命令（优先使用内置 Alpine Linux；proot 不可用时会改用 Android 的 /system/bin/sh）；");
+            if (isForceSystemShell()) {
+                sb.append("用户已选择「仅系统 Shell」：命令只在 /system/bin/sh 里执行，")
+                        .append("没有 apk / apt 等 Alpine 命令，请用 Android 自带的 ls、cat、grep、sh 等。");
+            } else if (linuxExec != null && linuxExec.isPrepared()) {
                 sb.append("当前后端是「").append(linuxExec.getBackendLabel()).append("」。");
             } else {
                 sb.append("首次调用时会自动准备环境（可能需要几秒解压 rootfs）。");
@@ -488,7 +545,8 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("\n3) list_dir：列出目录内容。")
                     .append("\n规则：需要执行命令或查看/修改文件时，直接调用工具，不要只说“我做不到”，也不要编造命令输出；")
                     .append("修改或删除用户的重要文件前，先用一句话说明目的；不要操作系统关键目录和无关应用的数据。")
-                    .append("Alpine 不可用时工具会自动改用系统 Shell，此时在结果里会注明。");
+                    .append("在鸿蒙 NEXT / 卓易通等兼容层上 proot 可能不可用，工具会自动回退系统 Shell，")
+                    .append("请根据工具返回的「后端」字段判断能用哪些命令。");
         } else if (toolsUnsupported) {
             sb.append("\n\n当前 API Key / 模型不支持工具调用，本次对话只能聊天，不能执行命令或直接读写文件。")
                     .append("可以提示用户更换支持 Tool Calls 的模型或 API Key。");

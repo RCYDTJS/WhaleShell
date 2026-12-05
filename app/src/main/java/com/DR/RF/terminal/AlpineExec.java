@@ -79,10 +79,17 @@ public final class AlpineExec {
     private AlpineRuntime.Variant variant;
     private String backendLabel = "系统 Shell";
     private String cwd = "/home";
+    /** 用户明确选择「仅系统 Shell」（鸿蒙卓易通等 proot 不可用的环境） */
+    private final boolean forceSystemShell;
 
     public AlpineExec(Context context, Progress progress) {
+        this(context, progress, false);
+    }
+
+    public AlpineExec(Context context, Progress progress, boolean forceSystemShell) {
         this.context = context.getApplicationContext();
         this.progress = progress;
+        this.forceSystemShell = forceSystemShell;
     }
 
     public synchronized boolean isPrepared() {
@@ -109,6 +116,21 @@ public final class AlpineExec {
         if (prepared) {
             return;
         }
+        if (forceSystemShell) {
+            // 用户选择「仅系统 Shell」：跳过 Alpine，直接使用 /system/bin/sh
+            alpineUsable = false;
+            spec = null;
+            variant = null;
+            backendLabel = "系统 Shell（/system/bin/sh）";
+            File homeDir = AlpineRuntime.getHomeDir(context);
+            if (!homeDir.exists()) {
+                homeDir.mkdirs();
+            }
+            cwd = homeDir.getAbsolutePath();
+            emitProgress("已选择「仅系统 Shell」，AI 命令将在 /system/bin/sh 中执行");
+            prepared = true;
+            return;
+        }
         boolean ready = false;
         try {
             AlpineRuntime.ExecSpec preparedSpec = AlpineRuntime.prepare(context,
@@ -120,10 +142,16 @@ public final class AlpineExec {
                     });
             if (preparedSpec != null) {
                 List<AlpineRuntime.Variant> variants = orderVariants(preparedSpec);
+                // 最多探测 2 个配置：鸿蒙卓易通等兼容层上反正都跑不起来，
+                // 不再逐个等 10 秒，尽快回退系统 Shell。
+                int attempts = 0;
                 for (AlpineRuntime.Variant candidate : variants) {
+                    if (attempts++ >= 2) {
+                        break;
+                    }
                     String marker = newMarker();
                     Result probe = runWithVariant(preparedSpec, candidate,
-                            buildCommandScript("ls /", marker), "/home", 10_000,
+                            buildCommandScript("ls /", marker), "/home", 8_000,
                             marker, preparedSpec.shellName + " · proot");
                     if (probe.completed && probe.exitCode == 0 && probe.output.contains("bin")) {
                         spec = preparedSpec;

@@ -43,7 +43,7 @@ import java.util.Locale;
  * 另外提供快捷按键栏（粘贴/复制/键盘/诊断、历史命令、常用符号），
  * 用来弥补部分系统输入法（如鸿蒙安全键盘）没有剪贴板粘贴的问题。
  *
- * 提示符格式：DFM <时间> <退出码> <当前目录> $
+ * 提示符格式：WSM <时间> <退出码> <当前目录> $
  */
 public class TerminalActivity extends AppCompatActivity {
 
@@ -644,7 +644,7 @@ public class TerminalActivity extends AppCompatActivity {
 
     private void appendPrompt() {
         String time = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
-        appendColored(outputBuffer, "DFM ", COLOR_PROMPT, true);
+        appendColored(outputBuffer, "WSM ", COLOR_PROMPT, true);
         appendColored(outputBuffer, time, COLOR_TIME, true);
         outputBuffer.append(' ');
         appendColored(outputBuffer, String.valueOf(lastExitCode), COLOR_EXIT, true);

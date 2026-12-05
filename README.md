@@ -2,8 +2,8 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**2.1.0（versionCode 19）**
-> 仓库地址：<https://gitcode.com/Fantasm_s/DR_File_Managent>
+> 当前版本：**2.1.1（versionCode 20）**
+> 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
 
@@ -56,10 +56,12 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   - `list_dir`：列出目录内容，便于先了解结构再操作；
 - 聊天界面会显示每次工具调用的命令与结果，过程透明；
 - 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
+- **执行环境可切换**：点击顶部状态栏，在「自动（优先 Alpine）」和「仅系统 Shell（/system/bin/sh）」
+  之间切换。鸿蒙 NEXT（卓易通）等 proot 不可用的环境建议选「仅系统 Shell」；
 - 系统提示词包含软件信息（包名、版本、Android/ABI）与工具使用规则，并要求修改重要文件前先说明。
 
-> 首次让 AI 执行命令时，会自动解压 Alpine rootfs 并探测可用的 proot 配置（几秒到十几秒），
-> 之后复用缓存，速度会快很多。
+> 首次让 AI 执行命令时，会自动解压 Alpine rootfs 并探测可用的 proot 配置（自动模式最多探测 2 个配置，
+> 约十几秒；鸿蒙容器上会较快回退系统 Shell），之后复用缓存，速度会快很多。
 
 ### 终端
 
@@ -73,12 +75,17 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 - 诊断：输出设备信息、4 种 proot 配置探测结果、真实命令执行测试、apk 可用性，结论直接打印在终端里；
 - 设置项：ABI 选择、兼容模式（关闭 seccomp 加速）、启动方式（Alpine / 系统 Shell）、
   执行模式（自动 / 交互式 / 逐条命令）、proot 配置（重新探测）、查看存储路径、
-  清除 Alpine 文件系统、重启终端。
+  清除 Alpine 文件系统、重启终端；
+- 提示符前缀为 **WSM**（时间 / 退出码 / 当前目录 / `$`）。
 
 > **兼容性说明**：Alpine 依赖 proot 在 Android 上做路径翻译。多数普通 Android 设备可以正常使用；
 > 但 HarmonyOS NEXT（卓易通）等兼容层上 proot 的路径翻译不完整（`cd` / `ls` / 绝对路径会返回
 > `Function not implemented` 或 `No such file or directory`），此时应用会自动改用系统 Shell，保证终端可用。
 > 想在卓易通上运行完整 Alpine（含 `apk add`），需要 QEMU 虚拟机方案（规划中）。
+>
+> 终端和 Whale（AI）在卓易通上都会自动回退系统 Shell（`/system/bin/sh`）：Android 自带的
+> `ls` / `cat` / `grep` / `sh` 等命令可用，但没有 `apk` / `apt` 等 Alpine 包管理；
+> 也可以在 Whale 页顶部状态栏手动选「仅系统 Shell」，避免每次探测 proot。
 
 ## 构建
 
@@ -115,6 +122,8 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **2.1.1**：终端提示符 `DFM` → `WSM`；Whale 增加 AI 执行环境切换（自动 / 仅系统 Shell），
+  自动模式限制 proot 探测次数，鸿蒙卓易通上更快回退 `/system/bin/sh`；仓库更名为 `WhaleShell`；
 - **2.1.0**：AI 接入内置 Linux（Tool Calls：执行命令、读写文件、浏览目录）；
   新增文本文件编辑器、新建文件/文件夹、重命名、删除；软件更名为 **WhaleShell Managet**；
   README 增加 AI 维护声明；新增 AI 命令执行器与编码识别单元测试；
