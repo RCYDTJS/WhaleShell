@@ -87,6 +87,12 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Android/data（SAF 零宽字符授权） -->
+        <activity
+            android:name=".page.SafBrowserActivity"
+            android:exported="false"
+            android:label="Android/data（β）" />
+
         <meta-data
             android:name="android.max_aspect"
             android:value="4.0"/>

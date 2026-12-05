@@ -2,6 +2,7 @@ package com.DR.RF.page;
 
 import android.content.DialogInterface;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -14,11 +15,15 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.documentfile.provider.DocumentFile;
 
 import com.DR.RF.R;
 import com.DR.RF.filelogic.TextFile;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
@@ -27,12 +32,18 @@ import java.util.concurrent.Executors;
 /**
  * 文本文件编辑器：打开 → 修改 → 保存。
  *
+ * 支持两种来源：
+ *  - 普通文件路径（EXTRA_PATH）；
+ *  - SAF / DocumentsUI 授权的 content:// URI（EXTRA_URI），用于 Android/data 等
+ *    普通 File API 访问不了的目录。
+ *
  * 编码自动识别（UTF-8 / GB18030 / UTF-16 BOM），保存时沿用原编码；
  * 新建文件默认 UTF-8。二进制文件、超过 2MB 的文件会拒绝编辑。
  */
 public class FileEditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_PATH = "extra_path";
+    public static final String EXTRA_URI = "extra_uri";
     public static final String EXTRA_IS_NEW = "extra_is_new";
 
     private EditText editor;
@@ -44,6 +55,8 @@ public class FileEditorActivity extends AppCompatActivity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private File file;
+    private Uri documentUri;
+    private DocumentFile document;
     private Charset charset = StandardCharsets.UTF_8;
     private boolean dirty = false;
     private boolean loading = true;
@@ -62,16 +75,26 @@ public class FileEditorActivity extends AppCompatActivity {
         encodingView = findViewById(R.id.editor_encoding);
         statusView = findViewById(R.id.editor_status);
 
+        String uriString = getIntent().getStringExtra(EXTRA_URI);
         String path = getIntent().getStringExtra(EXTRA_PATH);
         isNew = getIntent().getBooleanExtra(EXTRA_IS_NEW, false);
-        if (path == null || path.trim().isEmpty()) {
+
+        if (uriString != null && !uriString.trim().isEmpty()) {
+            documentUri = Uri.parse(uriString);
+            document = DocumentFile.fromSingleUri(this, documentUri);
+            titleView.setText(document != null && document.getName() != null
+                    ? document.getName() : "编辑文件");
+            pathView.setText(documentUri.toString());
+            isNew = false;
+        } else if (path != null && !path.trim().isEmpty()) {
+            file = new File(path);
+            titleView.setText(isNew && !file.exists() ? "新建文件" : file.getName());
+            pathView.setText(file.getAbsolutePath());
+        } else {
             Toast.makeText(this, "文件路径为空", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
-        file = new File(path);
-        titleView.setText(isNew && !file.exists() ? "新建文件" : file.getName());
-        pathView.setText(file.getAbsolutePath());
 
         findViewById(R.id.btn_editor_back).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -106,8 +129,10 @@ public class FileEditorActivity extends AppCompatActivity {
             }
         });
 
-        if (!isNew && file.isFile()) {
-            load();
+        if (documentUri != null) {
+            loadUri();
+        } else if (!isNew && file.isFile()) {
+            loadFile();
         } else {
             loading = false;
             dirty = true;
@@ -123,7 +148,9 @@ public class FileEditorActivity extends AppCompatActivity {
         io.shutdownNow();
     }
 
-    private void load() {
+    // ==================== 读取 ====================
+
+    private void loadFile() {
         statusView.setText("正在读取…");
         io.execute(new Runnable() {
             @Override
@@ -143,41 +170,79 @@ public class FileEditorActivity extends AppCompatActivity {
                 } catch (Exception e) {
                     error = "读取失败：" + e.getMessage();
                 }
-                final String finalError = error;
-                final TextFile.Content finalContent = content;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (isFinishing()) {
-                            return;
-                        }
-                        if (finalError != null) {
-                            loading = false;
-                            new AlertDialog.Builder(FileEditorActivity.this)
-                                    .setTitle("无法编辑")
-                                    .setMessage(finalError)
-                                    .setPositiveButton("关闭", new DialogInterface.OnClickListener() {
-                                        @Override
-                                        public void onClick(DialogInterface dialog, int which) {
-                                            finish();
-                                        }
-                                    })
-                                    .show();
-                            return;
-                        }
-                        charset = finalContent.charset;
-                        encodingView.setText(charset.name());
-                        editor.setText(finalContent.text);
-                        editor.setSelection(0);
-                        loading = false;
-                        dirty = false;
-                        updateStatus();
-                        if (finalContent.truncated) {
-                            Toast.makeText(FileEditorActivity.this,
-                                    "文件较大，仅载入了前 2MB", Toast.LENGTH_LONG).show();
+                applyLoaded(content, error);
+            }
+        });
+    }
+
+    private void loadUri() {
+        statusView.setText("正在读取…");
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                String error = null;
+                TextFile.Content content = null;
+                try {
+                    long size = document != null ? document.length() : -1;
+                    if (size > TextFile.EDITOR_LIMIT) {
+                        error = "文件太大（" + formatSize(size)
+                                + "），编辑器最多打开 2MB 的文本文件。";
+                    } else {
+                        InputStream in = getContentResolver().openInputStream(documentUri);
+                        if (in == null) {
+                            error = "无法打开文件（授权可能已失效，请重新选择目录）。";
+                        } else {
+                            try {
+                                byte[] data = TextFile.readBytes(in, TextFile.EDITOR_LIMIT);
+                                content = TextFile.fromBytes(data, size, false);
+                            } finally {
+                                in.close();
+                            }
+                            if (content.binary) {
+                                error = "这是二进制文件，不能用文本编辑器修改。";
+                            }
                         }
                     }
-                });
+                } catch (Exception e) {
+                    error = "读取失败：" + e.getMessage();
+                }
+                applyLoaded(content, error);
+            }
+        });
+    }
+
+    private void applyLoaded(final TextFile.Content content, final String error) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing()) {
+                    return;
+                }
+                if (error != null) {
+                    loading = false;
+                    new AlertDialog.Builder(FileEditorActivity.this)
+                            .setTitle("无法编辑")
+                            .setMessage(error)
+                            .setPositiveButton("关闭", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    finish();
+                                }
+                            })
+                            .show();
+                    return;
+                }
+                charset = content.charset;
+                encodingView.setText(charset.name());
+                editor.setText(content.text);
+                editor.setSelection(0);
+                loading = false;
+                dirty = false;
+                updateStatus();
+                if (content.truncated) {
+                    Toast.makeText(FileEditorActivity.this,
+                            "文件较大，仅载入了前 2MB", Toast.LENGTH_LONG).show();
+                }
             }
         });
     }
@@ -188,11 +253,13 @@ public class FileEditorActivity extends AppCompatActivity {
         statusView.setText(text);
     }
 
+    // ==================== 保存 ====================
+
     private void save() {
         if (loading) {
             return;
         }
-        if (isNew && file.exists() && file.length() > 0) {
+        if (documentUri == null && isNew && file.exists() && file.length() > 0) {
             new AlertDialog.Builder(this)
                     .setTitle("文件已存在")
                     .setMessage("同名文件已经存在，要覆盖它吗？\n" + file.getAbsolutePath())
@@ -218,7 +285,7 @@ public class FileEditorActivity extends AppCompatActivity {
                 String error = null;
                 long bytes = 0;
                 try {
-                    bytes = TextFile.save(file, text, charset);
+                    bytes = writeText(text);
                 } catch (Exception e) {
                     error = e.getMessage();
                 }
@@ -237,7 +304,9 @@ public class FileEditorActivity extends AppCompatActivity {
                             return;
                         }
                         isNew = false;
-                        titleView.setText(file.getName());
+                        if (documentUri == null) {
+                            titleView.setText(file.getName());
+                        }
                         dirty = false;
                         updateStatus();
                         Toast.makeText(FileEditorActivity.this,
@@ -246,6 +315,25 @@ public class FileEditorActivity extends AppCompatActivity {
                 });
             }
         });
+    }
+
+    private long writeText(String text) throws IOException {
+        Charset target = charset == null ? StandardCharsets.UTF_8 : charset;
+        byte[] bytes = text.getBytes(target);
+        if (documentUri != null) {
+            OutputStream out = getContentResolver().openOutputStream(documentUri, "wt");
+            if (out == null) {
+                throw new IOException("无法写入该文件（授权可能已失效）");
+            }
+            try {
+                out.write(bytes);
+                out.flush();
+            } finally {
+                out.close();
+            }
+            return bytes.length;
+        }
+        return TextFile.save(file, text, target);
     }
 
     private void handleBack() {
@@ -281,7 +369,7 @@ public class FileEditorActivity extends AppCompatActivity {
             public void run() {
                 String error = null;
                 try {
-                    TextFile.save(file, text, charset);
+                    writeText(text);
                 } catch (Exception e) {
                     error = e.getMessage();
                 }

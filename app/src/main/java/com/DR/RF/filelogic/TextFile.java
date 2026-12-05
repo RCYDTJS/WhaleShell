@@ -78,6 +78,27 @@ public final class TextFile {
         return new Content(text, charset, size, truncated, false);
     }
 
+    /** 供 SAF / ContentResolver 使用：从已经读出的字节构造文本内容 */
+    public static Content fromBytes(byte[] data, long size, boolean truncated) {
+        if (data == null || data.length == 0) {
+            return new Content("", StandardCharsets.UTF_8, size, truncated, false);
+        }
+        Charset charset = detectCharset(data);
+        if (looksBinary(data)) {
+            return new Content("", charset, size, truncated, true);
+        }
+        String text = decode(data, charset);
+        if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
+            text = text.substring(1);
+        }
+        return new Content(text, charset, size, truncated, false);
+    }
+
+    /** 读取最多 limit 字节（SAF 用） */
+    public static byte[] readBytes(InputStream in, int limit) throws IOException {
+        return readUpTo(in, limit);
+    }
+
     /** 保存文本（按指定编码），返回写入的字节数 */
     public static long save(File file, String text, Charset charset) throws IOException {
         if (file == null) {

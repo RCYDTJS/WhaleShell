@@ -47,6 +47,7 @@ import com.DR.RF.filelogic.FileScanner;
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.page.AboutActivity;
 import com.DR.RF.page.FileEditorActivity;
+import com.DR.RF.page.SafBrowserActivity;
 import com.DR.RF.page.SettingsActivity;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationView;
@@ -407,6 +408,10 @@ if (fileListView != null) {
         }
         if (id == R.id.menu_new_folder) {
             showCreateDialog(false);
+            return true;
+        }
+        if (id == R.id.menu_android_data) {
+            openAndroidData();
             return true;
         }
         if (id == R.id.menu_refresh) {
@@ -1007,6 +1012,18 @@ private void loadDirectory(File dir) {
 
     // ===================== SAF 授权方法 =====================
 
+    /** 打开 Android/data（β：通过 SAF 零宽字符授权访问） */
+    private void openAndroidData() {
+        String uri = getSharedPreferences("settings", MODE_PRIVATE)
+                .getString(SafBrowserActivity.PREF_TREE_URI, null);
+        if (uri == null || uri.isEmpty()) {
+            Toast.makeText(this, "请先在「设置」里授权 Android/data（零宽字符 β）", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, SettingsActivity.class));
+            return;
+        }
+        startActivity(new Intent(this, SafBrowserActivity.class));
+    }
+
     private void requestSafPermission() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -1095,7 +1112,7 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
             @Override
             protected String doInBackground(Void... voids) {
                 try {
-                    java.net.URL url = new java.net.URL("https://api.gitcode.com/api/v5/repos/Fantasm_s/DR_File_Managent/releases/latest");
+                    java.net.URL url = new java.net.URL("https://api.gitcode.com/api/v5/repos/Fantasm_s/WhaleShell/releases/latest");
                     java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
                     conn.setRequestMethod("GET");
                     conn.setConnectTimeout(5000);

@@ -67,16 +67,52 @@
 		<TextView
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:text="零宽字符路径绕过β---暂不开放"
+			android:layout_marginTop="6dp"
+			android:text="零宽字符路径绕过β：Android/data 授权"
 			android:textSize="16sp"
 			android:textColor="#333333"/>
 
-		<TextView
-			android:layout_width="304dp"
-			android:layout_height="33dp"
-			android:text="在路径中插入零宽字符，尝试访问 Android/data 等目录---暂不开放"
-			android:textColor="#999999"
-			android:textSize="12sp" />
+		<LinearLayout
+			android:id="@+id/layout_zero_width_beta"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="4dp"
+			android:background="?attr/selectableItemBackground"
+			android:clickable="true"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingTop="6dp"
+			android:paddingBottom="6dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:orientation="vertical">
+
+				<TextView
+					android:id="@+id/tv_beta_status"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:text="未授权：点击通过系统文件选择器选择 Android/data"
+					android:textColor="#999999"
+					android:textSize="12sp"/>
+
+				<TextView
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginTop="2dp"
+					android:text="利用 DocumentsUI 的零宽字符路径授权，适用于 Android 11+ / 鸿蒙"
+					android:textColor="#BBBBBB"
+					android:textSize="11sp"/>
+			</LinearLayout>
+
+			<Switch
+				android:id="@+id/switch_zero_width_beta"
+				android:layout_width="45dp"
+				android:layout_height="match_parent" />
+
+		</LinearLayout>
 
 	</LinearLayout>
 
