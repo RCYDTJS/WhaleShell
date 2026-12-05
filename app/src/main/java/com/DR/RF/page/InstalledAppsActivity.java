@@ -1,11 +1,7 @@
 package com.DR.RF.page;
 
-import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -27,16 +23,16 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.DR.RF.R;
+import com.DR.RF.filelogic.AppInventory;
 
-import java.text.Collator;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * 已安装应用列表：查看应用名/包名/版本，点击启动，长按查看应用信息或卸载。
+ *
+ * 鸿蒙 / 卓易通上 PackageManager 枚举可能被限制，此时自动回退到 `pm list packages`。
  */
 public class InstalledAppsActivity extends AppCompatActivity {
 
@@ -44,10 +40,11 @@ public class InstalledAppsActivity extends AppCompatActivity {
     private EditText searchInput;
     private TextView countView;
     private TextView emptyView;
+    private TextView noteView;
     private ProgressBar progressBar;
 
-    private final List<AppEntry> allApps = new ArrayList<>();
-    private final List<AppEntry> shownApps = new ArrayList<>();
+    private final List<AppInventory.AppEntry> allApps = new ArrayList<>();
+    private final List<AppInventory.AppEntry> shownApps = new ArrayList<>();
     private AppAdapter adapter;
 
     @Override
@@ -59,6 +56,7 @@ public class InstalledAppsActivity extends AppCompatActivity {
         searchInput = findViewById(R.id.et_app_search);
         countView = findViewById(R.id.tv_app_count);
         emptyView = findViewById(R.id.tv_apps_empty);
+        noteView = findViewById(R.id.tv_apps_note);
         progressBar = findViewById(R.id.pb_apps);
 
         findViewById(R.id.btn_apps_back).setOnClickListener(new View.OnClickListener() {
@@ -107,53 +105,21 @@ public class InstalledAppsActivity extends AppCompatActivity {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final PackageManager pm = getPackageManager();
-                final List<AppEntry> loaded = new ArrayList<>();
-                List<ApplicationInfo> apps;
-                try {
-                    apps = pm.getInstalledApplications(PackageManager.GET_META_DATA);
-                } catch (Exception e) {
-                    apps = new ArrayList<>();
-                }
-                for (ApplicationInfo info : apps) {
-                    if (info == null || info.packageName == null) {
-                        continue;
-                    }
-                    AppEntry entry = new AppEntry();
-                    entry.packageName = info.packageName;
-                    try {
-                        entry.label = pm.getApplicationLabel(info).toString();
-                    } catch (Exception e) {
-                        entry.label = info.packageName;
-                    }
-                    entry.system = (info.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-                    try {
-                        entry.icon = info.loadIcon(pm);
-                    } catch (Exception ignored) {
-                    }
-                    try {
-                        entry.version = pm.getPackageInfo(info.packageName, 0).versionName;
-                    } catch (Exception ignored) {
-                    }
-                    loaded.add(entry);
-                }
-                final Collator collator = Collator.getInstance(Locale.CHINA);
-                Collections.sort(loaded, new Comparator<AppEntry>() {
-                    @Override
-                    public int compare(AppEntry a, AppEntry b) {
-                        if (a.system != b.system) {
-                            return a.system ? 1 : -1;
-                        }
-                        return collator.compare(a.label, b.label);
-                    }
-                });
+                final AppInventory.Result result = AppInventory.load(InstalledAppsActivity.this);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         allApps.clear();
-                        allApps.addAll(loaded);
+                        allApps.addAll(result.apps);
                         progressBar.setVisibility(View.GONE);
                         countView.setText(allApps.size() + " 个");
+                        if (result.shellFallback) {
+                            noteView.setVisibility(View.VISIBLE);
+                            noteView.setText("系统限制了应用枚举，已通过 pm 命令读取；"
+                                    + "部分应用可能取不到名称/图标，但仍可点击启动。");
+                        } else {
+                            noteView.setVisibility(View.GONE);
+                        }
                         applyFilter(searchInput.getText().toString());
                     }
                 });
@@ -164,7 +130,7 @@ public class InstalledAppsActivity extends AppCompatActivity {
     private void applyFilter(String keyword) {
         String query = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         shownApps.clear();
-        for (AppEntry entry : allApps) {
+        for (AppInventory.AppEntry entry : allApps) {
             if (query.isEmpty()
                     || entry.label.toLowerCase(Locale.ROOT).contains(query)
                     || entry.packageName.toLowerCase(Locale.ROOT).contains(query)) {
@@ -177,9 +143,24 @@ public class InstalledAppsActivity extends AppCompatActivity {
         listView.setVisibility(shownApps.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private void launchApp(AppEntry entry) {
+    private void launchApp(AppInventory.AppEntry entry) {
         try {
             Intent intent = getPackageManager().getLaunchIntentForPackage(entry.packageName);
+            if (intent == null) {
+                String component = AppInventory.resolveLauncherComponent(entry.packageName);
+                if (component != null) {
+                    int slash = component.indexOf('/');
+                    if (slash > 0) {
+                        String pkg = component.substring(0, slash);
+                        String cls = component.substring(slash + 1);
+                        if (cls.startsWith(".")) {
+                            cls = pkg + cls;
+                        }
+                        intent = new Intent();
+                        intent.setClassName(pkg, cls);
+                    }
+                }
+            }
             if (intent == null) {
                 Toast.makeText(this, "该应用没有可启动的界面", Toast.LENGTH_SHORT).show();
                 return;
@@ -191,7 +172,7 @@ public class InstalledAppsActivity extends AppCompatActivity {
         }
     }
 
-    private void showActions(final AppEntry entry) {
+    private void showActions(final AppInventory.AppEntry entry) {
         String message = "包名：" + entry.packageName
                 + (entry.version == null || entry.version.isEmpty() ? "" : "\n版本：" + entry.version)
                 + "\n类型：" + (entry.system ? "系统应用" : "用户应用");
@@ -219,7 +200,7 @@ public class InstalledAppsActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void openAppInfo(AppEntry entry) {
+    private void openAppInfo(AppInventory.AppEntry entry) {
         try {
             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
             intent.setData(Uri.parse("package:" + entry.packageName));
@@ -229,7 +210,7 @@ public class InstalledAppsActivity extends AppCompatActivity {
         }
     }
 
-    private void uninstall(AppEntry entry) {
+    private void uninstall(AppInventory.AppEntry entry) {
         try {
             Intent intent = new Intent(Intent.ACTION_DELETE);
             intent.setData(Uri.parse("package:" + entry.packageName));
@@ -237,14 +218,6 @@ public class InstalledAppsActivity extends AppCompatActivity {
         } catch (Exception e) {
             Toast.makeText(this, "无法发起卸载：" + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private static final class AppEntry {
-        String label;
-        String packageName;
-        String version;
-        boolean system;
-        Drawable icon;
     }
 
     private final class AppAdapter extends BaseAdapter {
@@ -273,7 +246,7 @@ public class InstalledAppsActivity extends AppCompatActivity {
                 }
                 convertView = inflater.inflate(R.layout.list_item_app, parent, false);
             }
-            AppEntry entry = shownApps.get(position);
+            AppInventory.AppEntry entry = shownApps.get(position);
             ImageView iconView = convertView.findViewById(R.id.iv_app_icon);
             TextView nameView = convertView.findViewById(R.id.tv_app_name);
             TextView packageView = convertView.findViewById(R.id.tv_app_package);

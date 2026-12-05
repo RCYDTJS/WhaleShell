@@ -2,9 +2,9 @@ package com.DR.RF.whale;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 
+import com.DR.RF.filelogic.AppInventory;
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.terminal.AlpineExec;
 
@@ -286,45 +286,22 @@ public final class WhaleTools {
 
     private String listInstalledApps(JSONObject args) {
         boolean includeSystem = args.optBoolean("include_system", false);
-        PackageManager pm = context.getPackageManager();
-        List<ApplicationInfo> installed;
-        try {
-            installed = pm.getInstalledApplications(0);
-        } catch (Exception e) {
-            return "读取应用列表失败：" + e.getMessage();
-        }
+        AppInventory.Result inventory = AppInventory.load(context);
         List<String> lines = new ArrayList<>();
-        for (ApplicationInfo info : installed) {
-            if (info == null || info.packageName == null) {
+        for (AppInventory.AppEntry entry : inventory.apps) {
+            if (!includeSystem && entry.system) {
                 continue;
             }
-            boolean system = (info.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-            if (!includeSystem && system) {
-                continue;
-            }
-            String label;
-            try {
-                label = pm.getApplicationLabel(info).toString();
-            } catch (Exception e) {
-                label = info.packageName;
-            }
-            String version = "";
-            try {
-                version = pm.getPackageInfo(info.packageName, 0).versionName;
-            } catch (Exception ignored) {
-            }
-            lines.add(label + " | " + info.packageName
-                    + (version == null || version.isEmpty() ? "" : " | v" + version));
+            lines.add(entry.label + " | " + entry.packageName
+                    + (entry.version == null || entry.version.isEmpty() ? "" : " | v" + entry.version));
         }
-        Collections.sort(lines, new Comparator<String>() {
-            @Override
-            public int compare(String a, String b) {
-                return a.toLowerCase(Locale.ROOT).compareTo(b.toLowerCase(Locale.ROOT));
-            }
-        });
         StringBuilder sb = new StringBuilder();
-        sb.append("已安装应用（").append(includeSystem ? "含系统应用" : "仅用户应用")
-                .append("）：").append(lines.size()).append(" 个\n");
+        sb.append("已安装应用（").append(includeSystem ? "含系统应用" : "仅用户应用").append("）：")
+                .append(lines.size()).append(" 个");
+        if (inventory.shellFallback) {
+            sb.append("（PackageManager 枚举受限，已用 pm 命令读取）");
+        }
+        sb.append('\n');
         int limit = Math.min(lines.size(), MAX_LIST_ENTRIES);
         for (int i = 0; i < limit; i++) {
             sb.append(lines.get(i)).append('\n');
@@ -341,11 +318,25 @@ public final class WhaleTools {
             return "缺少 package 参数（应用包名）。";
         }
         PackageManager pm = context.getPackageManager();
-        Intent intent;
+        Intent intent = null;
         try {
             intent = pm.getLaunchIntentForPackage(packageName);
-        } catch (Exception e) {
-            return "查询应用失败：" + e.getMessage();
+        } catch (Exception ignored) {
+        }
+        if (intent == null) {
+            String component = AppInventory.resolveLauncherComponent(packageName);
+            if (component != null) {
+                int slash = component.indexOf('/');
+                if (slash > 0) {
+                    String pkg = component.substring(0, slash);
+                    String cls = component.substring(slash + 1);
+                    if (cls.startsWith(".")) {
+                        cls = pkg + cls;
+                    }
+                    intent = new Intent();
+                    intent.setClassName(pkg, cls);
+                }
+            }
         }
         if (intent == null) {
             return "找不到可启动的应用：" + packageName

@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.2.0（versionCode 23）**
+> 当前版本：**0.1.3.0（versionCode 24）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -46,7 +46,7 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 - **Android/data（β）**：设置里通过系统文件选择器的「零宽字符路径」授权后，
   可在 App 内浏览 `/sdcard/Android/data` 并编辑其中的文本文件（Android 11+ 普通 File API 无法访问）；
 - **已安装应用**：侧边栏「已安装应用」查看应用名/包名/版本，支持搜索、点击启动、
-  长按查看应用信息或卸载；
+  长按查看应用信息或卸载；鸿蒙 / 卓易通上 PackageManager 枚举受限时自动回退 `pm` 命令；
 - 扫描进度实时显示；返回上级、无权限目录等边界情况已处理；
 - 文件变化实时监控（通知）、长按标记/保护文件。
 
@@ -132,6 +132,10 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.3.0**：修复鸿蒙 / 卓易通上「已安装应用」只显示本 App 的问题：
+  PackageManager 枚举被限制时自动回退到 `pm list packages`，再尽量补齐名称/图标/版本；
+  AI 的 `list_installed_apps` 同样回退；`launch_app` 在拿不到 launch intent 时用
+  `cmd package resolve-activity` 解析组件再启动；
 - **0.1.2.0**：新增「已安装应用」页面（查看/搜索/启动/应用信息/卸载）；
   Whale 对话改为 SQLite 持久化：重开自动恢复最近会话，新增「对话」列表（保留 30 天，
   可切换/新建/长按删除）；AI 新增 `list_installed_apps`、`launch_app` 工具；
