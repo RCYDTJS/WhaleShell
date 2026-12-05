@@ -47,6 +47,7 @@ import com.DR.RF.filelogic.FileScanner;
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.page.AboutActivity;
 import com.DR.RF.page.FileEditorActivity;
+import com.DR.RF.page.InstalledAppsActivity;
 import com.DR.RF.page.SafBrowserActivity;
 import com.DR.RF.page.SettingsActivity;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -377,6 +378,8 @@ if (fileListView != null) {
                 } else if (id == R.id.nav_process) {
                     // 打开进程管理（待实现）
                     Toast.makeText(MainActivity.this, "进程管理开发中", Toast.LENGTH_SHORT).show();
+                } else if (id == R.id.nav_apps) {
+                    startActivity(new Intent(MainActivity.this, InstalledAppsActivity.class));
                 } else if (id == R.id.nav_tutorial) {
                      showTutorialDialog();
                 }else if (id == R.id.nav_settings) {

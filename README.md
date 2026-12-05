@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.1.0（versionCode 22）**
+> 当前版本：**0.1.2.0（versionCode 23）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -45,17 +45,22 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 - **重命名 / 删除**：长按文件（目录可递归删除），保护中的文件会有额外提示；
 - **Android/data（β）**：设置里通过系统文件选择器的「零宽字符路径」授权后，
   可在 App 内浏览 `/sdcard/Android/data` 并编辑其中的文本文件（Android 11+ 普通 File API 无法访问）；
+- **已安装应用**：侧边栏「已安装应用」查看应用名/包名/版本，支持搜索、点击启动、
+  长按查看应用信息或卸载；
 - 扫描进度实时显示；返回上级、无权限目录等边界情况已处理；
 - 文件变化实时监控（通知）、长按标记/保护文件。
 
 ### Whale（AI 助手）
 
-- DeepSeek 对话，保留多轮上下文；
+- **DeepSeek 对话**，保留多轮上下文；
+- **对话持久化**：会话保存在 SQLite，重开 App 自动恢复最近对话；顶部「对话」可查看近期会话列表
+  （保留 30 天，超过 30 天自动清理），支持切换、新建、长按删除；
 - **工具调用（Tool Calls）**：AI 会自己判断何时调用工具，而不是凭空回答：
   - `run_linux_command`：在内置 Alpine Linux 里执行任意 shell 命令（`apk add`、`python3`、`grep`、脚本等），
     返回退出码、工作目录与输出；Alpine 不可用时自动回退系统 Shell 并注明；
   - `read_file` / `write_file`：读取、写入手机存储中的文本文件（`~` 表示 `/sdcard`）；
   - `list_dir`：列出目录内容，便于先了解结构再操作；
+  - `list_installed_apps` / `launch_app`：列出已安装应用、按包名启动应用；
 - 聊天界面会显示每次工具调用的命令与结果，过程透明；
 - 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
 - **执行环境可切换**：点击顶部状态栏，在「自动（优先 Alpine）」和「仅系统 Shell（/system/bin/sh）」
@@ -92,6 +97,9 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 ## 构建
 
 - 环境：Android Studio / JDK 17+（本机使用 JDK 21）、Gradle 8.13、AGP 8.13.2、compileSdk 36；
+- 当前 `minSdk 21 / targetSdk 28`。提高 targetSdk 会依次触发分区存储（30）、包可见性（30）、
+  PendingIntent 可变性（31）、通知运行时权限（33）、前台服务类型（34）、edge-to-edge（35）等限制；
+  本应用依赖 `MANAGE_EXTERNAL_STORAGE` 与旧版存储行为，暂保持 28；
 - 编译：
 
   ```bash
@@ -124,6 +132,10 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.2.0**：新增「已安装应用」页面（查看/搜索/启动/应用信息/卸载）；
+  Whale 对话改为 SQLite 持久化：重开自动恢复最近会话，新增「对话」列表（保留 30 天，
+  可切换/新建/长按删除）；AI 新增 `list_installed_apps`、`launch_app` 工具；
+  Manifest 增加 `<queries>`（启动入口可见性）；
 - **0.1.1.0**：新增「零宽字符 β」：通过 DocumentsUI 的零宽字符初始路径授权 Android/data，
   授权后可在 App 内浏览该目录、直接编辑保存其中的文本文件（SAF URI）；修复「检查更新」
   仍指向旧仓库的问题；

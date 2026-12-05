@@ -26,6 +26,14 @@
     <!-- 查询所有软件包 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
 
+    <!-- targetSdk 30+ 时仍能看到有启动入口的应用 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/icon_launcher"
@@ -92,6 +100,12 @@
             android:name=".page.SafBrowserActivity"
             android:exported="false"
             android:label="Android/data（β）" />
+
+        <!-- 已安装应用 -->
+        <activity
+            android:name=".page.InstalledAppsActivity"
+            android:exported="false"
+            android:label="已安装应用" />
 
         <meta-data
             android:name="android.max_aspect"

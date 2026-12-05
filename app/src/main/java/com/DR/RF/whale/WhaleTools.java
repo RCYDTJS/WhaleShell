@@ -1,6 +1,9 @@
 package com.DR.RF.whale;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.terminal.AlpineExec;
@@ -31,6 +34,8 @@ public final class WhaleTools {
     public static final String TOOL_READ_FILE = "read_file";
     public static final String TOOL_WRITE_FILE = "write_file";
     public static final String TOOL_LIST_DIR = "list_dir";
+    public static final String TOOL_LIST_APPS = "list_installed_apps";
+    public static final String TOOL_LAUNCH_APP = "launch_app";
 
     /** 单次返回给模型的输出上限（字符） */
     private static final int MODEL_OUTPUT_LIMIT = 8000;
@@ -88,6 +93,24 @@ public final class WhaleTools {
                 "把文本写入/覆盖手机上的文件（UTF-8）。修改用户的重要文件前，应先说明将要做什么。",
                 writeParams));
 
+        JSONObject appsParams = schemaObject();
+        putObject(appsParams, "properties", object(
+                "include_system", booleanProperty("是否包含系统应用，默认 false（只列用户安装的应用）。")
+        ));
+        putArray(appsParams, "required", arrayOf());
+        tools.put(tool(TOOL_LIST_APPS,
+                "列出手机已安装的应用（应用名、包名、版本）。可用于查找要启动的 App 包名。",
+                appsParams));
+
+        JSONObject launchParams = schemaObject();
+        putObject(launchParams, "properties", object(
+                "package", stringProperty("要启动的应用包名，例如 com.tencent.mm。")
+        ));
+        putArray(launchParams, "required", arrayOf("package"));
+        tools.put(tool(TOOL_LAUNCH_APP,
+                "按包名启动一个已安装的应用。可先用 list_installed_apps 找到包名。",
+                launchParams));
+
         return tools;
     }
 
@@ -118,6 +141,12 @@ public final class WhaleTools {
             }
             if (TOOL_LIST_DIR.equals(name)) {
                 return listDir(arguments);
+            }
+            if (TOOL_LIST_APPS.equals(name)) {
+                return listInstalledApps(arguments);
+            }
+            if (TOOL_LAUNCH_APP.equals(name)) {
+                return launchApp(arguments);
             }
             return "未知工具：" + name;
         } catch (Exception e) {
@@ -253,6 +282,89 @@ public final class WhaleTools {
         return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
     }
 
+    // ==================== 应用相关工具 ====================
+
+    private String listInstalledApps(JSONObject args) {
+        boolean includeSystem = args.optBoolean("include_system", false);
+        PackageManager pm = context.getPackageManager();
+        List<ApplicationInfo> installed;
+        try {
+            installed = pm.getInstalledApplications(0);
+        } catch (Exception e) {
+            return "读取应用列表失败：" + e.getMessage();
+        }
+        List<String> lines = new ArrayList<>();
+        for (ApplicationInfo info : installed) {
+            if (info == null || info.packageName == null) {
+                continue;
+            }
+            boolean system = (info.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            if (!includeSystem && system) {
+                continue;
+            }
+            String label;
+            try {
+                label = pm.getApplicationLabel(info).toString();
+            } catch (Exception e) {
+                label = info.packageName;
+            }
+            String version = "";
+            try {
+                version = pm.getPackageInfo(info.packageName, 0).versionName;
+            } catch (Exception ignored) {
+            }
+            lines.add(label + " | " + info.packageName
+                    + (version == null || version.isEmpty() ? "" : " | v" + version));
+        }
+        Collections.sort(lines, new Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                return a.toLowerCase(Locale.ROOT).compareTo(b.toLowerCase(Locale.ROOT));
+            }
+        });
+        StringBuilder sb = new StringBuilder();
+        sb.append("已安装应用（").append(includeSystem ? "含系统应用" : "仅用户应用")
+                .append("）：").append(lines.size()).append(" 个\n");
+        int limit = Math.min(lines.size(), MAX_LIST_ENTRIES);
+        for (int i = 0; i < limit; i++) {
+            sb.append(lines.get(i)).append('\n');
+        }
+        if (lines.size() > limit) {
+            sb.append("…（还有 ").append(lines.size() - limit).append(" 个未显示）\n");
+        }
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String launchApp(JSONObject args) {
+        String packageName = args.optString("package", "").trim();
+        if (packageName.isEmpty()) {
+            return "缺少 package 参数（应用包名）。";
+        }
+        PackageManager pm = context.getPackageManager();
+        Intent intent;
+        try {
+            intent = pm.getLaunchIntentForPackage(packageName);
+        } catch (Exception e) {
+            return "查询应用失败：" + e.getMessage();
+        }
+        if (intent == null) {
+            return "找不到可启动的应用：" + packageName
+                    + "（包名是否正确？部分系统应用没有启动界面）。";
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (Exception e) {
+            return "启动失败：" + e.getMessage();
+        }
+        String label = packageName;
+        try {
+            label = pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString();
+        } catch (Exception ignored) {
+        }
+        return "已启动：" + label + "（" + packageName + "）。";
+    }
+
     // ==================== 路径 / JSON 辅助 ====================
 
     /** 把 ~/xxx、相对路径统一成绝对路径（相对路径基于手机存储根目录） */
@@ -318,6 +430,13 @@ public final class WhaleTools {
     private static JSONObject integerProperty(String description) {
         JSONObject property = new JSONObject();
         put(property, "type", "integer");
+        put(property, "description", description);
+        return property;
+    }
+
+    private static JSONObject booleanProperty(String description) {
+        JSONObject property = new JSONObject();
+        put(property, "type", "boolean");
         put(property, "description", description);
         return property;
     }

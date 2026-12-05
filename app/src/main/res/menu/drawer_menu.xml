@@ -16,6 +16,9 @@
         android:icon="@drawable/ic_process"
         android:title="进程管理" />
     <item
+        android:id="@+id/nav_apps"
+        android:title="已安装应用" />
+    <item
         android:id="@+id/nav_tutorial"
         android:icon="@drawable/ic_help"
         android:title="使用教程" />

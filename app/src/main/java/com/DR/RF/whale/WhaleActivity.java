@@ -9,11 +9,16 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -29,7 +34,9 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -72,6 +79,10 @@ public class WhaleActivity extends AppCompatActivity {
     private AlpineExec linuxExec;
     private WhaleTools whaleTools;
 
+    private ChatStore chatStore;
+    /** 当前会话 id；-1 表示新对话（尚未落库） */
+    private long conversationId = -1;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -86,6 +97,9 @@ public class WhaleActivity extends AppCompatActivity {
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         toolsUnsupported = prefs.getBoolean(PREF_TOOLS_UNSUPPORTED, false);
 
+        chatStore = new ChatStore(this);
+        chatStore.purgeOlderThan(System.currentTimeMillis() - ChatStore.RETENTION_MS);
+
         BottomNavHelper.setup(this, (BottomNavigationView) findViewById(R.id.bottom_nav), R.id.DeepSeek_AI);
         bottomNav = findViewById(R.id.bottom_nav);
 
@@ -93,6 +107,13 @@ public class WhaleActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 showApiKeyDialog();
+            }
+        });
+
+        findViewById(R.id.btn_history).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showConversationList();
             }
         });
 
@@ -139,11 +160,27 @@ public class WhaleActivity extends AppCompatActivity {
             }
         });
 
+        // 打开时恢复最近一次对话（30 天内的）；没有历史就显示欢迎语
+        ChatStore.Conversation latest = chatStore.latestConversation();
+        if (latest != null) {
+            loadConversation(latest.id);
+        } else {
+            startNewConversation();
+        }
+        updateLinuxUi();
+    }
+
+    /** 新对话：清空界面，等第一条消息再落库 */
+    private void startNewConversation() {
+        conversationId = -1;
+        history.clear();
+        chatContainer.removeAllViews();
         appendBubble("你好，我是 Whale 🐋（DeepSeek AI）。\n"
                 + "点右上角「API Key」填入 DeepSeek API Key 即可开始。\n\n"
                 + "我已经接入了软件内置的 Alpine Linux 虚拟机：你可以让我\n"
                 + "• 执行命令（ls、grep、apk add、python3…）\n"
                 + "• 查看 / 修改手机里的文件\n"
+                + "• 列出已安装应用 / 启动其他 App\n"
                 + "• 分析项目、写脚本\n"
                 + "鸿蒙/卓易通上 proot 不可用时，AI 会自动改用系统 Shell；"
                 + "也可以点下方状态栏手动选「仅系统 Shell」。\n"
@@ -151,7 +188,140 @@ public class WhaleActivity extends AppCompatActivity {
         if (getApiKey().isEmpty()) {
             appendBubble("提示：API Key 可在 platform.deepseek.com 的 API Keys 页面申请，只保存在本机。", false);
         }
-        updateLinuxUi();
+        scrollToBottom();
+    }
+
+    /** 加载历史会话到界面 */
+    private void loadConversation(long id) {
+        conversationId = id;
+        history.clear();
+        chatContainer.removeAllViews();
+        List<ChatStore.StoredMessage> stored = chatStore.loadMessages(id);
+        if (stored.isEmpty()) {
+            startNewConversation();
+            return;
+        }
+        for (ChatStore.StoredMessage message : stored) {
+            boolean user = "user".equals(message.role);
+            appendBubble(message.content, user);
+            history.add(user
+                    ? DeepSeekClient.Message.user(message.content)
+                    : DeepSeekClient.Message.assistant(message.content));
+        }
+        trimHistory();
+        scrollToBottom();
+    }
+
+    /** 近期对话列表（保留 30 天） */
+    private void showConversationList() {
+        if (busy) {
+            Toast.makeText(this, "当前对话进行中，等这条消息完成后再切换", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        chatStore.purgeOlderThan(System.currentTimeMillis() - ChatStore.RETENTION_MS);
+        final List<ChatStore.Conversation> items = chatStore.listConversations();
+        if (items.isEmpty()) {
+            Toast.makeText(this, "还没有历史对话", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final ListView listView = new ListView(this);
+        listView.setAdapter(new ConversationAdapter(items));
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("近期对话（保留 30 天）")
+                .setView(listView)
+                .setPositiveButton("新对话", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        startNewConversation();
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .create();
+        listView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                loadConversation(items.get(position).id);
+                dialog.dismiss();
+            }
+        });
+        listView.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                confirmDeleteConversation(items.get(position), dialog);
+                return true;
+            }
+        });
+        dialog.show();
+    }
+
+    private void confirmDeleteConversation(final ChatStore.Conversation conversation,
+                                           final AlertDialog listDialog) {
+        new AlertDialog.Builder(this)
+                .setTitle("删除对话")
+                .setMessage("确定删除「" + conversation.title + "」吗？")
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        chatStore.deleteConversation(conversation.id);
+                        if (conversationId == conversation.id) {
+                            startNewConversation();
+                        }
+                        listDialog.dismiss();
+                        Toast.makeText(WhaleActivity.this, "已删除对话", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private static String makeTitle(String text) {
+        String title = text.replace('\n', ' ').trim();
+        if (title.length() > 20) {
+            title = title.substring(0, 20) + "…";
+        }
+        return title.isEmpty() ? "新对话" : title;
+    }
+
+    private String formatConversationTime(long time) {
+        return new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(new Date(time));
+    }
+
+    private final class ConversationAdapter extends BaseAdapter {
+        private final List<ChatStore.Conversation> items;
+
+        ConversationAdapter(List<ChatStore.Conversation> items) {
+            this.items = items;
+        }
+
+        @Override
+        public int getCount() {
+            return items.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return items.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return items.get(position).id;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            if (convertView == null) {
+                convertView = LayoutInflater.from(WhaleActivity.this)
+                        .inflate(R.layout.list_item_conversation, parent, false);
+            }
+            ChatStore.Conversation item = items.get(position);
+            TextView title = convertView.findViewById(R.id.tv_conv_title);
+            TextView subtitle = convertView.findViewById(R.id.tv_conv_subtitle);
+            title.setText(item.title);
+            subtitle.setText(formatConversationTime(item.updatedAt)
+                    + " · " + item.messageCount + " 条消息");
+            return convertView;
+        }
     }
 
     @Override
@@ -167,6 +337,9 @@ public class WhaleActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         worker.shutdownNow();
+        if (chatStore != null) {
+            chatStore.close();
+        }
     }
 
     private boolean isLinuxEnabled() {
@@ -293,6 +466,10 @@ public class WhaleActivity extends AppCompatActivity {
         }
 
         chatInput.setText("");
+        if (conversationId <= 0) {
+            conversationId = chatStore.createConversation(makeTitle(text));
+        }
+        chatStore.appendMessage(conversationId, "user", text);
         appendBubble(text, true);
         history.add(DeepSeekClient.Message.user(text));
         final TextView thinking = appendBubble("思考中…", false);
@@ -387,6 +564,9 @@ public class WhaleActivity extends AppCompatActivity {
             }
 
             history.add(DeepSeekClient.Message.assistant(finalAnswer));
+            if (conversationId > 0) {
+                chatStore.appendMessage(conversationId, "assistant", finalAnswer);
+            }
             trimHistory();
 
             final String answer = finalAnswer;
@@ -543,6 +723,8 @@ public class WhaleActivity extends AppCompatActivity {
             }
             sb.append("\n2) read_file / write_file：读写手机存储里的文本文件（~ 表示 /sdcard）。")
                     .append("\n3) list_dir：列出目录内容。")
+                    .append("\n4) list_installed_apps：列出手机已安装的应用（应用名 + 包名 + 版本）。")
+                    .append("\n5) launch_app：按包名启动一个已安装应用。")
                     .append("\n规则：需要执行命令或查看/修改文件时，直接调用工具，不要只说“我做不到”，也不要编造命令输出；")
                     .append("修改或删除用户的重要文件前，先用一句话说明目的；不要操作系统关键目录和无关应用的数据。")
                     .append("在鸿蒙 NEXT / 卓易通等兼容层上 proot 可能不可用，工具会自动回退系统 Shell，")
