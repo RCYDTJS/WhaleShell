@@ -35,6 +35,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.FileProvider;
 import androidx.core.view.GravityCompat;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -92,6 +93,8 @@ public class MainActivity extends AppCompatActivity {
     private Map<String, FileInfo> previousState;
     private ProgressBar scanProgressBar;
     private BottomNavigationView bottomNav;
+    /** 等待用户开启「安装未知应用」权限后要安装的 APK */
+    private File pendingApk;
 
     // SAF 授权
     private static final int REQUEST_CODE_SAF_TREE = 1000;
@@ -145,8 +148,8 @@ protected void onCreate(Bundle savedInstanceState) {
     // 加载背景图
     loadBackgroundImage();
 
-    // 检查更新
-    checkForUpdates();
+    // 检查更新（自动检查不提示“已是最新”）
+    checkForUpdates(false);
 
     // 初始化抽屉
     initDrawer();
@@ -374,7 +377,7 @@ if (fileListView != null) {
                 } else if (id == R.id.nav_authorize) {
                     requestSafPermission();
                 } else if (id == R.id.nav_update) {
-                    checkForUpdates();
+                    checkForUpdates(true);
                 } else if (id == R.id.nav_process) {
                     // 打开进程管理（待实现）
                     Toast.makeText(MainActivity.this, "进程管理开发中", Toast.LENGTH_SHORT).show();
@@ -1046,6 +1049,13 @@ private void loadDirectory(File dir) {
     
 protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode == 300) {
+        // 从「安装未知应用」设置返回，继续安装
+        if (pendingApk != null && pendingApk.exists()) {
+            installApk(pendingApk);
+        }
+        return;
+    }
     if (requestCode == REQUEST_CODE_MANAGE_STORAGE) {
         // 用户从设置页面返回，重新检查权限
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -1086,18 +1096,45 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 
     // ===================== 检查更新 =====================
 
-    private int compareVersions(String v1, String v2) {
-        String[] parts1 = v1.replace("v", "").split("\\.");
-        String[] parts2 = v2.split("\\.");
+    static int compareVersions(String v1, String v2) {
+        String[] parts1 = normalizeVersion(v1).split("\\.");
+        String[] parts2 = normalizeVersion(v2).split("\\.");
         int len = Math.max(parts1.length, parts2.length);
         for (int i = 0; i < len; i++) {
-            int num1 = i < parts1.length ? Integer.parseInt(parts1[i]) : 0;
-            int num2 = i < parts2.length ? Integer.parseInt(parts2[i]) : 0;
+            int num1 = i < parts1.length ? parseIntSafe(parts1[i]) : 0;
+            int num2 = i < parts2.length ? parseIntSafe(parts2[i]) : 0;
             if (num1 != num2) {
-                return num1 - num2;
+                return num1 < num2 ? -1 : 1;
             }
         }
         return 0;
+    }
+
+    /** 去掉开头的 v/V、空白和非版本字符，版本号比较不再因大小写崩溃 */
+    static String normalizeVersion(String version) {
+        if (version == null) {
+            return "0";
+        }
+        String value = version.trim();
+        while (value.startsWith("v") || value.startsWith("V")) {
+            value = value.substring(1).trim();
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if ((c >= '0' && c <= '9') || c == '.') {
+                sb.append(c);
+            }
+        }
+        return sb.length() == 0 ? "0" : sb.toString();
+    }
+
+    private static int parseIntSafe(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private String getCurrentVersion() {
@@ -1110,7 +1147,7 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         }
     }
 
-    private void checkForUpdates() {
+    private void checkForUpdates(final boolean showLatestToast) {
         new AsyncTask<Void, Void, String>() {
             @Override
             protected String doInBackground(Void... voids) {
@@ -1118,8 +1155,8 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
                     java.net.URL url = new java.net.URL("https://api.gitcode.com/api/v5/repos/Fantasm_s/WhaleShell/releases/latest");
                     java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
                     conn.setRequestMethod("GET");
-                    conn.setConnectTimeout(5000);
-                    conn.setReadTimeout(5000);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(10000);
 
                     BufferedReader reader = new BufferedReader(
                             new InputStreamReader(conn.getInputStream()));
@@ -1129,6 +1166,7 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
                         result.append(line);
                     }
                     reader.close();
+                    conn.disconnect();
                     return result.toString();
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -1139,35 +1177,73 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
             @Override
             protected void onPostExecute(String result) {
                 if (result == null) {
-                    Toast.makeText(MainActivity.this, "检查更新失败，请检查网络", Toast.LENGTH_SHORT).show();
+                    if (showLatestToast) {
+                        Toast.makeText(MainActivity.this, "检查更新失败，请检查网络", Toast.LENGTH_SHORT).show();
+                    }
                     return;
                 }
                 try {
                     JSONObject json = new JSONObject(result);
                     String latestVersion = json.getString("tag_name");
-                    String releaseNotes = json.getString("body");
+                    String releaseNotes = json.optString("body", "");
 
-                    JSONArray assets = json.getJSONArray("assets");
+                    JSONArray assets = json.optJSONArray("assets");
                     String downloadUrl = null;
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.getJSONObject(i);
-                        if ("attach".equals(asset.getString("type"))) {
-                            downloadUrl = asset.getString("browser_download_url");
-                            break;
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject asset = assets.getJSONObject(i);
+                            String name = asset.optString("name", "");
+                            if (name.toLowerCase().endsWith(".apk")) {
+                                downloadUrl = asset.optString("browser_download_url", null);
+                                break;
+                            }
                         }
                     }
-                    if (downloadUrl == null) return;
 
-                    final String finalDownloadUrl = downloadUrl;
                     String currentVersion = getCurrentVersion();
-                    if (compareVersions(latestVersion, currentVersion) > 0) {
-                        showUpdateDialog(latestVersion, finalDownloadUrl, releaseNotes);
+                    int compare = compareVersions(latestVersion, currentVersion);
+                    if (compare > 0) {
+                        if (downloadUrl != null) {
+                            showUpdateDialog(latestVersion, downloadUrl, releaseNotes);
+                        } else {
+                            showNoApkDialog(latestVersion, releaseNotes);
+                        }
+                    } else if (showLatestToast) {
+                        Toast.makeText(MainActivity.this,
+                                "已是最新版本（当前 " + currentVersion + "）", Toast.LENGTH_SHORT).show();
                     }
                 } catch (Exception e) {
                     e.printStackTrace();
+                    if (showLatestToast) {
+                        Toast.makeText(MainActivity.this, "检查更新失败：数据格式异常", Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
         }.execute();
+    }
+
+    /** 有新版本但 Release 没有上传 APK 时，引导到网页下载 */
+    private void showNoApkDialog(String version, String releaseNotes) {
+        String message = (releaseNotes == null || releaseNotes.trim().isEmpty() ? "" : releaseNotes + "\n\n")
+                + "该版本没有上传 APK 附件，请到 Release 页面手动下载。";
+        new AlertDialog.Builder(this)
+                .setTitle("发现新版本 " + version)
+                .setMessage(message)
+                .setPositiveButton("打开页面", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        try {
+                            Intent intent = new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://gitcode.com/Fantasm_s/WhaleShell/releases"));
+                            startActivity(intent);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this,
+                                    "没有可用的浏览器", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("稍后", null)
+                .show();
     }
 
     private void showUpdateDialog(String version, final String downloadUrl, String releaseNotes) {
@@ -1185,53 +1261,69 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     }
 
     private void downloadAndInstall(final String downloadUrl) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    != PackageManager.PERMISSION_GRANTED) {
-                MainActivity.this.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 200);
-                return;
-            }
-        }
-
-        Toast.makeText(MainActivity.this, "开始下载更新...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(MainActivity.this, "开始下载更新…", Toast.LENGTH_SHORT).show();
         new AsyncTask<String, Integer, File>() {
             @Override
             protected File doInBackground(String... urls) {
+                java.io.InputStream input = null;
+                java.io.FileOutputStream output = null;
+                java.net.HttpURLConnection conn = null;
                 try {
+                    File downloadDir = new File(getCacheDir(), "updates");
+                    if (!downloadDir.exists() && !downloadDir.mkdirs()) {
+                        return null;
+                    }
+                    File apkFile = new File(downloadDir, "WhaleShell_update.apk");
+                    if (apkFile.exists() && !apkFile.delete()) {
+                        // 旧文件删不掉也继续覆盖
+                    }
+
                     java.net.URL url = new java.net.URL(urls[0]);
-                    java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
-                    conn.setConnectTimeout(10000);
-                    conn.setReadTimeout(10000);
+                    conn = (java.net.HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(30000);
+                    conn.setInstanceFollowRedirects(true);
+                    int code = conn.getResponseCode();
+                    if (code < 200 || code >= 300) {
+                        return null;
+                    }
                     int fileSize = conn.getContentLength();
 
-                    File downloadDir = getExternalFilesDir(null);
-                    if (downloadDir != null && !downloadDir.exists()) {
-                        downloadDir.mkdirs();
-                    }
-                    File apkFile = new File(downloadDir, "DR_File_Manager_update.apk");
-
-                    java.io.InputStream input = conn.getInputStream();
-                    java.io.FileOutputStream output = new java.io.FileOutputStream(apkFile);
-                    byte[] buffer = new byte[4096];
+                    input = conn.getInputStream();
+                    output = new java.io.FileOutputStream(apkFile);
+                    byte[] buffer = new byte[8192];
                     int bytesRead;
                     long totalRead = 0;
                     while ((bytesRead = input.read(buffer)) != -1) {
                         output.write(buffer, 0, bytesRead);
                         totalRead += bytesRead;
-                        publishProgress((int) (totalRead * 100 / fileSize));
+                        if (fileSize > 0) {
+                            publishProgress((int) (totalRead * 100 / fileSize));
+                        }
                     }
-                    output.close();
-                    input.close();
-                    conn.disconnect();
+                    output.flush();
                     return apkFile;
                 } catch (Exception e) {
                     e.printStackTrace();
                     return null;
+                } finally {
+                    try {
+                        if (output != null) output.close();
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        if (input != null) input.close();
+                    } catch (Exception ignored) {
+                    }
+                    if (conn != null) conn.disconnect();
                 }
             }
- @Override
+
+            @Override
             protected void onProgressUpdate(Integer... values) {
-                Toast.makeText(MainActivity.this, "下载中: " + values[0] + "%", Toast.LENGTH_SHORT).show();
+                if (values[0] % 10 == 0) {
+                    Toast.makeText(MainActivity.this, "下载中: " + values[0] + "%", Toast.LENGTH_SHORT).show();
+                }
             }
 
             @Override
@@ -1240,36 +1332,52 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
                     Toast.makeText(MainActivity.this, "下载失败，请稍后重试", Toast.LENGTH_LONG).show();
                     return;
                 }
-                Toast.makeText(MainActivity.this, "下载完成，正在准备安装...", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "下载完成，正在准备安装…", Toast.LENGTH_SHORT).show();
                 installApk(apkFile);
             }
         }.execute(downloadUrl);
     }
+
     private void installApk(final File apkFile) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (!getPackageManager().canRequestPackageInstalls()) {
-                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
-                intent.setData(Uri.parse("package:" + getPackageName()));
-                startActivityForResult(intent, 300);
-                return;
-            }
+        if (apkFile == null || !apkFile.exists()) {
+            Toast.makeText(this, "安装包不存在，请重新下载", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls()) {
+            pendingApk = apkFile;
+            new AlertDialog.Builder(this)
+                    .setTitle("需要安装权限")
+                    .setMessage("请允许「WhaleShell Managet」安装未知应用，然后返回这里继续安装。")
+                    .setPositiveButton("去设置", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            try {
+                                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                                intent.setData(Uri.parse("package:" + getPackageName()));
+                                startActivityForResult(intent, 300);
+                            } catch (Exception e) {
+                                Toast.makeText(MainActivity.this,
+                                        "无法打开安装权限设置", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+            return;
         }
 
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(Uri.fromFile(apkFile), "application/vnd.android.package-archive");
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(intent);
-        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (apkFile.exists()) {
-                    boolean deleted = apkFile.delete();
-                    if (deleted) {
-                        Log.d("Update", "APK 已删除");
-                    }
-                }
-            }
-        }, 5000);
+        try {
+            Uri apkUri = FileProvider.getUriForFile(this,
+                    getPackageName() + ".fileprovider", apkFile);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "安装失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
       // ===================== 其他 =====================
 

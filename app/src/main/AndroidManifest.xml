@@ -26,6 +26,9 @@
     <!-- 查询所有软件包 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
 
+    <!-- 安装应用内下载的更新 APK -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+
     <!-- targetSdk 30+ 时仍能看到有启动入口的应用 -->
     <queries>
         <intent>
@@ -108,6 +111,16 @@
             android:name=".page.InstalledAppsActivity"
             android:exported="false"
             android:label="已安装应用" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <meta-data
             android:name="android.max_aspect"
