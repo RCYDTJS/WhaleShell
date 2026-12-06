@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.4.2（versionCode 27）**
+> 当前版本：**0.1.5.0（versionCode 28）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -134,6 +134,9 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.5.0**：新增独立的「检查更新」界面：显示当前/最新版本、更新内容，
+  下载时显示进度条（百分比 + 已下载/总大小，可取消），下载完成后直接调起安装；
+  启动时的静默检查与侧边栏入口统一到这个界面；
 - **0.1.4.2**：修复「检查更新」：版本号比较支持 `V` 前缀不再崩溃、只选 `.apk` 附件、
   没附件时给出 Release 页面入口、已是最新时给出提示；下载改到缓存目录，
   安装改用 FileProvider（修复 Android 7+ `FileUriExposedException`），并处理

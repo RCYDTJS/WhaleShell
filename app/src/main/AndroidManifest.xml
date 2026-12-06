@@ -80,6 +80,11 @@
             android:label="设置"
             android:parentActivityName=".main.MainActivity"/>
 
+        <activity
+            android:name=".page.UpdateActivity"
+            android:exported="false"
+            android:label="检查更新" />
+
         <!-- 底部导航页面 -->
         <activity
             android:name=".whale.WhaleActivity"
