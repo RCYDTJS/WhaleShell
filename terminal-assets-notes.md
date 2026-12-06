@@ -1,6 +1,6 @@
 # Alpine Linux on Android — 二进制资产说明
 
-> 项目：`D:\kaifazhegongju\DR_File_Managet`（applicationId `com.DR.RF`，minSdk 21 / targetSdk 28）
+> 项目：`D:\kaifazhegongju\WhaleShell`（applicationId `com.DR.RF`，minSdk 21 / targetSdk 28）
 > 目标：在 App 内通过 proot 运行 Alpine Linux（x86_64 模拟器 + arm64-v8a 真机）
 > 本文档记录：文件来源、版本、大小、SHA256、ELF 架构校验、rootfs 校验、proot 启动命令与环境变量、依赖库、ABI 对应关系、风险。
 > 所有 SHA256 均为大写十六进制。生成/校验日期：2026-11-07。
@@ -568,7 +568,7 @@ adb shell 'cd /data/local/tmp/proot && LD_LIBRARY_PATH=$PWD/lib PROOT_LOADER=$PW
 
 ---
 
-*文档结束。所有路径均相对 `D:\kaifazhegongju\DR_File_Managet`。*
+*文档结束。所有路径均相对 `D:\kaifazhegongju\WhaleShell`。*
 
 ---
 
