@@ -2,14 +2,14 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="@color/app_surface"
     android:orientation="vertical">
 
     <!-- 顶部栏 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:background="#1E2430"
+        android:background="@color/app_header"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="6dp"
@@ -22,7 +22,7 @@
             android:background="?attr/selectableItemBackground"
             android:gravity="center"
             android:text="←"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/app_header_text"
             android:textSize="22sp" />
 
         <TextView
@@ -33,7 +33,7 @@
             android:ellipsize="middle"
             android:singleLine="true"
             android:text="编辑文件"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/app_header_text"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -63,7 +63,7 @@
         android:id="@+id/editor_path"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#F2F2F2"
+        android:background="@color/app_surface_alt"
         android:ellipsize="middle"
         android:paddingStart="12dp"
         android:paddingTop="5dp"
@@ -71,7 +71,7 @@
         android:paddingBottom="5dp"
         android:singleLine="true"
         android:text="/sdcard/…"
-        android:textColor="#777777"
+        android:textColor="@color/app_text_secondary"
         android:textSize="10sp" />
 
     <ScrollView
@@ -85,13 +85,13 @@
             android:id="@+id/editor_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#FFFFFF"
+            android:background="@color/app_surface"
             android:gravity="top|start"
             android:hint="在这里输入内容…"
             android:inputType="textMultiLine|textNoSuggestions"
             android:minHeight="400dp"
             android:padding="12dp"
-            android:textColor="#222222"
+            android:textColor="@color/app_text_primary"
             android:textSize="13sp" />
     </ScrollView>
 
@@ -99,13 +99,13 @@
         android:id="@+id/editor_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#F2F2F2"
+        android:background="@color/app_surface_alt"
         android:paddingStart="12dp"
         android:paddingTop="5dp"
         android:paddingEnd="12dp"
         android:paddingBottom="5dp"
         android:text="就绪"
-        android:textColor="#666666"
+        android:textColor="@color/app_text_secondary"
         android:textSize="11sp" />
 
 </LinearLayout>

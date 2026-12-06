@@ -35,6 +35,7 @@
     </queries>
 
     <application
+        android:name=".WhaleApp"
         android:allowBackup="true"
         android:icon="@mipmap/icon_launcher"
         android:roundIcon="@mipmap/icon_launcher_round"

@@ -36,6 +36,7 @@ public final class WhaleTools {
     public static final String TOOL_LIST_DIR = "list_dir";
     public static final String TOOL_LIST_APPS = "list_installed_apps";
     public static final String TOOL_LAUNCH_APP = "launch_app";
+    public static final String TOOL_FETCH_WEB = "fetch_webpage";
 
     /** 单次返回给模型的输出上限（字符） */
     private static final int MODEL_OUTPUT_LIMIT = 8000;
@@ -111,6 +112,17 @@ public final class WhaleTools {
                 "按包名启动一个已安装的应用。可先用 list_installed_apps 找到包名。",
                 launchParams));
 
+        JSONObject webParams = schemaObject();
+        putObject(webParams, "properties", object(
+                "url", stringProperty("要读取的网页地址，必须以 http:// 或 https:// 开头。"),
+                "max_chars", integerProperty("最多返回多少字符，默认 6000，最大 20000。")
+        ));
+        putArray(webParams, "required", arrayOf("url"));
+        tools.put(tool(TOOL_FETCH_WEB,
+                "打开并读取一个网页的标题和正文（不执行 JavaScript，不登录）。"
+                        + "适合查资料、读文档、看新闻；需要链接时先向用户询问网址。",
+                webParams));
+
         return tools;
     }
 
@@ -147,6 +159,9 @@ public final class WhaleTools {
             }
             if (TOOL_LAUNCH_APP.equals(name)) {
                 return launchApp(arguments);
+            }
+            if (TOOL_FETCH_WEB.equals(name)) {
+                return fetchWebPage(arguments);
             }
             return "未知工具：" + name;
         } catch (Exception e) {
@@ -354,6 +369,28 @@ public final class WhaleTools {
         } catch (Exception ignored) {
         }
         return "已启动：" + label + "（" + packageName + "）。";
+    }
+
+    // ==================== 网页读取 ====================
+
+    private String fetchWebPage(JSONObject args) {
+        String url = args.optString("url", "").trim();
+        if (url.isEmpty()) {
+            return "缺少 url 参数。";
+        }
+        int maxChars = args.optInt("max_chars", 6000);
+        try {
+            WebPageFetcher.Page page = WebPageFetcher.fetch(url, maxChars);
+            StringBuilder sb = new StringBuilder();
+            if (page.title != null && !page.title.isEmpty()) {
+                sb.append("标题：").append(page.title).append('\n');
+            }
+            sb.append("网址：").append(page.url).append("\n\n");
+            sb.append(page.text.isEmpty() ? "（页面没有可读文本）" : page.text);
+            return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+        } catch (Exception e) {
+            return "读取网页失败：" + e.getMessage();
+        }
     }
 
     // ==================== 路径 / JSON 辅助 ====================

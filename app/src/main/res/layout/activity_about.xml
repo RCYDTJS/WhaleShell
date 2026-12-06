@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F5F5F5">
+    android:background="@color/app_background">
 
     <!-- 工具栏 -->
     <androidx.appcompat.widget.Toolbar
@@ -20,7 +20,7 @@
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
         android:orientation="vertical"
-        android:background="@android:color/white"
+        android:background="@color/app_surface"
         android:padding="16dp">
 
         <!-- 应用图标和名称 -->
@@ -50,14 +50,14 @@
                 android:layout_height="wrap_content"
                 android:text="版本 加载中…"
                 android:textSize="14sp"
-                android:textColor="#666666" />
+                android:textColor="@color/app_text_secondary" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="由 AI 持续维护 · 人类负责需求与验收"
-                android:textColor="#999999"
+                android:textColor="@color/app_text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -65,7 +65,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#DDDDDD" />
+            android:background="@color/app_divider" />
 
         <!-- 用户协议入口 -->
         <LinearLayout
@@ -88,7 +88,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="查看 →"
-                android:textColor="#999999"
+                android:textColor="@color/app_text_secondary"
                 android:textSize="14sp" />
         </LinearLayout>
 
@@ -96,7 +96,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#DDDDDD" />
+            android:background="@color/app_divider" />
 
         <!-- 参与人员入口 -->
         <LinearLayout
@@ -119,7 +119,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="查看 →"
-                android:textColor="#999999"
+                android:textColor="@color/app_text_secondary"
                 android:textSize="14sp" />
         </LinearLayout>
 

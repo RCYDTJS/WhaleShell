@@ -30,7 +30,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:singleLine="true"
-            android:textColor="#222222"
+            android:textColor="@color/app_text_primary"
             android:textSize="15sp" />
 
         <TextView
@@ -39,7 +39,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:singleLine="true"
-            android:textColor="#999999"
+            android:textColor="@color/app_text_secondary"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -47,12 +47,12 @@
         android:id="@+id/tv_app_badge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="#EEF2F7"
+        android:background="@color/app_badge_bg"
         android:paddingStart="6dp"
         android:paddingTop="2dp"
         android:paddingEnd="6dp"
         android:paddingBottom="2dp"
-        android:textColor="#6B7A8F"
+        android:textColor="@color/app_badge_text"
         android:textSize="10sp"
         android:visibility="gone" />
 

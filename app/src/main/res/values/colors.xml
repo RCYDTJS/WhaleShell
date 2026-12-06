@@ -4,5 +4,26 @@
     <color name="colorPrimaryDark">#00FFFFFF</color>
     <color name="colorAccent">#FF9800</color>
     <color name="app_launcher">#FAFAFA</color>
-  
+
+    <!-- 日间模式语义色；values-night 里有对应深色值 -->
+    <color name="app_background">#F5F5F5</color>
+    <color name="app_surface">#FFFFFF</color>
+    <color name="app_surface_alt">#F2F2F2</color>
+    <color name="app_header">#1E2430</color>
+    <color name="app_header_text">#FFFFFF</color>
+    <color name="app_text_primary">#222222</color>
+    <color name="app_text_secondary">#777777</color>
+    <color name="app_divider">#E5E5E5</color>
+    <color name="app_status_bg">#E8EDF3</color>
+    <color name="app_status_text">#4A5A6A</color>
+    <color name="app_note_bg">#FFF8E6</color>
+    <color name="app_note_text">#8A6D3B</color>
+    <color name="app_badge_bg">#EEF2F7</color>
+    <color name="app_badge_text">#6B7A8F</color>
+    <color name="app_accent">#00A8FF</color>
+
+    <color name="bubble_ai_bg">#FFFFFF</color>
+    <color name="bubble_user_bg">#DCF8C6</color>
+    <color name="drawer_bg">#CCFFFFFF</color>
+    <color name="drawer_bg2">#33FFFFFF</color>
 </resources>

@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.3.0（versionCode 24）**
+> 当前版本：**0.1.4.0（versionCode 25）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -47,6 +47,7 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   可在 App 内浏览 `/sdcard/Android/data` 并编辑其中的文本文件（Android 11+ 普通 File API 无法访问）；
 - **已安装应用**：侧边栏「已安装应用」查看应用名/包名/版本，支持搜索、点击启动、
   长按查看应用信息或卸载；鸿蒙 / 卓易通上 PackageManager 枚举受限时自动回退 `pm` 命令；
+- **深色模式**：设置页可切换「跟随系统 / 浅色 / 深色」，主要页面、对话框、气泡都适配；
 - 扫描进度实时显示；返回上级、无权限目录等边界情况已处理；
 - 文件变化实时监控（通知）、长按标记/保护文件。
 
@@ -61,6 +62,7 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   - `read_file` / `write_file`：读取、写入手机存储中的文本文件（`~` 表示 `/sdcard`）；
   - `list_dir`：列出目录内容，便于先了解结构再操作；
   - `list_installed_apps` / `launch_app`：列出已安装应用、按包名启动应用；
+  - `fetch_webpage`：读取网页标题和正文（http/https，不执行 JS、不登录）；
 - 聊天界面会显示每次工具调用的命令与结果，过程透明；
 - 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
 - **执行环境可切换**：点击顶部状态栏，在「自动（优先 Alpine）」和「仅系统 Shell（/system/bin/sh）」
@@ -132,6 +134,9 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.4.0**：启动图标内容放大；AI 新增 `fetch_webpage` 网页读取工具；
+  新增深色模式（跟随系统 / 浅色 / 深色），文件页、Whale、设置、编辑器、应用列表等已适配；
+  设置里 β 的说明改为「多数新系统已封堵」，避免误导；
 - **0.1.3.0**：修复鸿蒙 / 卓易通上「已安装应用」只显示本 App 的问题：
   PackageManager 枚举被限制时自动回退到 `pm list packages`，再尽量补齐名称/图标/版本；
   AI 的 `list_installed_apps` 同样回退；`launch_app` 在拿不到 launch intent 时用

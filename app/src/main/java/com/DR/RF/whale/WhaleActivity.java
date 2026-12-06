@@ -725,6 +725,7 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("\n3) list_dir：列出目录内容。")
                     .append("\n4) list_installed_apps：列出手机已安装的应用（应用名 + 包名 + 版本）。")
                     .append("\n5) launch_app：按包名启动一个已安装应用。")
+                    .append("\n6) fetch_webpage：读取一个网页的标题和正文（需要 http/https 链接）。")
                     .append("\n规则：需要执行命令或查看/修改文件时，直接调用工具，不要只说“我做不到”，也不要编造命令输出；")
                     .append("修改或删除用户的重要文件前，先用一句话说明目的；不要操作系统关键目录和无关应用的数据。")
                     .append("在鸿蒙 NEXT / 卓易通等兼容层上 proot 可能不可用，工具会自动回退系统 Shell，")
@@ -755,9 +756,9 @@ public class WhaleActivity extends AppCompatActivity {
         tv.setTextSize(monospace ? 12 : 15);
         if (monospace) {
             tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-            tv.setTextColor(0xFF334455);
+            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.app_text_secondary));
         } else {
-            tv.setTextColor(0xFF222222);
+            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.app_text_primary));
         }
         tv.setPadding(28, 18, 28, 18);
         tv.setBackgroundResource(user ? R.drawable.bubble_user : R.drawable.bubble_ai);

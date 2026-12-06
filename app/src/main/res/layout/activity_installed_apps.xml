@@ -2,13 +2,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="@color/app_surface"
     android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:background="#1E2430"
+        android:background="@color/app_header"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="6dp"
@@ -21,7 +21,7 @@
             android:background="?attr/selectableItemBackground"
             android:gravity="center"
             android:text="←"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/app_header_text"
             android:textSize="22sp" />
 
         <TextView
@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="已安装应用"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/app_header_text"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -50,7 +50,7 @@
         android:layout_marginStart="10dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="10dp"
-        android:background="#F2F2F2"
+        android:background="@color/app_surface_alt"
         android:hint="搜索应用名或包名…"
         android:inputType="text"
         android:padding="10dp"
@@ -61,12 +61,12 @@
         android:id="@+id/tv_apps_note"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#FFF8E6"
+        android:background="@color/app_note_bg"
         android:paddingStart="14dp"
         android:paddingTop="6dp"
         android:paddingEnd="14dp"
         android:paddingBottom="6dp"
-        android:textColor="#8A6D3B"
+        android:textColor="@color/app_note_text"
         android:textSize="11sp"
         android:visibility="gone" />
 
@@ -94,7 +94,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="没有找到应用"
-            android:textColor="#999999"
+            android:textColor="@color/app_text_secondary"
             android:textSize="13sp"
             android:visibility="gone" />
     </FrameLayout>

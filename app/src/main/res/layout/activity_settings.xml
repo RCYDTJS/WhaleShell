@@ -5,7 +5,7 @@
 	android:layout_width="match_parent"
 	android:layout_height="match_parent"
 	android:orientation="vertical"
-	android:background="#F5F5F5">
+	android:background="@color/app_background">
 
 	<androidx.appcompat.widget.Toolbar
 		android:id="@+id/toolbar_settings"
@@ -15,11 +15,56 @@
 		app:title="设置"/>
 
 	<LinearLayout
+		android:id="@+id/layout_theme"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginStart="16dp"
+		android:layout_marginTop="16dp"
+		android:layout_marginEnd="16dp"
+		android:background="@color/app_surface"
+		android:clickable="true"
+		android:focusable="true"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:padding="16dp">
+
+		<LinearLayout
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:orientation="vertical">
+
+			<TextView
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="深色模式"
+				android:textColor="@color/app_text_primary"
+				android:textSize="16sp"/>
+
+			<TextView
+				android:id="@+id/tv_theme_status"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="3dp"
+				android:text="跟随系统"
+				android:textColor="@color/app_text_secondary"
+				android:textSize="12sp"/>
+		</LinearLayout>
+
+		<TextView
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="›"
+			android:textColor="@color/app_text_secondary"
+			android:textSize="22sp"/>
+	</LinearLayout>
+
+	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_margin="16dp"
 		android:orientation="vertical"
-		android:background="@android:color/white"
+		android:background="@color/app_surface"
 		android:padding="16dp">
 
 		<TextView
@@ -46,14 +91,14 @@
 					android:layout_height="wrap_content"
 					android:text="零宽字符路径绕过α"
 					android:textSize="16sp"
-					android:textColor="#333333"/>
+					android:textColor="@color/app_text_primary"/>
 
 				<TextView
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:text="在路径中插入零宽字符，尝试访问 Android/data 等目录"
 					android:textSize="12sp"
-					android:textColor="#999999"/>
+					android:textColor="@color/app_text_secondary"/>
 
 			</LinearLayout>
 
@@ -70,7 +115,7 @@
 			android:layout_marginTop="6dp"
 			android:text="零宽字符路径绕过β：Android/data 授权"
 			android:textSize="16sp"
-			android:textColor="#333333"/>
+			android:textColor="@color/app_text_primary"/>
 
 		<LinearLayout
 			android:id="@+id/layout_zero_width_beta"
@@ -95,15 +140,15 @@
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:text="未授权：点击通过系统文件选择器选择 Android/data"
-					android:textColor="#999999"
+					android:textColor="@color/app_text_secondary"
 					android:textSize="12sp"/>
 
 				<TextView
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:layout_marginTop="2dp"
-					android:text="利用 DocumentsUI 的零宽字符路径授权，适用于 Android 11+ / 鸿蒙"
-					android:textColor="#BBBBBB"
+					android:text="实验性：多数新系统已封堵，鸿蒙 / Android 11+ 可能无效"
+					android:textColor="@color/app_text_secondary"
 					android:textSize="11sp"/>
 			</LinearLayout>
 
@@ -137,7 +182,7 @@
 			android:id="@+id/tv_bg_status" android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:text="未设置"
-			android:textColor="#999999"
+			android:textColor="@color/app_text_secondary"
 			android:textSize="14sp"/>
 
 	</LinearLayout>

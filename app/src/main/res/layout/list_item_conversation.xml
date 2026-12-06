@@ -15,7 +15,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:singleLine="true"
-        android:textColor="#222222"
+        android:textColor="@color/app_text_primary"
         android:textSize="15sp" />
 
     <TextView
@@ -23,7 +23,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:textColor="#999999"
+        android:textColor="@color/app_text_secondary"
         android:textSize="11sp" />
 
 </LinearLayout>

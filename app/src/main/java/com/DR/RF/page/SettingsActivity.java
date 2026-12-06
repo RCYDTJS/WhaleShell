@@ -13,17 +13,21 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.appcompat.widget.Toolbar;
 import androidx.documentfile.provider.DocumentFile;
 
 import com.DR.RF.R;
+import com.DR.RF.WhaleApp;
 
 public class SettingsActivity extends AppCompatActivity {
 
     private Switch switchZeroWidth;
     private Switch switchZeroWidthBeta;
     private TextView tvBetaStatus;
+    private TextView tvThemeStatus;
     private SharedPreferences prefs;
     private TextView tvBgStatus;
 
@@ -46,6 +50,16 @@ public class SettingsActivity extends AppCompatActivity {
         }
 
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+
+        // 0️⃣ 深色模式
+        tvThemeStatus = findViewById(R.id.tv_theme_status);
+        updateThemeStatus();
+        findViewById(R.id.layout_theme).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showThemeDialog();
+            }
+        });
 
         // 1️⃣ 零宽字符开关（α：直接改路径）
         switchZeroWidth = findViewById(R.id.switch_zero_width);
@@ -155,6 +169,44 @@ public class SettingsActivity extends AppCompatActivity {
         } else {
             tvBetaStatus.setText("已授权（点击可重新选择目录）");
         }
+    }
+
+    private void updateThemeStatus() {
+        String mode = WhaleApp.getThemeMode(this);
+        if (WhaleApp.THEME_LIGHT.equals(mode)) {
+            tvThemeStatus.setText("浅色");
+        } else if (WhaleApp.THEME_DARK.equals(mode)) {
+            tvThemeStatus.setText("深色");
+        } else {
+            tvThemeStatus.setText("跟随系统");
+        }
+    }
+
+    private void showThemeDialog() {
+        final String[] values = {WhaleApp.THEME_SYSTEM, WhaleApp.THEME_LIGHT, WhaleApp.THEME_DARK};
+        final String[] names = {"跟随系统", "浅色", "深色"};
+        String current = WhaleApp.getThemeMode(this);
+        int checked = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(current)) {
+                checked = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("深色模式")
+                .setSingleChoiceItems(names, checked, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        String mode = values[which];
+                        WhaleApp.setThemeMode(SettingsActivity.this, mode);
+                        AppCompatDelegate.setDefaultNightMode(WhaleApp.modeFor(mode));
+                        updateThemeStatus();
+                        dialog.dismiss();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     // 更新背景图状态显示
