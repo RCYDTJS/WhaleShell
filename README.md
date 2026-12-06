@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.4.0（versionCode 25）**
+> 当前版本：**0.1.4.1（versionCode 26）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -134,6 +134,7 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.4.1**：允许 AI 读取 http 网页（`usesCleartextTraffic=true`），配合 `fetch_webpage`；
 - **0.1.4.0**：启动图标内容放大；AI 新增 `fetch_webpage` 网页读取工具；
   新增深色模式（跟随系统 / 浅色 / 深色），文件页、Whale、设置、编辑器、应用列表等已适配；
   设置里 β 的说明改为「多数新系统已封堵」，避免误导；
