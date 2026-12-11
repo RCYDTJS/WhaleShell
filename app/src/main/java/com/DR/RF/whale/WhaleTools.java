@@ -1,8 +1,11 @@
 package com.DR.RF.whale;
 
+import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.webkit.MimeTypeMap;
 
@@ -18,7 +21,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,6 +51,17 @@ public final class WhaleTools {
     public static final String TOOL_DELETE_FILE = "delete_file";
     public static final String TOOL_OPEN_FILE = "open_file";
     public static final String TOOL_CREATE_DIR = "create_dir";
+    public static final String TOOL_LIST_IMAGES = "list_images";
+    public static final String TOOL_IMAGE_INFO = "image_info";
+    public static final String TOOL_COPY_FILE = "copy_file";
+    public static final String TOOL_MOVE_FILE = "move_file";
+    public static final String TOOL_RENAME_FILE = "rename_file";
+    public static final String TOOL_SET_WALLPAPER = "set_wallpaper";
+
+    /** 可识别的图片扩展名（小写，不带点） */
+    private static final String[] IMAGE_EXTENSIONS = {
+            "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif"
+    };
 
     /** 单次返回给模型的输出上限（字符） */
     private static final int MODEL_OUTPUT_LIMIT = 8000;
@@ -161,6 +178,69 @@ public final class WhaleTools {
                 "创建一个新目录（父目录会自动创建）。",
                 mkdirParams));
 
+        JSONObject listImagesParams = schemaObject();
+        putObject(listImagesParams, "properties", object(
+                "path", stringProperty("要搜索的目录，默认手机存储的 Pictures；也可以填 ~/DCIM 等。"),
+                "recursive", booleanProperty("是否递归搜索子目录，默认 false（只看当前目录）。"),
+                "max_results", integerProperty("最多返回多少张，默认 60，最大 200。")
+        ));
+        putArray(listImagesParams, "required", arrayOf());
+        tools.put(tool(TOOL_LIST_IMAGES,
+                "列出目录里的图片文件（jpg/png/webp/gif/bmp/heic），返回路径、分辨率、大小、修改时间。"
+                        + "用于找图、整理相册、按时间/大小筛选。",
+                listImagesParams));
+
+        JSONObject imageInfoParams = schemaObject();
+        putObject(imageInfoParams, "properties", object(
+                "path", stringProperty("图片文件路径（绝对路径，或 ~/xxx）。")
+        ));
+        putArray(imageInfoParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_IMAGE_INFO,
+                "查看一张图片的详细信息：格式、分辨率、大小、修改时间、所在目录。",
+                imageInfoParams));
+
+        JSONObject copyParams = schemaObject();
+        putObject(copyParams, "properties", object(
+                "source", stringProperty("源文件路径（绝对路径，或 ~/xxx）。"),
+                "target", stringProperty("目标路径：可以是完整的新文件名，也可以是一个已存在的目录（会保留原文件名）。"),
+                "overwrite", booleanProperty("目标已存在时是否覆盖，默认 false。")
+        ));
+        putArray(copyParams, "required", arrayOf("source", "target"));
+        tools.put(tool(TOOL_COPY_FILE,
+                "复制文件（图片、文档等都行），保留原文件。适合备份、整理图片到新文件夹。",
+                copyParams));
+
+        JSONObject moveParams = schemaObject();
+        putObject(moveParams, "properties", object(
+                "source", stringProperty("源文件路径（绝对路径，或 ~/xxx）。"),
+                "target", stringProperty("目标路径：可以是完整的新文件名，也可以是一个已存在的目录（会保留原文件名）。"),
+                "overwrite", booleanProperty("目标已存在时是否覆盖，默认 false。")
+        ));
+        putArray(moveParams, "required", arrayOf("source", "target"));
+        tools.put(tool(TOOL_MOVE_FILE,
+                "移动文件（同盘是重命名，跨盘会自动复制后删除源文件）。适合把图片归到不同相册目录。",
+                moveParams));
+
+        JSONObject renameParams = schemaObject();
+        putObject(renameParams, "properties", object(
+                "path", stringProperty("要重命名的文件路径。"),
+                "new_name", stringProperty("新的文件名（只写名字，不能包含 /，需要自己带扩展名，如 IMG_001.jpg）。")
+        ));
+        putArray(renameParams, "required", arrayOf("path", "new_name"));
+        tools.put(tool(TOOL_RENAME_FILE,
+                "给文件重命名（保持在同一目录）。适合整理照片文件名。",
+                renameParams));
+
+        JSONObject wallpaperParams = schemaObject();
+        putObject(wallpaperParams, "properties", object(
+                "path", stringProperty("要设为壁纸的图片路径。")
+        ));
+        putArray(wallpaperParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_SET_WALLPAPER,
+                "把一张图片设置为手机桌面壁纸（会立即生效，执行前先向用户确认）。",
+                wallpaperParams));
+
+        android.util.Log.d("WhaleTools", "tool definitions: " + tools.length());
         return tools;
     }
 
@@ -209,6 +289,24 @@ public final class WhaleTools {
             }
             if (TOOL_CREATE_DIR.equals(name)) {
                 return createDir(arguments);
+            }
+            if (TOOL_LIST_IMAGES.equals(name)) {
+                return listImages(arguments);
+            }
+            if (TOOL_IMAGE_INFO.equals(name)) {
+                return imageInfo(arguments);
+            }
+            if (TOOL_COPY_FILE.equals(name)) {
+                return copyFile(arguments);
+            }
+            if (TOOL_MOVE_FILE.equals(name)) {
+                return moveFile(arguments);
+            }
+            if (TOOL_RENAME_FILE.equals(name)) {
+                return renameFile(arguments);
+            }
+            if (TOOL_SET_WALLPAPER.equals(name)) {
+                return setWallpaper(arguments);
             }
             return "未知工具：" + name;
         } catch (Exception e) {
@@ -322,7 +420,7 @@ public final class WhaleTools {
         if (!target.exists()) {
             return "文件或目录不存在：" + target.getAbsolutePath();
         }
-        if (!isSafeToDelete(target)) {
+        if (!isAllowedPath(target)) {
             return "出于安全考虑，拒绝删除该路径（只能删除手机存储或应用 home 里的内容）："
                     + target.getAbsolutePath();
         }
@@ -335,7 +433,7 @@ public final class WhaleTools {
                 : "删除失败（权限不足或被占用）：" + target.getAbsolutePath();
     }
 
-    private boolean isSafeToDelete(File file) {
+    private boolean isAllowedPath(File file) {
         try {
             String path = file.getCanonicalPath();
             File external = AlpineExec.externalRoot().getCanonicalFile();
@@ -353,6 +451,397 @@ public final class WhaleTools {
         return path != null && root != null
                 && !path.equals(root)
                 && path.startsWith(root + File.separator);
+    }
+
+    // ==================== 图片与文件整理 ====================
+
+    /** 收集目录里的图片；返回实际扫描的条目数，用于判断是否超限 */
+    private static int collectImages(File dir, boolean recursive, List<File> out, int max) {
+        ArrayDeque<File> queue = new ArrayDeque<>();
+        queue.add(dir);
+        int scanned = 0;
+        int visitedDirs = 0;
+        while (!queue.isEmpty() && out.size() < max && scanned < 20000 && visitedDirs < 500) {
+            File current = queue.poll();
+            visitedDirs++;
+            File[] children = current.listFiles();
+            if (children == null) {
+                continue;
+            }
+            for (File child : children) {
+                scanned++;
+                if (child.isHidden()) {
+                    continue;
+                }
+                if (child.isDirectory()) {
+                    // 跳过 Android/ 这种巨大的隐藏数据目录，递归时才继续
+                    if (recursive && !"Android".equalsIgnoreCase(child.getName())) {
+                        queue.add(child);
+                    }
+                } else if (isImageFile(child)) {
+                    out.add(child);
+                    if (out.size() >= max) {
+                        break;
+                    }
+                }
+            }
+        }
+        return scanned;
+    }
+
+    private String listImages(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        File start;
+        if (absolute.isEmpty()) {
+            start = new File(AlpineExec.externalRoot(), "Pictures");
+            if (!start.isDirectory()) {
+                start = AlpineExec.externalRoot();
+            }
+        } else {
+            start = new File(absolute);
+        }
+        if (!start.exists()) {
+            return "目录不存在：" + start.getAbsolutePath();
+        }
+        if (start.isFile()) {
+            return isImageFile(start) ? describeImage(start) : "这不是图片文件：" + start.getAbsolutePath();
+        }
+        if (!start.isDirectory()) {
+            return "路径不可用：" + start.getAbsolutePath();
+        }
+        boolean recursive = args.optBoolean("recursive", false);
+        int max = args.optInt("max_results", 60);
+        max = Math.max(1, Math.min(max, 200));
+
+        List<File> images = new ArrayList<>();
+        int scanned = collectImages(start, recursive, images, max);
+        Collections.sort(images, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return Long.compare(b.lastModified(), a.lastModified());
+            }
+        });
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("目录：").append(start.getAbsolutePath())
+                .append(recursive ? "（含子目录）" : "（仅当前目录）").append('\n');
+        if (images.isEmpty()) {
+            sb.append("没有找到图片（扫描了 ").append(scanned).append(" 个条目）。\n");
+            sb.append("提示：相册通常在 ~/DCIM、~/Pictures、~/Download。");
+            return sb.toString();
+        }
+        sb.append("找到 ").append(images.size()).append(" 张图片");
+        if (images.size() >= max) {
+            sb.append("（已达上限 ").append(max).append("，可调大 max_results）");
+        }
+        sb.append("：\n");
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
+        for (File image : images) {
+            int[] size = readImageSize(image);
+            sb.append("- ").append(image.getAbsolutePath());
+            if (size != null) {
+                sb.append(" | ").append(size[0]).append('x').append(size[1]);
+            }
+            sb.append(" | ").append(humanSize(image.length()));
+            sb.append(" | ").append(format.format(new Date(image.lastModified())));
+            sb.append('\n');
+        }
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String imageInfo(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File file = new File(absolute);
+        if (!file.exists()) {
+            return "文件不存在：" + absolute;
+        }
+        if (file.isDirectory()) {
+            return "这是目录，请用 list_images 查看里面的图片：" + absolute;
+        }
+        if (!isImageFile(file)) {
+            return "不是支持的图片格式（支持 jpg/jpeg/png/webp/gif/bmp/heic/heif/avif）：" + absolute;
+        }
+        return describeImage(file);
+    }
+
+    private String describeImage(File file) {
+        int[] size = readImageSize(file);
+        BitmapFactory.Options options = decodeOptions(file);
+        StringBuilder sb = new StringBuilder();
+        sb.append("路径：").append(file.getAbsolutePath()).append('\n');
+        if (size != null) {
+            sb.append("分辨率：").append(size[0]).append(" x ").append(size[1]).append('\n');
+            sb.append("宽高比：").append(String.format(Locale.ROOT, "%.2f",
+                    size[1] == 0 ? 0 : size[0] / (double) size[1])).append('\n');
+        } else {
+            sb.append("分辨率：无法读取（可能是损坏的文件或不支持的格式）\n");
+        }
+        if (options != null && options.outMimeType != null) {
+            sb.append("格式：").append(options.outMimeType).append('\n');
+        }
+        sb.append("大小：").append(humanSize(file.length()))
+                .append("（").append(file.length()).append(" 字节）\n");
+        sb.append("修改时间：")
+                .append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+                        .format(new Date(file.lastModified()))).append('\n');
+        File parent = file.getParentFile();
+        if (parent != null) {
+            sb.append("所在目录：").append(parent.getAbsolutePath());
+        }
+        return sb.toString();
+    }
+
+    /** 读取图片宽高，失败返回 null */
+    private static int[] readImageSize(File file) {
+        BitmapFactory.Options options = decodeOptions(file);
+        if (options == null || options.outWidth <= 0 || options.outHeight <= 0) {
+            return null;
+        }
+        return new int[]{options.outWidth, options.outHeight};
+    }
+
+    private static BitmapFactory.Options decodeOptions(File file) {
+        try {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+            return options;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String copyFile(JSONObject args) {
+        String sourcePath = resolvePath(args.optString("source", ""));
+        String targetPath = resolvePath(args.optString("target", ""));
+        if (sourcePath.isEmpty() || targetPath.isEmpty()) {
+            return "缺少 source 或 target 参数。";
+        }
+        File source = new File(sourcePath);
+        if (!source.exists()) {
+            return "源文件不存在：" + source.getAbsolutePath();
+        }
+        if (source.isDirectory()) {
+            return "暂不支持复制整个目录，请逐个文件复制，或用 run_linux_command 的 cp -r。";
+        }
+        File target = resolveTarget(source, targetPath);
+        if (!isAllowedPath(source) || !isAllowedPath(target)) {
+            return "出于安全考虑，只能在手机存储或应用 home 里复制文件。";
+        }
+        boolean overwrite = args.optBoolean("overwrite", false);
+        if (target.exists()) {
+            if (!overwrite) {
+                return "目标已存在：" + target.getAbsolutePath() + "（需要覆盖请传 overwrite=true）";
+            }
+            if (!target.delete()) {
+                return "目标已存在且无法覆盖：" + target.getAbsolutePath();
+            }
+        }
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            return "无法创建目标目录：" + parent.getAbsolutePath();
+        }
+        try {
+            copyFileContents(source, target);
+        } catch (Exception e) {
+            target.delete();
+            return "复制失败：" + e.getMessage();
+        }
+        return "已复制：" + source.getAbsolutePath() + " → " + target.getAbsolutePath()
+                + "（" + humanSize(target.length()) + "）";
+    }
+
+    private String moveFile(JSONObject args) {
+        String sourcePath = resolvePath(args.optString("source", ""));
+        String targetPath = resolvePath(args.optString("target", ""));
+        if (sourcePath.isEmpty() || targetPath.isEmpty()) {
+            return "缺少 source 或 target 参数。";
+        }
+        File source = new File(sourcePath);
+        if (!source.exists()) {
+            return "源文件不存在：" + source.getAbsolutePath();
+        }
+        if (source.isDirectory()) {
+            return "暂不支持移动整个目录，请逐个文件移动，或用 run_linux_command 的 mv。";
+        }
+        File target = resolveTarget(source, targetPath);
+        if (!isAllowedPath(source) || !isAllowedPath(target)) {
+            return "出于安全考虑，只能在手机存储或应用 home 里移动文件。";
+        }
+        boolean overwrite = args.optBoolean("overwrite", false);
+        if (target.exists()) {
+            if (!overwrite) {
+                return "目标已存在：" + target.getAbsolutePath() + "（需要覆盖请传 overwrite=true）";
+            }
+            if (!target.delete()) {
+                return "目标已存在且无法覆盖：" + target.getAbsolutePath();
+            }
+        }
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            return "无法创建目标目录：" + parent.getAbsolutePath();
+        }
+        if (source.renameTo(target)) {
+            return "已移动：" + source.getAbsolutePath() + " → " + target.getAbsolutePath();
+        }
+        // 跨分区时 renameTo 会失败，退回复制后删除
+        try {
+            copyFileContents(source, target);
+        } catch (Exception e) {
+            target.delete();
+            return "移动失败：" + e.getMessage();
+        }
+        if (!source.delete()) {
+            return "已复制到 " + target.getAbsolutePath() + "，但源文件删除失败（可能被占用）。";
+        }
+        return "已移动（跨分区，复制后删除源文件）：" + target.getAbsolutePath();
+    }
+
+    private String renameFile(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        String newName = args.optString("new_name", "").trim();
+        if (absolute.isEmpty() || newName.isEmpty()) {
+            return "缺少 path 或 new_name 参数。";
+        }
+        if (newName.contains("/") || newName.contains("\\") || ".".equals(newName) || "..".equals(newName)) {
+            return "new_name 只能是文件名，不能包含 / 或 \\。";
+        }
+        File source = new File(absolute);
+        if (!source.exists()) {
+            return "文件不存在：" + source.getAbsolutePath();
+        }
+        File parent = source.getParentFile();
+        if (parent == null) {
+            return "无法重命名根目录下的文件：" + source.getAbsolutePath();
+        }
+        if (newName.equals(source.getName())) {
+            return "新名字和原名相同，没有改动。";
+        }
+        File target = new File(parent, newName);
+        if (!isAllowedPath(target)) {
+            return "出于安全考虑，只能重命名手机存储或应用 home 里的文件。";
+        }
+        if (target.exists()) {
+            return "同目录下已存在同名文件：" + target.getAbsolutePath();
+        }
+        if (!source.renameTo(target)) {
+            return "重命名失败（权限不足或文件被占用）：" + source.getAbsolutePath();
+        }
+        return "已重命名：" + source.getName() + " → " + newName;
+    }
+
+    private String setWallpaper(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File file = new File(absolute);
+        if (!file.isFile()) {
+            return "图片不存在：" + absolute;
+        }
+        if (!isImageFile(file)) {
+            return "不是支持的图片格式：" + absolute;
+        }
+        BitmapFactory.Options bounds = decodeOptions(file);
+        if (bounds == null || bounds.outWidth <= 0) {
+            return "无法解码这张图片（可能已损坏）：" + absolute;
+        }
+        int sample = 1;
+        int maxSide = Math.max(bounds.outWidth, bounds.outHeight);
+        while (maxSide / sample > 2400) {
+            sample *= 2;
+        }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        Bitmap bitmap = null;
+        try {
+            bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+            if (bitmap == null) {
+                return "无法解码这张图片（格式可能不受支持）：" + absolute;
+            }
+            WallpaperManager manager = WallpaperManager.getInstance(context);
+            manager.setBitmap(bitmap);
+            return "已把「" + file.getName() + "」设为桌面壁纸（"
+                    + bitmap.getWidth() + " x " + bitmap.getHeight() + "）。";
+        } catch (SecurityException e) {
+            return "没有设置壁纸的权限（SET_WALLPAPER），无法执行。";
+        } catch (Exception e) {
+            return "设置壁纸失败：" + e.getMessage();
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
+            }
+        }
+    }
+
+    /** 目标参数是已存在的目录时，保留源文件名 */
+    private static File resolveTarget(File source, String targetPath) {
+        File target = new File(targetPath);
+        if (target.isDirectory()) {
+            return new File(target, source.getName());
+        }
+        return target;
+    }
+
+    private static void copyFileContents(File source, File target) throws Exception {
+        FileInputStream input = null;
+        FileOutputStream output = null;
+        try {
+            input = new FileInputStream(source);
+            output = new FileOutputStream(target);
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+            output.flush();
+        } finally {
+            closeQuietly(output);
+            closeQuietly(input);
+        }
+    }
+
+    private static void closeQuietly(java.io.Closeable closeable) {
+        if (closeable != null) {
+            try {
+                closeable.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    static boolean isImageName(String name) {
+        if (name == null) {
+            return false;
+        }
+        int dot = name.lastIndexOf('.');
+        if (dot < 0 || dot == name.length() - 1) {
+            return false;
+        }
+        String extension = name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        for (String supported : IMAGE_EXTENSIONS) {
+            if (supported.equals(extension)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isImageFile(File file) {
+        return file != null && file.isFile() && isImageName(file.getName());
+    }
+
+    static String humanSize(long bytes) {
+        if (bytes < 1024) {
+            return bytes + "B";
+        }
+        if (bytes < 1024 * 1024) {
+            return String.format(Locale.ROOT, "%.1fKB", bytes / 1024.0);
+        }
+        return String.format(Locale.ROOT, "%.1fMB", bytes / (1024.0 * 1024.0));
     }
 
     private static boolean deleteRecursively(File file) {

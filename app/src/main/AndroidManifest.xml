@@ -32,6 +32,9 @@
     <!-- 进程管理：读取最近使用过的其他应用（需用户在设置中授权） -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
 
+    <!-- 图片管理：把图片设为壁纸 -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+
     <!-- targetSdk 30+ 时仍能看到有启动入口的应用 -->
     <queries>
         <intent>

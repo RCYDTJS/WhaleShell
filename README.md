@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.8.0（versionCode 31）**
+> 当前版本：**0.1.9.0（versionCode 32）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -81,6 +81,9 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   - `list_installed_apps` / `launch_app`：列出已安装应用、按包名启动应用；
   - `fetch_webpage`：读取网页标题和正文（http/https，不执行 JS、不登录）；
   - `delete_file` / `open_file` / `create_dir`：删除文件或目录、调用系统 App 打开文件、创建目录；
+  - **图片管理**：`list_images`（列出目录/子目录里的图片，带分辨率、大小、修改时间）、
+    `image_info`（单张图片的格式、分辨率、宽高比、大小）、`copy_file` / `move_file` / `rename_file`
+    （复制、移动、重命名，整理相册用）、`set_wallpaper`（把图片设为桌面壁纸）；
 - 聊天界面会显示每次工具调用的命令与结果，过程透明；
 - 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
 - **执行环境可切换**：点击顶部状态栏，在「自动（优先 Alpine）」和「仅系统 Shell（/system/bin/sh）」
@@ -152,6 +155,10 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.9.0**：AI 可以管理图片：新增 `list_images`（列图片，带分辨率/大小/时间，可递归）、
+  `image_info`（格式、分辨率、宽高比）、`copy_file` / `move_file` / `rename_file`
+  （复制、移动、重命名，整理相册）、`set_wallpaper`（设为壁纸）五个工具；
+  工具总数 16 个；提示词说明当前是纯文本模型，只能读图片元信息、不能“看懂”照片内容；
 - **0.1.8.0**：界面对壁纸更友好：文件列表、返回上级按钮、底部导航改为半透明玻璃，
   列表占满剩余高度、按钮固定在底部；自动扫描改为静默（手动「扫描变化」才展开结果）；
   「进程管理」按抓包软件样式改为顶部「本应用 / 系统应用」切换，本应用页新增
