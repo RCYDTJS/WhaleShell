@@ -813,7 +813,7 @@ public final class WhaleTools {
         }
     }
 
-    static boolean isImageName(String name) {
+    public static boolean isImageName(String name) {
         if (name == null) {
             return false;
         }

@@ -54,6 +54,8 @@ import com.DR.RF.page.SafBrowserActivity;
 import com.DR.RF.page.SettingsActivity;
 import com.DR.RF.page.UpdateActivity;
 import com.DR.RF.page.UpdateChecker;
+import com.DR.RF.whale.WhaleActivity;
+import com.DR.RF.whale.WhaleTools;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationView;
 
@@ -610,6 +612,9 @@ private void loadDirectory(File dir) {
 }else if (id == R.id.menu_edit) {
     openEditor(file);
     return true;
+} else if (id == R.id.menu_ai_view) {
+    openWithAi(file);
+    return true;
 } else if (id == R.id.menu_rename) {
     showRenameDialog(file);
     return true;
@@ -670,6 +675,8 @@ private void loadDirectory(File dir) {
                 menu.findItem(R.id.menu_edit).setVisible(file.isFile()
                         && file.length() <= TextFile.EDITOR_LIMIT
                         && TextFile.isProbablyText(file));
+                menu.findItem(R.id.menu_ai_view).setVisible(file.isFile()
+                        && WhaleTools.isImageName(file.getName()));
                 menu.findItem(R.id.menu_rename).setVisible(true);
                 menu.findItem(R.id.menu_delete).setVisible(true);
 
@@ -718,6 +725,16 @@ private void loadDirectory(File dir) {
         intent.putExtra(FileEditorActivity.EXTRA_PATH, target.getAbsolutePath());
         intent.putExtra(FileEditorActivity.EXTRA_IS_NEW, !target.exists());
         pendingReload = true;
+        startActivity(intent);
+    }
+
+    /** 长按图片 → 用 AI 看这张图 */
+    private void openWithAi(File target) {
+        if (target == null || !target.isFile()) {
+            return;
+        }
+        Intent intent = new Intent(this, WhaleActivity.class);
+        intent.putExtra(WhaleActivity.EXTRA_IMAGE_PATH, target.getAbsolutePath());
         startActivity(intent);
     }
 

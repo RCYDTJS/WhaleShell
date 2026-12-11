@@ -27,6 +27,9 @@ public class DeepSeekClient {
 
     public static final String MODEL = "deepseek-chat";
 
+    /** 支持图片输入的模型（deepseek-flash 支持图文混合，旧名 deepseek-v4-flash-vision-exp 也可用） */
+    public static final String MODEL_VISION = "deepseek-flash";
+
     private static final String API_URL = "https://api.deepseek.com/chat/completions";
 
     private static final MediaType JSON_MEDIA = MediaType.parse("application/json;charset=UTF-8");
@@ -53,10 +56,18 @@ public class DeepSeekClient {
         public String content;
         public String toolCallId;
         public List<ToolCall> toolCalls;
+        /** 已经编码好的图片 data URL（data:image/...;base64,...） */
+        public final List<String> imageDataUrls = new ArrayList<>();
+        /** 本地图片路径：历史消息恢复时按需重新编码，不重复存在数据库里 */
+        public String imagePath;
 
         public Message(String role, String content) {
             this.role = role;
             this.content = content;
+        }
+
+        public boolean hasImages() {
+            return !imageDataUrls.isEmpty();
         }
 
         public static Message system(String content) {
@@ -152,23 +163,21 @@ public class DeepSeekClient {
      * @param tools    工具定义；null/空表示普通聊天
      */
     public Reply complete(List<Message> messages, JSONArray tools) throws IOException {
+        return complete(messages, tools, MODEL);
+    }
+
+    /**
+     * 同步请求。必须在后台线程调用。
+     *
+     * @param messages 完整对话（包含 system）
+     * @param tools    工具定义；null/空表示普通聊天
+     * @param model    模型名；带图片时用 {@link #MODEL_VISION}
+     */
+    public Reply complete(List<Message> messages, JSONArray tools, String model) throws IOException {
         if (apiKey.isEmpty()) {
             throw new IOException("API Key 为空");
         }
-        JSONObject requestBodyJson = new JSONObject();
-        try {
-            requestBodyJson.put("model", MODEL);
-            requestBodyJson.put("messages", toJson(messages));
-            requestBodyJson.put("temperature", 0.7);
-            requestBodyJson.put("max_tokens", 4096);
-            requestBodyJson.put("stream", false);
-            if (tools != null && tools.length() > 0) {
-                requestBodyJson.put("tools", tools);
-                requestBodyJson.put("tool_choice", "auto");
-            }
-        } catch (JSONException e) {
-            throw new IOException("构建请求失败：" + e.getMessage());
-        }
+        JSONObject requestBodyJson = buildRequestBody(messages, tools, model);
 
         RequestBody body = RequestBody.create(requestBodyJson.toString(), JSON_MEDIA);
         Request request = new Request.Builder()
@@ -186,6 +195,27 @@ public class DeepSeekClient {
             }
             return parseReply(raw);
         }
+    }
+
+    /** 构建请求体（拆出来方便单元测试 / 调试） */
+    static JSONObject buildRequestBody(List<Message> messages, JSONArray tools, String model)
+            throws IOException {
+        JSONObject requestBodyJson = new JSONObject();
+        try {
+            requestBodyJson.put("model",
+                    model == null || model.trim().isEmpty() ? MODEL : model);
+            requestBodyJson.put("messages", toJson(messages));
+            requestBodyJson.put("temperature", 0.7);
+            requestBodyJson.put("max_tokens", 4096);
+            requestBodyJson.put("stream", false);
+            if (tools != null && tools.length() > 0) {
+                requestBodyJson.put("tools", tools);
+                requestBodyJson.put("tool_choice", "auto");
+            }
+        } catch (JSONException e) {
+            throw new IOException("构建请求失败：" + e.getMessage());
+        }
+        return requestBodyJson;
     }
 
     private Reply parseReply(String raw) throws IOException {
@@ -223,7 +253,7 @@ public class DeepSeekClient {
         }
     }
 
-    private JSONArray toJson(List<Message> messages) throws JSONException {
+    private static JSONArray toJson(List<Message> messages) throws JSONException {
         JSONArray array = new JSONArray();
         for (Message message : messages) {
             JSONObject item = new JSONObject();
@@ -245,6 +275,26 @@ public class DeepSeekClient {
                     calls.put(callJson);
                 }
                 item.put("tool_calls", calls);
+            } else if (message.hasImages()) {
+                // 图文混合：content 变成 block 数组（OpenAI / DeepSeek 兼容格式）
+                JSONArray contentArray = new JSONArray();
+                String text = message.content == null ? "" : message.content;
+                if (!text.isEmpty()) {
+                    JSONObject textBlock = new JSONObject();
+                    textBlock.put("type", "text");
+                    textBlock.put("text", text);
+                    contentArray.put(textBlock);
+                }
+                for (String dataUrl : message.imageDataUrls) {
+                    JSONObject imageBlock = new JSONObject();
+                    imageBlock.put("type", "image_url");
+                    JSONObject imageUrl = new JSONObject();
+                    imageUrl.put("url", dataUrl);
+                    imageUrl.put("detail", "auto");
+                    imageBlock.put("image_url", imageUrl);
+                    contentArray.put(imageBlock);
+                }
+                item.put("content", contentArray);
             } else {
                 item.put("content", message.content == null ? "" : message.content);
             }
