@@ -911,12 +911,8 @@ private void loadDirectory(File dir) {
 
     // ===================== 变化检测方法 =====================
 
-    private void performScan() {
-        performScan(true);
-    }
-
     /**
-     * @param showPanel 是否展开「扫描结果」面板。启动时的自动扫描保持静默，
+     * @param showPanel 是否展开「扫描结果」面板。启动时的自动扫描保持静默（只弹 Toast 提示），
      *                  避免一打开应用就把文件列表挤短。
      */
     private void performScan(boolean showPanel) {
@@ -1046,7 +1042,8 @@ private void loadDirectory(File dir) {
             }
             if (!showPanel && changes != null && !changes.isEmpty()) {
                 Toast.makeText(MainActivity.this,
-                        "扫描完成：发现 " + changes.size() + " 项变化", Toast.LENGTH_SHORT).show();
+                        "扫描完成：" + changes.size() + " 项变化，侧边栏「扫描变化」可查看详情",
+                        Toast.LENGTH_LONG).show();
             }
             if (scanProgressBar != null) {
                 scanProgressBar.setIndeterminate(false);
