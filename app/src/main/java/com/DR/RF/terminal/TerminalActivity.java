@@ -26,6 +26,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.DR.RF.R;
+import com.DR.RF.main.AppState;
 import com.DR.RF.main.BottomNavHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -537,6 +538,8 @@ public class TerminalActivity extends AppCompatActivity {
                     label = shellName + " · " + session.getVariantLabel();
                 }
                 status.setText(label);
+                AppState.terminalRunning = true;
+                AppState.terminalDetail = label;
                 currentCwd = (initialCwd == null || initialCwd.isEmpty()) ? "/home" : initialCwd;
                 lastExitCode = 0;
                 appendPrompt();
@@ -910,6 +913,8 @@ public class TerminalActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        AppState.terminalRunning = false;
+        AppState.terminalDetail = "";
         uiHandler.removeCallbacks(commandTimeoutNotice);
         if (session != null) {
             session.stop();

@@ -48,6 +48,7 @@ import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.page.AboutActivity;
 import com.DR.RF.page.FileEditorActivity;
 import com.DR.RF.page.InstalledAppsActivity;
+import com.DR.RF.page.ProcessActivity;
 import com.DR.RF.page.SafBrowserActivity;
 import com.DR.RF.page.SettingsActivity;
 import com.DR.RF.page.UpdateActivity;
@@ -378,8 +379,7 @@ if (fileListView != null) {
                 } else if (id == R.id.nav_update) {
                     startActivity(new Intent(MainActivity.this, UpdateActivity.class));
                 } else if (id == R.id.nav_process) {
-                    // 打开进程管理（待实现）
-                    Toast.makeText(MainActivity.this, "进程管理开发中", Toast.LENGTH_SHORT).show();
+                    startActivity(new Intent(MainActivity.this, ProcessActivity.class));
                 } else if (id == R.id.nav_apps) {
                     startActivity(new Intent(MainActivity.this, InstalledAppsActivity.class));
                 } else if (id == R.id.nav_tutorial) {
@@ -912,6 +912,8 @@ private void loadDirectory(File dir) {
     private class ScanTask extends AsyncTask<Void, Integer, List<ChangeEntry>> {
         @Override
         protected void onPreExecute() {
+            AppState.scanning = true;
+            AppState.scanDetail = "正在扫描文件…";
             changeList.clear();
             changeList.add("正在扫描...");
             changeAdapter.notifyDataSetChanged();
@@ -979,6 +981,9 @@ private void loadDirectory(File dir) {
 
         @Override
         protected void onPostExecute(List<ChangeEntry> changes) {
+            AppState.scanning = false;
+            AppState.scanDetail = "";
+            AppState.lastScanFinishedAt = System.currentTimeMillis();
             changeList.clear();
             if (changes == null || changes.isEmpty()) {
                 changeList.add("没有发现变化");

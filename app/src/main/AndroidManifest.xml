@@ -29,6 +29,9 @@
     <!-- 安装应用内下载的更新 APK -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
+    <!-- 进程管理：读取最近使用过的其他应用（需用户在设置中授权） -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+
     <!-- targetSdk 30+ 时仍能看到有启动入口的应用 -->
     <queries>
         <intent>
@@ -84,6 +87,12 @@
             android:name=".page.UpdateActivity"
             android:exported="false"
             android:label="检查更新" />
+
+        <activity
+            android:name=".page.ProcessActivity"
+            android:exported="false"
+            android:label="进程管理"
+            android:parentActivityName=".main.MainActivity" />
 
         <!-- 底部导航页面 -->
         <activity

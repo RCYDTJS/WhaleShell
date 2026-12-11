@@ -39,6 +39,7 @@ public class DirectoryMonitorService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        com.DR.RF.main.AppState.monitorRunning = true;
         startForegroundService();
         startMonitoring();
     IntentFilter filter = new IntentFilter("ACTION_ADD_PROTECTED_STATE");
@@ -373,6 +374,7 @@ private void loadMarkedFilesState() {
 
     @Override
     public void onDestroy() {
+        com.DR.RF.main.AppState.monitorRunning = false;
         super.onDestroy();
         isRunning = false;
         if (handler != null && monitorTask != null) {

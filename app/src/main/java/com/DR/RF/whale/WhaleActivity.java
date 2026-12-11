@@ -27,6 +27,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.DR.RF.R;
+import com.DR.RF.main.AppState;
 import com.DR.RF.main.BottomNavHelper;
 import com.DR.RF.page.DeepSeekClient;
 import com.DR.RF.terminal.AlpineExec;
@@ -511,6 +512,8 @@ public class WhaleActivity extends AppCompatActivity {
         final boolean[] usedTools = {false};
         final List<String> actionLog = new ArrayList<>();
         final Map<String, Integer> callCounts = new HashMap<>();
+        AppState.aiBusy = true;
+        AppState.aiDetail = "正在请求 AI…";
         try {
             DeepSeekClient client = new DeepSeekClient(apiKey, buildSystemPrompt());
             List<DeepSeekClient.Message> messages = new ArrayList<>();
@@ -570,6 +573,7 @@ public class WhaleActivity extends AppCompatActivity {
 
                 if (!usedTools[0]) {
                     usedTools[0] = true;
+                    AppState.aiDetail = "正在执行工具…";
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
@@ -655,6 +659,8 @@ public class WhaleActivity extends AppCompatActivity {
                 }
             });
         } finally {
+            AppState.aiBusy = false;
+            AppState.aiDetail = "";
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {

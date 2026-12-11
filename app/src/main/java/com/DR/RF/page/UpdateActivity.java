@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
 import com.DR.RF.R;
+import com.DR.RF.main.AppState;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -102,6 +103,8 @@ public class UpdateActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        AppState.updating = false;
+        AppState.updateDetail = "";
         super.onDestroy();
         cancelRequested = true;
         if (downloadTask != null) {
@@ -261,6 +264,8 @@ public class UpdateActivity extends AppCompatActivity {
             apkFile.delete();
         }
         cancelRequested = false;
+        AppState.updating = true;
+        AppState.updateDetail = "下载更新 " + (info == null ? "" : info.tag);
         state = STATE_DOWNLOADING;
         applyState();
         tvStatus.setText("正在下载…");
@@ -272,6 +277,8 @@ public class UpdateActivity extends AppCompatActivity {
 
     private void cancelDownload() {
         cancelRequested = true;
+        AppState.updating = false;
+        AppState.updateDetail = "";
         if (downloadTask != null) {
             downloadTask.disconnect();
             downloadTask.cancel(true);
@@ -360,6 +367,8 @@ public class UpdateActivity extends AppCompatActivity {
 
         @Override
         protected void onPostExecute(File result) {
+            AppState.updating = false;
+            AppState.updateDetail = "";
             if (isFinishing()) {
                 return;
             }
