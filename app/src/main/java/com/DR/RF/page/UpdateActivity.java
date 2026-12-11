@@ -4,7 +4,6 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -23,14 +22,13 @@ import com.DR.RF.R;
 import com.DR.RF.main.AppState;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.Locale;
 
 /**
  * 检查更新界面：检查版本、展示更新内容、下载进度条、安装 APK。
+ *
+ * 下载交给 {@link UpdateDownloader}（4 段并行 + 实时速度），下载线程独立于界面，
+ * 退出本页不会中断，回来可以继续看进度。
  */
 public class UpdateActivity extends AppCompatActivity {
 
@@ -48,6 +46,7 @@ public class UpdateActivity extends AppCompatActivity {
     private TextView tvStatus;
     private TextView tvReleaseNotes;
     private TextView tvProgress;
+    private TextView tvBrowserDownload;
     private ProgressBar progressBar;
     private LinearLayout progressBox;
     private Button btnCheck;
@@ -57,8 +56,47 @@ public class UpdateActivity extends AppCompatActivity {
     private UpdateChecker.Info info;
     private File apkFile;
     private File pendingApk;
-    private DownloadTask downloadTask;
-    private volatile boolean cancelRequested = false;
+
+    private final UpdateDownloader.Listener downloadListener = new UpdateDownloader.Listener() {
+        @Override
+        public void onProgress(long downloaded, long total, long bytesPerSecond) {
+            if (isFinishing() || state != STATE_DOWNLOADING) {
+                return;
+            }
+            updateProgress(downloaded, total, bytesPerSecond);
+        }
+
+        @Override
+        public void onComplete(File apk) {
+            if (isFinishing()) {
+                return;
+            }
+            apkFile = apk;
+            state = STATE_READY;
+            applyState();
+            progressBar.setProgress(100);
+            tvProgress.setText("100% · " + formatSize(apk.length()));
+            tvStatus.setText("下载完成，正在打开安装器…");
+            installApk(apk);
+        }
+
+        @Override
+        public void onFailed(String message) {
+            if (isFinishing() || state != STATE_DOWNLOADING) {
+                return;
+            }
+            progressBox.setVisibility(View.GONE);
+            if (message != null && message.contains("取消")) {
+                state = STATE_UPDATE_AVAILABLE;
+                applyState();
+                tvStatus.setText("已取消下载");
+            } else {
+                state = STATE_ERROR;
+                applyState();
+                tvStatus.setText("下载失败：" + (message == null ? "未知错误" : message));
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +108,7 @@ public class UpdateActivity extends AppCompatActivity {
         tvStatus = findViewById(R.id.tv_update_status);
         tvReleaseNotes = findViewById(R.id.tv_release_notes);
         tvProgress = findViewById(R.id.tv_update_progress);
+        tvBrowserDownload = findViewById(R.id.tv_browser_download);
         progressBar = findViewById(R.id.update_progress);
         progressBox = findViewById(R.id.update_progress_box);
         btnCheck = findViewById(R.id.btn_update_check);
@@ -97,20 +136,72 @@ public class UpdateActivity extends AppCompatActivity {
                 onAction();
             }
         });
+        tvBrowserDownload.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openApkInBrowser();
+            }
+        });
 
-        checkNow();
+        if (!syncWithDownloader()) {
+            checkNow();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        UpdateDownloader downloader = UpdateDownloader.get();
+        downloader.setListener(downloadListener);
+        if (!syncWithDownloader() && state == STATE_DOWNLOADING) {
+            state = STATE_UPDATE_AVAILABLE;
+            applyState();
+        }
     }
 
     @Override
     protected void onDestroy() {
-        AppState.updating = false;
-        AppState.updateDetail = "";
-        super.onDestroy();
-        cancelRequested = true;
-        if (downloadTask != null) {
-            downloadTask.cancel(true);
-            downloadTask.disconnect();
+        UpdateDownloader.get().setListener(null);
+        if (!UpdateDownloader.get().isRunning()) {
+            AppState.updating = false;
+            AppState.updateDetail = "";
         }
+        super.onDestroy();
+    }
+
+    /**
+     * 与下载器状态对齐：正在下载就显示进度，已经下载好就直接给出安装入口。
+     *
+     * @return true 表示界面已经由下载器接管，不需要重新检查更新
+     */
+    private boolean syncWithDownloader() {
+        UpdateDownloader downloader = UpdateDownloader.get();
+        if (downloader.isRunning()) {
+            state = STATE_DOWNLOADING;
+            applyState();
+            tvStatus.setText("正在下载…");
+            updateProgress(downloader.getDownloaded(), downloader.getTotal(), downloader.getSpeed());
+            return true;
+        }
+        File result = downloader.getResult();
+        String tag = downloader.getCompletedTag();
+        if (result != null && result.exists() && result.length() > 0 && tag != null) {
+            if (UpdateChecker.compareVersions(tag, currentVersion()) > 0) {
+                apkFile = result;
+                state = STATE_READY;
+                applyState();
+                progressBox.setVisibility(View.VISIBLE);
+                progressBar.setProgress(100);
+                tvLatestVersion.setText("最新版本：" + tag + "（已下载）");
+                tvReleaseNotes.setText("安装包已经下载好，点击下方「安装」继续。");
+                tvProgress.setText("100% · " + formatSize(result.length()));
+                tvStatus.setText("安装包已下载完成，点击「安装」继续");
+                return true;
+            }
+            // 该版本已经装上了，缓存里的安装包可以删掉
+            result.delete();
+        }
+        return false;
     }
 
     private String currentVersion() {
@@ -123,7 +214,7 @@ public class UpdateActivity extends AppCompatActivity {
     }
 
     private void checkNow() {
-        if (state == STATE_DOWNLOADING) {
+        if (UpdateDownloader.get().isRunning()) {
             return;
         }
         state = STATE_CHECKING;
@@ -193,6 +284,8 @@ public class UpdateActivity extends AppCompatActivity {
         btnAction.setVisibility(state == STATE_UPDATE_AVAILABLE || state == STATE_NO_APK
                 || state == STATE_READY || state == STATE_DOWNLOADING || state == STATE_ERROR
                 ? View.VISIBLE : View.GONE);
+        tvBrowserDownload.setVisibility(state == STATE_UPDATE_AVAILABLE || state == STATE_DOWNLOADING
+                ? View.VISIBLE : View.GONE);
         progressBox.setVisibility(downloading || state == STATE_READY
                 ? View.VISIBLE : View.GONE);
 
@@ -248,6 +341,16 @@ public class UpdateActivity extends AppCompatActivity {
         }
     }
 
+    /** 应用内下载慢时的备用方案：交给浏览器（支持多线程 / 断点续传） */
+    private void openApkInBrowser() {
+        String url = info != null && info.apkUrl != null ? info.apkUrl : UpdateChecker.RELEASES_PAGE;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Toast.makeText(this, "没有可用的浏览器", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     // ==================== 下载 ====================
 
     private void startDownload() {
@@ -263,136 +366,57 @@ public class UpdateActivity extends AppCompatActivity {
         if (apkFile.exists()) {
             apkFile.delete();
         }
-        cancelRequested = false;
         AppState.updating = true;
-        AppState.updateDetail = "下载更新 " + (info == null ? "" : info.tag);
+        AppState.updateDetail = "下载更新 " + info.tag;
         state = STATE_DOWNLOADING;
         applyState();
         tvStatus.setText("正在下载…");
         progressBar.setProgress(0);
         tvProgress.setText("0%");
-        downloadTask = new DownloadTask();
-        downloadTask.execute(info.apkUrl);
+
+        UpdateDownloader downloader = UpdateDownloader.get();
+        downloader.setListener(downloadListener);
+        downloader.start(info.apkUrl, apkFile, info.tag);
+        updateProgress(0, 0, 0);
     }
 
     private void cancelDownload() {
-        cancelRequested = true;
+        UpdateDownloader.get().cancel();
         AppState.updating = false;
         AppState.updateDetail = "";
-        if (downloadTask != null) {
-            downloadTask.disconnect();
-            downloadTask.cancel(true);
-        }
         state = STATE_UPDATE_AVAILABLE;
         applyState();
         tvStatus.setText("已取消下载");
         progressBox.setVisibility(View.GONE);
     }
 
-    private final class DownloadTask extends AsyncTask<String, int[], File> {
-        private volatile HttpURLConnection connection;
-
-        void disconnect() {
-            try {
-                if (connection != null) {
-                    connection.disconnect();
-                }
-            } catch (Exception ignored) {
-            }
+    /** 进度文案：百分比 · 已下载/总大小 · 速度 · 剩余时间 */
+    private void updateProgress(long downloaded, long total, long bytesPerSecond) {
+        int percent = total > 0 ? (int) (downloaded * 100 / total) : 0;
+        progressBar.setProgress(Math.max(0, Math.min(100, percent)));
+        StringBuilder sb = new StringBuilder();
+        sb.append(percent).append('%');
+        if (total > 0) {
+            sb.append(" · ").append(formatSize(downloaded)).append(" / ").append(formatSize(total));
+        } else {
+            sb.append(" · ").append(formatSize(downloaded));
         }
-
-        @Override
-        protected File doInBackground(String... urls) {
-            InputStream input = null;
-            FileOutputStream output = null;
-            try {
-                URL url = new URL(urls[0]);
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(30000);
-                connection.setInstanceFollowRedirects(true);
-                int code = connection.getResponseCode();
-                if (code < 200 || code >= 300) {
-                    return null;
-                }
-                long totalSize = connection.getContentLength();
-
-                input = connection.getInputStream();
-                output = new FileOutputStream(apkFile);
-                byte[] buffer = new byte[8192];
-                long totalRead = 0;
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    if (cancelRequested || isCancelled()) {
-                        return null;
-                    }
-                    output.write(buffer, 0, read);
-                    totalRead += read;
-                    int percent = totalSize > 0 ? (int) (totalRead * 100 / totalSize) : -1;
-                    publishProgress(new int[]{percent, (int) totalRead, (int) totalSize});
-                }
-                output.flush();
-                return apkFile;
-            } catch (Exception e) {
-                return null;
-            } finally {
-                try {
-                    if (output != null) output.close();
-                } catch (Exception ignored) {
-                }
-                try {
-                    if (input != null) input.close();
-                } catch (Exception ignored) {
-                }
-                disconnect();
-            }
+        sb.append(" · ").append(UpdateDownloader.formatSpeed(bytesPerSecond));
+        if (bytesPerSecond > 0 && total > downloaded) {
+            long remainSeconds = (total - downloaded) / bytesPerSecond;
+            sb.append(" · 剩余 ").append(formatEta(remainSeconds));
         }
+        tvProgress.setText(sb.toString());
+        AppState.updateDetail = "下载更新 " + (info == null ? "" : info.tag) + " " + percent + "%";
+    }
 
-        @Override
-        protected void onProgressUpdate(int[]... values) {
-            if (state != STATE_DOWNLOADING) {
-                return;
-            }
-            int percent = values[0][0];
-            int read = values[0][1];
-            int total = values[0][2];
-            if (percent >= 0) {
-                progressBar.setProgress(percent);
-                tvProgress.setText(percent + "% · " + formatSize(read)
-                        + (total > 0 ? " / " + formatSize(total) : ""));
-            } else {
-                tvProgress.setText("已下载 " + formatSize(read));
-            }
+    private static String formatEta(long seconds) {
+        if (seconds < 60) {
+            return Math.max(1, seconds) + " 秒";
         }
-
-        @Override
-        protected void onPostExecute(File result) {
-            AppState.updating = false;
-            AppState.updateDetail = "";
-            if (isFinishing()) {
-                return;
-            }
-            if (cancelRequested) {
-                state = STATE_UPDATE_AVAILABLE;
-                applyState();
-                tvStatus.setText("已取消下载");
-                progressBox.setVisibility(View.GONE);
-                return;
-            }
-            if (result == null || !result.exists()) {
-                state = STATE_ERROR;
-                applyState();
-                tvStatus.setText("下载失败，请重试");
-                progressBox.setVisibility(View.GONE);
-                return;
-            }
-            state = STATE_READY;
-            applyState();
-            progressBar.setProgress(100);
-            tvProgress.setText("100% · " + formatSize(result.length()));
-            tvStatus.setText("下载完成，正在打开安装器…");
-            installApk(result);
-        }
+        long minutes = seconds / 60;
+        long rest = seconds % 60;
+        return minutes + " 分 " + rest + " 秒";
     }
 
     // ==================== 安装 ====================

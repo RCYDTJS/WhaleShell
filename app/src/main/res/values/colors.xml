@@ -14,6 +14,7 @@
     <color name="app_text_primary">#222222</color>
     <color name="app_text_secondary">#777777</color>
     <color name="app_divider">#E5E5E5</color>
+    <color name="app_list_divider">#1A000000</color>
     <color name="app_status_bg">#E8EDF3</color>
     <color name="app_status_text">#4A5A6A</color>
     <color name="app_note_bg">#FFF8E6</color>

@@ -22,6 +22,9 @@ public final class AppState {
 
     public static volatile long lastScanFinishedAt = 0;
 
+    /** 应用启动时的 elapsedRealtime，用于计算运行时长 */
+    public static volatile long appStartedElapsed = 0;
+
     private AppState() {
     }
 }

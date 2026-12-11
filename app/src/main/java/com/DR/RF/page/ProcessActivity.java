@@ -1,8 +1,10 @@
 package com.DR.RF.page;
 
+import android.app.ActivityManager;
 import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -10,7 +12,9 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Debug;
 import android.os.Process;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -37,17 +41,41 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 进程管理：展示应用内正在运行的任务，以及最近使用过的其他应用。
+ * 进程管理：顶部切换「本应用 / 系统应用」。
+ *
+ * 本应用：WhaleShell 自己的进程信息（PID、内存、线程、运行时长）和正在运行的任务；
+ * 系统应用：设备内存、已安装应用数，以及最近使用过的其他应用。
  *
  * 说明：Android 不允许普通 App 直接枚举其他应用的进程，只能通过「使用情况访问」
  * 读取最近使用记录，因此这里展示的是“最近使用”，并给出授权入口。
  */
 public class ProcessActivity extends AppCompatActivity {
 
+    private static final int TAB_APP = 0;
+    private static final int TAB_SYSTEM = 1;
+
     private LinearLayout taskContainer;
     private ListView otherAppsList;
     private LinearLayout permissionLayout;
     private TextView usageNote;
+
+    private View tabApp;
+    private View tabSystem;
+    private TextView textTabApp;
+    private TextView textTabSystem;
+    private View indApp;
+    private View indSystem;
+    private View pageApp;
+    private View pageSystem;
+
+    private TextView statPid;
+    private TextView statMemory;
+    private TextView statThreads;
+    private TextView statUptime;
+    private TextView statInstalled;
+    private TextView statRam;
+
+    private int currentTab = TAB_APP;
 
     private final List<OtherApp> otherApps = new ArrayList<>();
     private OtherAppAdapter otherAdapter;
@@ -61,6 +89,22 @@ public class ProcessActivity extends AppCompatActivity {
         otherAppsList = findViewById(R.id.lv_other_apps);
         permissionLayout = findViewById(R.id.layout_usage_permission);
         usageNote = findViewById(R.id.tv_usage_note);
+
+        tabApp = findViewById(R.id.tab_app);
+        tabSystem = findViewById(R.id.tab_system);
+        textTabApp = findViewById(R.id.tv_tab_app);
+        textTabSystem = findViewById(R.id.tv_tab_system);
+        indApp = findViewById(R.id.ind_app);
+        indSystem = findViewById(R.id.ind_system);
+        pageApp = findViewById(R.id.page_app);
+        pageSystem = findViewById(R.id.page_system);
+
+        statPid = findViewById(R.id.tv_stat_pid);
+        statMemory = findViewById(R.id.tv_stat_memory);
+        statThreads = findViewById(R.id.tv_stat_threads);
+        statUptime = findViewById(R.id.tv_stat_uptime);
+        statInstalled = findViewById(R.id.tv_stat_installed);
+        statRam = findViewById(R.id.tv_stat_ram);
 
         findViewById(R.id.btn_process_back).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -85,6 +129,19 @@ public class ProcessActivity extends AppCompatActivity {
             }
         });
 
+        tabApp.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectTab(TAB_APP);
+            }
+        });
+        tabSystem.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectTab(TAB_SYSTEM);
+            }
+        });
+
         otherAdapter = new OtherAppAdapter();
         otherAppsList.setAdapter(otherAdapter);
         otherAppsList.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
@@ -99,6 +156,8 @@ public class ProcessActivity extends AppCompatActivity {
                 }
             }
         });
+
+        selectTab(TAB_APP);
     }
 
     @Override
@@ -107,9 +166,91 @@ public class ProcessActivity extends AppCompatActivity {
         refreshAll();
     }
 
+    /** 切换顶部标签：本应用 / 系统应用 */
+    private void selectTab(int tab) {
+        currentTab = tab;
+        boolean app = tab == TAB_APP;
+        pageApp.setVisibility(app ? View.VISIBLE : View.GONE);
+        pageSystem.setVisibility(app ? View.GONE : View.VISIBLE);
+
+        textTabApp.setTextColor(getResources().getColor(
+                app ? R.color.app_accent : R.color.app_text_secondary));
+        textTabSystem.setTextColor(getResources().getColor(
+                app ? R.color.app_text_secondary : R.color.app_accent));
+        textTabApp.setTypeface(null, app ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        textTabSystem.setTypeface(null, app ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
+        indApp.setVisibility(app ? View.VISIBLE : View.INVISIBLE);
+        indSystem.setVisibility(app ? View.INVISIBLE : View.VISIBLE);
+    }
+
     private void refreshAll() {
+        refreshOwnStats();
         refreshTasks();
+        refreshSystemStats();
         refreshOtherApps();
+    }
+
+    /** 本应用进程信息：PID / PSS 内存 / 线程数 / 运行时长 */
+    private void refreshOwnStats() {
+        if (statPid != null) {
+            statPid.setText(String.valueOf(Process.myPid()));
+        }
+        if (statMemory != null) {
+            statMemory.setText(readOwnMemory());
+        }
+        if (statThreads != null) {
+            statThreads.setText(String.valueOf(Thread.getAllStackTraces().size()));
+        }
+        if (statUptime != null) {
+            long uptime = AppState.appStartedElapsed > 0
+                    ? SystemClock.elapsedRealtime() - AppState.appStartedElapsed : 0;
+            statUptime.setText(formatDuration(uptime));
+        }
+    }
+
+    private String readOwnMemory() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) {
+                return "—";
+            }
+            Debug.MemoryInfo[] infos = am.getProcessMemoryInfo(new int[]{Process.myPid()});
+            if (infos == null || infos.length == 0) {
+                return "—";
+            }
+            int pssKb = infos[0].getTotalPss();
+            if (pssKb <= 0) {
+                return "—";
+            }
+            return String.format(Locale.ROOT, "%.1f MB", pssKb / 1024.0);
+        } catch (Exception e) {
+            return "—";
+        }
+    }
+
+    /** 系统信息：已安装应用数、可用内存 */
+    private void refreshSystemStats() {
+        if (statInstalled != null) {
+            int count = 0;
+            try {
+                count = getPackageManager().getInstalledPackages(0).size();
+            } catch (Exception ignored) {
+            }
+            statInstalled.setText(String.valueOf(count));
+        }
+        if (statRam != null) {
+            try {
+                ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+                if (am != null) {
+                    am.getMemoryInfo(info);
+                    statRam.setText(String.format(Locale.ROOT, "%.1f / %.1f GB",
+                            info.availMem / 1073741824.0, info.totalMem / 1073741824.0));
+                }
+            } catch (Exception e) {
+                statRam.setText("—");
+            }
+        }
     }
 
     private void refreshTasks() {
@@ -236,6 +377,22 @@ public class ProcessActivity extends AppCompatActivity {
         return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(time));
     }
 
+    private static String formatDuration(long millis) {
+        if (millis <= 0) {
+            return "—";
+        }
+        long seconds = millis / 1000;
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        if (hours > 0) {
+            return hours + " 小时 " + minutes + " 分";
+        }
+        if (minutes > 0) {
+            return minutes + " 分 " + (seconds % 60) + " 秒";
+        }
+        return seconds + " 秒";
+    }
+
     private static final class OtherApp {
         String label;
         String packageName;
@@ -243,7 +400,8 @@ public class ProcessActivity extends AppCompatActivity {
         Drawable icon;
     }
 
-    private final class OtherAppAdapter extends BaseAdapter {        private LayoutInflater inflater;
+    private final class OtherAppAdapter extends BaseAdapter {
+        private LayoutInflater inflater;
 
         @Override
         public int getCount() {

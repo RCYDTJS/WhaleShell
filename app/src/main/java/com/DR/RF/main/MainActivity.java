@@ -26,6 +26,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -91,6 +92,8 @@ public class MainActivity extends AppCompatActivity {
     private ListView changeListView;
     private ArrayAdapter<String> changeAdapter;
     private ArrayList<String> changeList = new ArrayList<>();
+    private LinearLayout changePanel;
+    private TextView changeTitle;
     private FileScanner scanner;
     private Map<String, FileInfo> previousState;
     private ProgressBar scanProgressBar;
@@ -159,6 +162,19 @@ protected void onCreate(Bundle savedInstanceState) {
     if (changeListView != null) {
         changeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, changeList);
         changeListView.setAdapter(changeAdapter);
+    }
+    changePanel = findViewById(R.id.change_panel);
+    changeTitle = findViewById(R.id.tv_change_title);
+    View btnChangeClose = findViewById(R.id.btn_change_close);
+    if (btnChangeClose != null) {
+        btnChangeClose.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (changePanel != null) {
+                    changePanel.setVisibility(View.GONE);
+                }
+            }
+        });
     }
 
     // 扫描进度条（activity_main.xml 中的 progress_bar）
@@ -269,9 +285,9 @@ if (fileListView != null) {
     // 加载日志（可选）
     loadLogsFromFile();
 
-    // 初始化扫描器并自动扫描
+    // 初始化扫描器并自动扫描（静默，不展开结果面板）
     scanner = new FileScanner(getFilesDir());
-    performScan();
+    performScan(false);
     
     handleStoragePermissionAndLoadDirectory();
 }
@@ -373,7 +389,7 @@ if (fileListView != null) {
             public boolean onNavigationItemSelected(@NonNull MenuItem item) {
                 int id = item.getItemId();
                 if (id == R.id.nav_scan) {
-                    performScan();
+                    performScan(true);
                 } else if (id == R.id.nav_authorize) {
                     requestSafPermission();
                 } else if (id == R.id.nav_update) {
@@ -896,6 +912,14 @@ private void loadDirectory(File dir) {
     // ===================== 变化检测方法 =====================
 
     private void performScan() {
+        performScan(true);
+    }
+
+    /**
+     * @param showPanel 是否展开「扫描结果」面板。启动时的自动扫描保持静默，
+     *                  避免一打开应用就把文件列表挤短。
+     */
+    private void performScan(boolean showPanel) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
                 Toast.makeText(this, "需要授权「所有文件访问权限」", Toast.LENGTH_LONG).show();
@@ -906,10 +930,17 @@ private void loadDirectory(File dir) {
                 return;
             }
         }
-        new ScanTask().execute();
+        new ScanTask(showPanel).execute();
     }
 
     private class ScanTask extends AsyncTask<Void, Integer, List<ChangeEntry>> {
+
+        private final boolean showPanel;
+
+        ScanTask(boolean showPanel) {
+            this.showPanel = showPanel;
+        }
+
         @Override
         protected void onPreExecute() {
             AppState.scanning = true;
@@ -917,6 +948,12 @@ private void loadDirectory(File dir) {
             changeList.clear();
             changeList.add("正在扫描...");
             changeAdapter.notifyDataSetChanged();
+            if (changePanel != null && showPanel) {
+                changePanel.setVisibility(View.VISIBLE);
+            }
+            if (changeTitle != null) {
+                changeTitle.setText("正在扫描…");
+            }
             if (scanProgressBar != null) {
                 scanProgressBar.setVisibility(View.VISIBLE);
                 scanProgressBar.setIndeterminate(true);
@@ -969,9 +1006,16 @@ private void loadDirectory(File dir) {
                     scanProgressBar.setMax(max);
                 }
                 scanProgressBar.setProgress(scanned);
+                if (changeTitle != null && expected > 0) {
+                    int percent = Math.min(100, scanned * 100 / expected);
+                    changeTitle.setText("正在扫描… " + percent + "%（" + scanned + "/" + expected + "）");
+                }
             } else {
                 scanProgressBar.setIndeterminate(true);
-                // 首次扫描无法预知总数，用列表第一行显示已扫描数量
+                // 首次扫描无法预知总数，用标题和列表第一行显示已扫描数量
+                if (changeTitle != null) {
+                    changeTitle.setText("正在扫描… 已扫描 " + scanned + " 个文件");
+                }
                 if (!changeList.isEmpty()) {
                     changeList.set(0, "正在扫描... 已扫描 " + scanned + " 个文件");
                     changeAdapter.notifyDataSetChanged();
@@ -995,7 +1039,15 @@ private void loadDirectory(File dir) {
                 }
             }
             changeAdapter.notifyDataSetChanged();
-
+            if (changeTitle != null) {
+                changeTitle.setText(changes == null || changes.isEmpty()
+                        ? "扫描结果 · 没有发现变化"
+                        : "扫描结果 · " + changes.size() + " 项变化");
+            }
+            if (!showPanel && changes != null && !changes.isEmpty()) {
+                Toast.makeText(MainActivity.this,
+                        "扫描完成：发现 " + changes.size() + " 项变化", Toast.LENGTH_SHORT).show();
+            }
             if (scanProgressBar != null) {
                 scanProgressBar.setIndeterminate(false);
                 scanProgressBar.setProgress(scanProgressBar.getMax());
