@@ -32,13 +32,16 @@ import com.DR.RF.page.DeepSeekClient;
 import com.DR.RF.terminal.AlpineExec;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -57,8 +60,9 @@ public class WhaleActivity extends AppCompatActivity {
     private static final String PREF_FORCE_SYSTEM = "whale_force_system_shell";
 
     /** 一次提问里最多允许的“模型思考 + 工具调用”轮数 */
-    private static final int MAX_TOOL_ROUNDS = 6;
-    private static final int MAX_HISTORY_MESSAGES = 40;
+    private static final int MAX_TOOL_ROUNDS = 12;
+    private static final int MAX_HISTORY_MESSAGES = 120;
+    private static final int MAX_HISTORY_CHARS = 60000;
     private static final int TOOL_BUBBLE_LIMIT = 1400;
 
     private LinearLayout chatContainer;
@@ -202,7 +206,22 @@ public class WhaleActivity extends AppCompatActivity {
             return;
         }
         for (ChatStore.StoredMessage message : stored) {
-            boolean user = "user".equals(message.role);
+            String role = message.role == null ? "" : message.role;
+            if ("tool".equals(role)) {
+                history.add(DeepSeekClient.Message.tool(
+                        decodeToolCallId(message.payload), message.content));
+                continue;
+            }
+            if ("assistant".equals(role) && message.payload != null
+                    && !message.payload.trim().isEmpty()) {
+                List<DeepSeekClient.ToolCall> calls = decodeToolCalls(message.payload);
+                history.add(DeepSeekClient.Message.assistantToolCalls(message.content, calls));
+                if (message.content != null && !message.content.trim().isEmpty()) {
+                    appendBubble(message.content, false);
+                }
+                continue;
+            }
+            boolean user = "user".equals(role);
             appendBubble(message.content, user);
             history.add(user
                     ? DeepSeekClient.Message.user(message.content)
@@ -490,12 +509,15 @@ public class WhaleActivity extends AppCompatActivity {
     private void runAgentLoop(String apiKey, final TextView thinking) {
         String finalAnswer = null;
         final boolean[] usedTools = {false};
+        final List<String> actionLog = new ArrayList<>();
+        final Map<String, Integer> callCounts = new HashMap<>();
         try {
             DeepSeekClient client = new DeepSeekClient(apiKey, buildSystemPrompt());
             List<DeepSeekClient.Message> messages = new ArrayList<>();
             messages.add(DeepSeekClient.Message.system(buildSystemPrompt()));
             messages.addAll(history);
 
+            outer:
             for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
                 final boolean useTools = isLinuxEnabled() && !toolsUnsupported;
                 DeepSeekClient.Reply reply;
@@ -530,6 +552,22 @@ public class WhaleActivity extends AppCompatActivity {
                     break;
                 }
 
+                // 同一调用重复太多次说明模型在原地打转，先停下来并给出进度
+                boolean duplicate = false;
+                for (DeepSeekClient.ToolCall call : reply.toolCalls) {
+                    Integer used = callCounts.get(callSignature(call));
+                    if (used != null && used >= 2) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (duplicate) {
+                    finalAnswer = buildStepSummary(
+                            "检测到同样的工具调用已经重复执行过，继续下去只会原地打转，先停在这里。",
+                            actionLog);
+                    break outer;
+                }
+
                 if (!usedTools[0]) {
                     usedTools[0] = true;
                     runOnUiThread(new Runnable() {
@@ -542,8 +580,19 @@ public class WhaleActivity extends AppCompatActivity {
                     });
                 }
 
+                if (conversationId > 0) {
+                    chatStore.appendMessage(conversationId, "assistant",
+                            reply.content == null ? "" : reply.content,
+                            encodeToolCalls(reply.toolCalls));
+                }
+                history.add(DeepSeekClient.Message.assistantToolCalls(reply.content, reply.toolCalls));
                 messages.add(DeepSeekClient.Message.assistantToolCalls(reply.content, reply.toolCalls));
+
                 for (final DeepSeekClient.ToolCall call : reply.toolCalls) {
+                    String signature = callSignature(call);
+                    Integer used = callCounts.get(signature);
+                    callCounts.put(signature, used == null ? 1 : used + 1);
+
                     final String action = describeToolCall(call);
                     postBubble("🛠 " + action, false, true);
                     String result;
@@ -554,13 +603,21 @@ public class WhaleActivity extends AppCompatActivity {
                     }
                     postBubble(result, false, true);
                     refreshLinuxStatus();
+
+                    if (conversationId > 0) {
+                        chatStore.appendMessage(conversationId, "tool", result,
+                                encodeToolCallId(call.id));
+                    }
+                    history.add(DeepSeekClient.Message.tool(call.id, result));
                     messages.add(DeepSeekClient.Message.tool(call.id, result));
+                    actionLog.add(describeAction(call, result));
                 }
             }
 
             if (finalAnswer == null) {
-                finalAnswer = "（本轮工具调用次数已达上限，先停在这里。可以继续追问，或让我分步处理。）";
-                messages.add(DeepSeekClient.Message.assistant(finalAnswer));
+                finalAnswer = buildStepSummary(
+                        "本轮工具调用次数已达上限（" + MAX_TOOL_ROUNDS + " 轮），先停在这里。",
+                        actionLog);
             }
 
             history.add(DeepSeekClient.Message.assistant(finalAnswer));
@@ -609,6 +666,105 @@ public class WhaleActivity extends AppCompatActivity {
         }
     }
 
+    private static String callSignature(DeepSeekClient.ToolCall call) {
+        return call.name + "|" + (call.arguments == null ? "" : call.arguments);
+    }
+
+    private static String buildStepSummary(String reason, List<String> actions) {
+        StringBuilder sb = new StringBuilder(reason).append("\n\n");
+        if (actions == null || actions.isEmpty()) {
+            sb.append("（这一轮还没有成功执行任何工具）\n");
+        } else {
+            sb.append("已执行的操作：\n");
+            int start = Math.max(0, actions.size() - 8);
+            for (int i = start; i < actions.size(); i++) {
+                sb.append("• ").append(actions.get(i)).append('\n');
+            }
+        }
+        sb.append("\n回复「继续」会从当前进度接着做，不会重复上面已经完成的步骤。");
+        return sb.toString();
+    }
+
+    private static String describeAction(DeepSeekClient.ToolCall call, String result) {
+        String brief = briefArguments(call);
+        String first = firstLine(result, 90);
+        return call.name + (brief.isEmpty() ? "" : " " + brief)
+                + (first.isEmpty() ? "" : " → " + first);
+    }
+
+    private static String briefArguments(DeepSeekClient.ToolCall call) {
+        try {
+            JSONObject args = new JSONObject(call.arguments == null ? "{}" : call.arguments);
+            String value = args.optString("command", "");
+            if (value.isEmpty()) value = args.optString("path", "");
+            if (value.isEmpty()) value = args.optString("package", "");
+            if (value.isEmpty()) value = args.optString("url", "");
+            return value.length() > 120 ? value.substring(0, 120) + "…" : value;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String firstLine(String text, int max) {
+        if (text == null) {
+            return "";
+        }
+        String value = text.replace('\r', ' ').trim();
+        int newline = value.indexOf('\n');
+        if (newline >= 0) {
+            value = value.substring(0, newline).trim();
+        }
+        return value.length() > max ? value.substring(0, max) + "…" : value;
+    }
+
+    private static String encodeToolCalls(List<DeepSeekClient.ToolCall> calls) {
+        JSONArray array = new JSONArray();
+        for (DeepSeekClient.ToolCall call : calls) {
+            JSONObject item = new JSONObject();
+            try {
+                item.put("id", call.id);
+                item.put("name", call.name);
+                item.put("arguments", call.arguments == null ? "{}" : call.arguments);
+            } catch (Exception ignored) {
+            }
+            array.put(item);
+        }
+        return array.toString();
+    }
+
+    private static List<DeepSeekClient.ToolCall> decodeToolCalls(String payload) {
+        List<DeepSeekClient.ToolCall> calls = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(payload);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject item = array.getJSONObject(i);
+                calls.add(new DeepSeekClient.ToolCall(
+                        item.optString("id", "call_" + i),
+                        item.optString("name", ""),
+                        item.optString("arguments", "{}")));
+            }
+        } catch (Exception ignored) {
+        }
+        return calls;
+    }
+
+    private static String encodeToolCallId(String toolCallId) {
+        JSONObject item = new JSONObject();
+        try {
+            item.put("tool_call_id", toolCallId == null ? "" : toolCallId);
+        } catch (Exception ignored) {
+        }
+        return item.toString();
+    }
+
+    private static String decodeToolCallId(String payload) {
+        try {
+            return new JSONObject(payload == null ? "{}" : payload)
+                    .optString("tool_call_id", "");
+        } catch (Exception e) {
+            return "";
+        }
+    }
     private void refreshLinuxStatus() {
         runOnUiThread(new Runnable() {
             @Override
@@ -684,10 +840,27 @@ public class WhaleActivity extends AppCompatActivity {
         while (history.size() > MAX_HISTORY_MESSAGES) {
             history.remove(0);
         }
+        int totalChars = 0;
+        for (DeepSeekClient.Message message : history) {
+            totalChars += messageChars(message);
+        }
+        while (totalChars > MAX_HISTORY_CHARS && history.size() > 2) {
+            totalChars -= messageChars(history.remove(0));
+        }
         // 保证历史的第一条是用户消息，避免把 assistant/tool 的半截工具调用发给 API
         while (!history.isEmpty() && !"user".equals(history.get(0).role)) {
             history.remove(0);
         }
+    }
+
+    private static int messageChars(DeepSeekClient.Message message) {
+        int chars = message.content == null ? 0 : message.content.length();
+        if (message.toolCalls != null) {
+            for (DeepSeekClient.ToolCall call : message.toolCalls) {
+                chars += (call.arguments == null ? 0 : call.arguments.length());
+            }
+        }
+        return chars;
     }
 
     /**
@@ -726,8 +899,13 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("\n4) list_installed_apps：列出手机已安装的应用（应用名 + 包名 + 版本）。")
                     .append("\n5) launch_app：按包名启动一个已安装应用。")
                     .append("\n6) fetch_webpage：读取一个网页的标题和正文（需要 http/https 链接）。")
+                    .append("\n7) delete_file：删除文件/目录（危险操作，执行前先说明）。")
+                    .append("\n8) open_file：用系统里的其他 App 打开文件。")
+                    .append("\n9) create_dir：创建目录（父目录自动创建）。")
                     .append("\n规则：需要执行命令或查看/修改文件时，直接调用工具，不要只说“我做不到”，也不要编造命令输出；")
                     .append("修改或删除用户的重要文件前，先用一句话说明目的；不要操作系统关键目录和无关应用的数据。")
+                    .append("如果用户说「继续」，先查看上面的工具执行记录，从上次中断处接着做，")
+                    .append("不要重复已经成功的命令/调用；同一个调用失败两次就换方法，不要原地重试。")
                     .append("在鸿蒙 NEXT / 卓易通等兼容层上 proot 可能不可用，工具会自动回退系统 Shell，")
                     .append("请根据工具返回的「后端」字段判断能用哪些命令。");
         } else if (toolsUnsupported) {
@@ -754,25 +932,32 @@ public class WhaleActivity extends AppCompatActivity {
         TextView tv = new TextView(this);
         tv.setText(display);
         tv.setTextSize(monospace ? 12 : 15);
+        tv.setLineSpacing(dp(3), 1.12f);
         if (monospace) {
             tv.setTypeface(android.graphics.Typeface.MONOSPACE);
             tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.app_text_secondary));
         } else {
             tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.app_text_primary));
         }
-        tv.setPadding(28, 18, 28, 18);
-        tv.setBackgroundResource(user ? R.drawable.bubble_user : R.drawable.bubble_ai);
-        int maxWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.82f);
+        tv.setPadding(dp(16), dp(12), dp(16), dp(12));
+        tv.setBackgroundResource(monospace ? R.drawable.bg_bubble_tool
+                : (user ? R.drawable.bubble_user : R.drawable.bubble_ai));
+        tv.setElevation(dp(1));
+        int maxWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.84f);
         tv.setMaxWidth(maxWidth);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = 10;
+        lp.topMargin = dp(8);
         lp.gravity = user ? Gravity.END : Gravity.START;
         chatContainer.addView(tv, lp);
         scrollToBottom();
         return tv;
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private void scrollToBottom() {

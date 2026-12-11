@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.5.0（versionCode 28）**
+> 当前版本：**0.1.6.0（versionCode 29）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -56,6 +56,8 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 - **DeepSeek 对话**，保留多轮上下文；
 - **对话持久化**：会话保存在 SQLite，重开 App 自动恢复最近对话；顶部「对话」可查看近期会话列表
   （保留 30 天，超过 30 天自动清理），支持切换、新建、长按删除；
+- **工具执行记录也会保存**：assistant 的 tool_calls 和工具结果一并入库，用户回复「继续」时
+  AI 能看到上次已经做过什么，不会重复踩同一个坑；单轮最多 12 轮工具调用，检测到重复调用会停下来并汇总进度；
 - **工具调用（Tool Calls）**：AI 会自己判断何时调用工具，而不是凭空回答：
   - `run_linux_command`：在内置 Alpine Linux 里执行任意 shell 命令（`apk add`、`python3`、`grep`、脚本等），
     返回退出码、工作目录与输出；Alpine 不可用时自动回退系统 Shell 并注明；
@@ -63,6 +65,7 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   - `list_dir`：列出目录内容，便于先了解结构再操作；
   - `list_installed_apps` / `launch_app`：列出已安装应用、按包名启动应用；
   - `fetch_webpage`：读取网页标题和正文（http/https，不执行 JS、不登录）；
+  - `delete_file` / `open_file` / `create_dir`：删除文件或目录、调用系统 App 打开文件、创建目录；
 - 聊天界面会显示每次工具调用的命令与结果，过程透明；
 - 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
 - **执行环境可切换**：点击顶部状态栏，在「自动（优先 Alpine）」和「仅系统 Shell（/system/bin/sh）」
@@ -134,6 +137,9 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.6.0**：AI 对话上下文增强：工具调用与结果持久化，回复「继续」不再重复已完成的步骤；
+  单轮工具轮数提高到 12，重复调用检测与进度汇总；新增 `delete_file` / `open_file` / `create_dir`
+  文件工具；Whale 页面视觉优化（圆角气泡、渐变标题栏、输入框与发送按钮、圆角卡片）；
 - **0.1.5.0**：新增独立的「检查更新」界面：显示当前/最新版本、更新内容，
   下载时显示进度条（百分比 + 已下载/总大小，可取消），下载完成后直接调起安装；
   启动时的静默检查与侧边栏入口统一到这个界面；

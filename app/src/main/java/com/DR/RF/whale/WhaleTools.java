@@ -3,10 +3,15 @@ package com.DR.RF.whale;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.webkit.MimeTypeMap;
+
+import androidx.core.content.FileProvider;
 
 import com.DR.RF.filelogic.AppInventory;
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.terminal.AlpineExec;
+import com.DR.RF.terminal.AlpineRuntime;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -37,6 +42,9 @@ public final class WhaleTools {
     public static final String TOOL_LIST_APPS = "list_installed_apps";
     public static final String TOOL_LAUNCH_APP = "launch_app";
     public static final String TOOL_FETCH_WEB = "fetch_webpage";
+    public static final String TOOL_DELETE_FILE = "delete_file";
+    public static final String TOOL_OPEN_FILE = "open_file";
+    public static final String TOOL_CREATE_DIR = "create_dir";
 
     /** 单次返回给模型的输出上限（字符） */
     private static final int MODEL_OUTPUT_LIMIT = 8000;
@@ -123,6 +131,36 @@ public final class WhaleTools {
                         + "适合查资料、读文档、看新闻；需要链接时先向用户询问网址。",
                 webParams));
 
+        JSONObject deleteParams = schemaObject();
+        putObject(deleteParams, "properties", object(
+                "path", stringProperty("要删除的文件或目录（绝对路径，或 ~/xxx）。"),
+                "recursive", booleanProperty("删除目录时是否递归删除，默认 true。")
+        ));
+        putArray(deleteParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_DELETE_FILE,
+                "删除手机上的文件或目录（危险操作：执行前必须先向用户说明要删什么）。"
+                        + "只允许删除手机存储或应用私有 home 里的内容，系统目录会被拒绝。",
+                deleteParams));
+
+        JSONObject openParams = schemaObject();
+        putObject(openParams, "properties", object(
+                "path", stringProperty("要打开的文件路径（绝对路径，或 ~/xxx）。")
+        ));
+        putArray(openParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_OPEN_FILE,
+                "用系统里的其他 App 打开一个文件（弹出发送/打开方式选择）。"
+                        + "适合打开图片、PDF、文档、视频等。",
+                openParams));
+
+        JSONObject mkdirParams = schemaObject();
+        putObject(mkdirParams, "properties", object(
+                "path", stringProperty("要创建的目录路径（父目录会自动创建）。")
+        ));
+        putArray(mkdirParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_CREATE_DIR,
+                "创建一个新目录（父目录会自动创建）。",
+                mkdirParams));
+
         return tools;
     }
 
@@ -162,6 +200,15 @@ public final class WhaleTools {
             }
             if (TOOL_FETCH_WEB.equals(name)) {
                 return fetchWebPage(arguments);
+            }
+            if (TOOL_DELETE_FILE.equals(name)) {
+                return deleteFile(arguments);
+            }
+            if (TOOL_OPEN_FILE.equals(name)) {
+                return openFile(arguments);
+            }
+            if (TOOL_CREATE_DIR.equals(name)) {
+                return createDir(arguments);
             }
             return "未知工具：" + name;
         } catch (Exception e) {
@@ -246,6 +293,125 @@ public final class WhaleTools {
         }
         long bytes = TextFile.save(file, content, java.nio.charset.StandardCharsets.UTF_8);
         return "已写入 " + bytes + " 字节到 " + file.getAbsolutePath() + "（UTF-8）。";
+    }
+
+    private String createDir(JSONObject args) throws Exception {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File dir = new File(absolute);
+        if (dir.isDirectory()) {
+            return "目录已存在：" + dir.getAbsolutePath();
+        }
+        if (dir.exists()) {
+            return "同名文件已存在，无法创建目录：" + dir.getAbsolutePath();
+        }
+        if (dir.mkdirs()) {
+            return "已创建目录：" + dir.getAbsolutePath();
+        }
+        return "创建目录失败（权限不足）：" + dir.getAbsolutePath();
+    }
+
+    private String deleteFile(JSONObject args) throws Exception {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File target = new File(absolute);
+        if (!target.exists()) {
+            return "文件或目录不存在：" + target.getAbsolutePath();
+        }
+        if (!isSafeToDelete(target)) {
+            return "出于安全考虑，拒绝删除该路径（只能删除手机存储或应用 home 里的内容）："
+                    + target.getAbsolutePath();
+        }
+        boolean recursive = args.optBoolean("recursive", true);
+        if (target.isDirectory() && !recursive) {
+            return "目标是目录，需要 recursive=true 才能删除。";
+        }
+        boolean ok = deleteRecursively(target);
+        return ok ? "已删除：" + target.getAbsolutePath()
+                : "删除失败（权限不足或被占用）：" + target.getAbsolutePath();
+    }
+
+    private boolean isSafeToDelete(File file) {
+        try {
+            String path = file.getCanonicalPath();
+            File external = AlpineExec.externalRoot().getCanonicalFile();
+            File appExternal = context.getExternalFilesDir(null);
+            File linuxHome = AlpineRuntime.getHomeDir(context).getCanonicalFile();
+            return isUnder(path, external.getAbsolutePath())
+                    || (appExternal != null && isUnder(path, appExternal.getCanonicalPath()))
+                    || isUnder(path, linuxHome.getAbsolutePath());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean isUnder(String path, String root) {
+        return path != null && root != null
+                && !path.equals(root)
+                && path.startsWith(root + File.separator);
+    }
+
+    private static boolean deleteRecursively(File file) {
+        if (file == null) {
+            return false;
+        }
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    if (!deleteRecursively(child)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return file.delete();
+    }
+
+    private String openFile(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File file = new File(absolute);
+        if (!file.exists()) {
+            return "文件不存在：" + absolute;
+        }
+        if (file.isDirectory()) {
+            return "目标是目录，请用 list_dir 查看内容。";
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(context,
+                    context.getPackageName() + ".fileprovider", file);
+            String mime = guessMimeType(file.getName());
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, mime);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return "已请求系统打开：" + file.getName() + "（" + mime + "）。";
+        } catch (Exception e) {
+            return "打开失败（可能没有能处理该类型的 App）：" + e.getMessage();
+        }
+    }
+
+    private static String guessMimeType(String fileName) {
+        if (fileName == null) {
+            return "application/octet-stream";
+        }
+        int dot = fileName.lastIndexOf('.');
+        if (dot >= 0 && dot < fileName.length() - 1) {
+            String extension = fileName.substring(dot + 1).toLowerCase();
+            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+            if (mime != null && !mime.isEmpty()) {
+                return mime;
+            }
+        }
+        return "application/octet-stream";
     }
 
     private String listDir(JSONObject args) throws Exception {

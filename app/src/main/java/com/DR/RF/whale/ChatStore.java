@@ -12,12 +12,13 @@ import java.util.List;
 /**
  * Whale 对话持久化：SQLite 保存会话与消息，超过 30 天的会话自动清理。
  *
- * 只保存用户消息和 AI 的最终回答（中间的 tool 调用不落库，避免历史膨胀）。
+ * v2 起除了用户消息和最终回答，还会保存 assistant 的 tool_calls 与 tool 结果，
+ * 这样用户回复“继续”时 AI 能看到上次已经做过哪些操作，不会重复踩坑。
  */
 public final class ChatStore extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "whale_chats.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public static final long RETENTION_MS = 30L * 24 * 60 * 60 * 1000;
 
@@ -32,10 +33,13 @@ public final class ChatStore extends SQLiteOpenHelper {
     public static final class StoredMessage {
         public String role;
         public String content;
+        /** JSON：assistant 的 tool_calls，或 tool 消息的 {"tool_call_id":...} */
+        public String payload;
 
-        StoredMessage(String role, String content) {
+        StoredMessage(String role, String content, String payload) {
             this.role = role;
             this.content = content;
+            this.payload = payload;
         }
     }
 
@@ -55,13 +59,19 @@ public final class ChatStore extends SQLiteOpenHelper {
                 + "conversation_id INTEGER NOT NULL,"
                 + "role TEXT NOT NULL,"
                 + "content TEXT NOT NULL,"
+                + "payload TEXT,"
                 + "created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX idx_messages_conversation ON messages(conversation_id)");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // 目前只有 v1，后续升级在这里迁移
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE messages ADD COLUMN payload TEXT");
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     public long createConversation(String title) {
@@ -74,11 +84,16 @@ public final class ChatStore extends SQLiteOpenHelper {
     }
 
     public void appendMessage(long conversationId, String role, String content) {
+        appendMessage(conversationId, role, content, null);
+    }
+
+    public void appendMessage(long conversationId, String role, String content, String payload) {
         long now = System.currentTimeMillis();
         ContentValues values = new ContentValues();
         values.put("conversation_id", conversationId);
         values.put("role", role);
         values.put("content", content == null ? "" : content);
+        values.put("payload", payload);
         values.put("created_at", now);
         getWritableDatabase().insert("messages", null, values);
         touch(conversationId);
@@ -134,10 +149,11 @@ public final class ChatStore extends SQLiteOpenHelper {
         Cursor cursor = null;
         try {
             cursor = getReadableDatabase().query("messages",
-                    new String[]{"role", "content"}, "conversation_id=?",
+                    new String[]{"role", "content", "payload"}, "conversation_id=?",
                     new String[]{String.valueOf(conversationId)}, null, null, "id ASC");
             while (cursor.moveToNext()) {
-                result.add(new StoredMessage(cursor.getString(0), cursor.getString(1)));
+                String payload = cursor.isNull(2) ? null : cursor.getString(2);
+                result.add(new StoredMessage(cursor.getString(0), cursor.getString(1), payload));
             }
         } catch (Exception ignored) {
         } finally {
