@@ -4,7 +4,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,10 +13,12 @@ import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
+import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -57,8 +60,6 @@ public class TerminalActivity extends AppCompatActivity {
     private static final int COLOR_DOLLAR = 0xFFFF6666;
     private static final int COLOR_COMMAND = 0xFFFFFFFF;
     private static final int COLOR_CURSOR = 0xFF33FF77;
-    private static final int COLOR_KEY_FUNCTION = 0xFF24404F;
-    private static final int COLOR_KEY_SYMBOL = 0xFF1F2A31;
 
     private static final String[] SYMBOL_KEYS = {
             "/", "|", "-", "_", "~", ">", "<", "*", "&", "$", "#", "=", "+", "@",
@@ -71,7 +72,7 @@ public class TerminalActivity extends AppCompatActivity {
     private ScrollView scroll;
     private TerminalInputView inputView;
     private BottomNavigationView bottomNav;
-    private LinearLayout keysRow;
+    private boolean keyboardVisible = false;
 
     private TerminalSession session;
     private final SpannableStringBuilder outputBuffer = new SpannableStringBuilder();
@@ -110,13 +111,13 @@ public class TerminalActivity extends AppCompatActivity {
         status = findViewById(R.id.term_status);
         scroll = findViewById(R.id.term_scroll);
         inputView = findViewById(R.id.term_hidden_input);
-        keysRow = findViewById(R.id.term_keys);
 
         bottomNav = findViewById(R.id.bottom_nav);
         BottomNavHelper.setup(this, bottomNav, R.id.Linux_container);
 
         setupTapToKeyboard();
         setupQuickKeys();
+        setupKeyboardWatcher();
 
         // 长按终端内容：弹出一个可选择的文本对话框（方便复制）
         output.setOnLongClickListener(new View.OnLongClickListener() {
@@ -282,10 +283,12 @@ public class TerminalActivity extends AppCompatActivity {
     // ==================== 快捷按键栏 ====================
 
     private void setupQuickKeys() {
-        if (keysRow == null) {
+        LinearLayout row1 = findViewById(R.id.term_keys_row1);
+        LinearLayout row2 = findViewById(R.id.term_keys_row2);
+        if (row1 == null || row2 == null) {
             return;
         }
-        addKey("粘贴", COLOR_KEY_FUNCTION, new View.OnClickListener() {
+        addKey(row1, "粘贴", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 pasteFromClipboard(false);
@@ -297,72 +300,157 @@ public class TerminalActivity extends AppCompatActivity {
                 return true;
             }
         });
-        addKey("复制", COLOR_KEY_FUNCTION, new View.OnClickListener() {
+        addKey(row1, "复制", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 copyTranscript();
             }
         }, null);
-        addKey("键盘", COLOR_KEY_FUNCTION, new View.OnClickListener() {
+        addKey(row1, "键盘", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 toggleKeyboard();
             }
         }, null);
-        addKey("诊断", COLOR_KEY_FUNCTION, new View.OnClickListener() {
+        addKey(row1, "诊断", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 runDiagnostics();
             }
         }, null);
-        addKey("↑", COLOR_KEY_FUNCTION, new View.OnClickListener() {
+        addKey(row1, "↑", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 historyPrev();
             }
         }, null);
-        addKey("↓", COLOR_KEY_FUNCTION, new View.OnClickListener() {
+        addKey(row1, "↓", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 historyNext();
             }
         }, null);
-        for (final String symbol : SYMBOL_KEYS) {
-            addKey(symbol, COLOR_KEY_SYMBOL, new View.OnClickListener() {
+        addKey(row1, "符号", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSymbolPicker();
+            }
+        }, null);
+
+        final String[] common = {"/", "|", "-", "~", "&", "$", "*"};
+        for (final String symbol : common) {
+            addKey(row2, symbol, false, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    inputLine += symbol;
-                    composingText = "";
-                    render();
-                    focusInput();
+                    insertSymbol(symbol);
                 }
             }, null);
         }
     }
 
-    private void addKey(String label, int backgroundColor, View.OnClickListener click,
-                        View.OnLongClickListener longClick) {
+    /** Termux 风格按键：两行、等宽、无边框 */
+    private void addKey(LinearLayout row, String label, boolean function,
+                        View.OnClickListener click, View.OnLongClickListener longClick) {
         TextView key = new TextView(this);
         key.setText(label);
-        key.setTextColor(0xFFE9F1F7);
-        key.setTextSize(12.5f);
+        key.setTextColor(function ? 0xFFE6EEF6 : 0xFFAFC2D3);
+        key.setTextSize(function ? 12f : 14f);
+        key.setTypeface(Typeface.MONOSPACE);
         key.setGravity(Gravity.CENTER);
-        key.setPadding(dp(12), dp(7), dp(12), dp(7));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(backgroundColor);
-        background.setCornerRadius(dp(10));
-        background.setStroke(dp(1), backgroundColor == COLOR_KEY_FUNCTION ? 0xFF35576B : 0xFF2C3B45);
-        key.setBackground(background);
+        key.setSingleLine(true);
+        TypedValue background = new TypedValue();
+        if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true)) {
+            key.setBackgroundResource(background.resourceId);
+        }
         key.setOnClickListener(click);
         if (longClick != null) {
             key.setOnLongClickListener(longClick);
         }
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.setMargins(dp(4), dp(2), dp(0), dp(2));
-        key.setLayoutParams(params);
-        keysRow.addView(key);
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        row.addView(key, params);
+    }
+
+    private void insertSymbol(String symbol) {
+        inputLine += symbol;
+        composingText = "";
+        render();
+        focusInput();
+    }
+
+    /** 符号面板：键盘打不出来的字符都在这里 */
+    private void showSymbolPicker() {
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setPadding(dp(20), dp(12), dp(20), dp(12));
+
+        LinearLayout row = null;
+        for (int i = 0; i < SYMBOL_KEYS.length; i++) {
+            if (i % 8 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                grid.addView(row);
+            }
+            final String symbol = SYMBOL_KEYS[i];
+            TextView cell = new TextView(this);
+            cell.setText(symbol);
+            cell.setTextColor(androidx.core.content.ContextCompat.getColor(
+                    this, R.color.app_text_primary));
+            cell.setTextSize(16f);
+            cell.setTypeface(Typeface.MONOSPACE);
+            cell.setGravity(Gravity.CENTER);
+            TypedValue background = new TypedValue();
+            if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true)) {
+                cell.setBackgroundResource(background.resourceId);
+            }
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    insertSymbol(symbol);
+                }
+            });
+            row.addView(cell, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(grid);
+        new AlertDialog.Builder(this)
+                .setTitle("插入符号")
+                .setView(scroll)
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    /**
+     * 键盘弹出时隐藏底部导航（文件 / Whale / 终端），把空间让给终端和键盘；
+     * 键盘收起后恢复。
+     */
+    private void setupKeyboardWatcher() {
+        final View root = findViewById(R.id.terminal_root);
+        if (root == null) {
+            return;
+        }
+        root.getViewTreeObserver().addOnGlobalLayoutListener(
+                new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() {
+                        if (isFinishing()) {
+                            return;
+                        }
+                        Rect visibleFrame = new Rect();
+                        root.getWindowVisibleDisplayFrame(visibleFrame);
+                        int screenHeight = root.getRootView().getHeight();
+                        int hiddenHeight = screenHeight - visibleFrame.bottom;
+                        boolean visible = hiddenHeight > screenHeight * 0.15;
+                        if (visible == keyboardVisible) {
+                            return;
+                        }
+                        keyboardVisible = visible;
+                        if (bottomNav != null) {
+                            bottomNav.setVisibility(visible ? View.GONE : View.VISIBLE);
+                        }
+                    }
+                });
     }
 
     // ==================== 剪贴板 ====================

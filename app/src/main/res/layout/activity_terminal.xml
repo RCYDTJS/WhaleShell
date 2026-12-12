@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/terminal_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/term_bg"
@@ -79,30 +80,6 @@
         android:textColor="#8FA3B5"
         android:textSize="11sp" />
 
-    <!-- 快捷按键栏：粘贴/复制/键盘/诊断、历史命令、常用符号（安全键盘打不出来的字符） -->
-    <HorizontalScrollView
-        android:id="@+id/term_keys_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/term_bg"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:id="@+id/term_keys"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp" />
-    </HorizontalScrollView>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#1E2A36" />
-
     <!-- 终端输出区：触摸这里即可直接输入（不需要输入框） -->
     <ScrollView
         android:id="@+id/term_scroll"
@@ -124,6 +101,37 @@
             android:textColor="#8CF5B8"
             android:textSize="12sp" />
     </ScrollView>
+
+    <!-- 底部快捷按键栏（Termux 风格）：键盘弹出时贴在键盘上方 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1E2A36" />
+
+    <LinearLayout
+        android:id="@+id/term_keys"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0B1017"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/term_keys_row1"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:orientation="horizontal" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#16222E" />
+
+        <LinearLayout
+            android:id="@+id/term_keys_row2"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:orientation="horizontal" />
+    </LinearLayout>
 
     <!-- 隐藏的输入视图：只用来和输入法建立连接，界面上不可见 -->
     <com.DR.RF.terminal.TerminalInputView
