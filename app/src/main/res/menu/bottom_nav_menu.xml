@@ -5,17 +5,17 @@
     <group>
         <item
             android:id="@+id/file_scan"
-            android:icon="@drawable/file_0"
+            android:icon="@drawable/ic_nav_file"
             android:title="文件" />
 
         <item
             android:id="@+id/DeepSeek_AI"
-            android:icon="@drawable/whale_0"
+            android:icon="@drawable/ic_nav_whale"
             android:title="Whale" />
 
         <item
             android:id="@+id/Linux_container"
-            android:icon="@drawable/linux_0"
+            android:icon="@drawable/ic_nav_terminal"
             android:title="终端" />
     </group>
 </menu>

@@ -344,13 +344,14 @@ public class TerminalActivity extends AppCompatActivity {
                         View.OnLongClickListener longClick) {
         TextView key = new TextView(this);
         key.setText(label);
-        key.setTextColor(0xFFE6E6E6);
-        key.setTextSize(13);
+        key.setTextColor(0xFFE9F1F7);
+        key.setTextSize(12.5f);
         key.setGravity(Gravity.CENTER);
-        key.setPadding(dp(11), dp(6), dp(11), dp(6));
+        key.setPadding(dp(12), dp(7), dp(12), dp(7));
         GradientDrawable background = new GradientDrawable();
         background.setColor(backgroundColor);
-        background.setCornerRadius(dp(8));
+        background.setCornerRadius(dp(10));
+        background.setStroke(dp(1), backgroundColor == COLOR_KEY_FUNCTION ? 0xFF35576B : 0xFF2C3B45);
         key.setBackground(background);
         key.setOnClickListener(click);
         if (longClick != null) {

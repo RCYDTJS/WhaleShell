@@ -22,9 +22,28 @@
     <color name="app_badge_bg">#EEF2F7</color>
     <color name="app_badge_text">#6B7A8F</color>
     <color name="app_accent">#00A8FF</color>
+    <color name="app_accent_deep">#0077FF</color>
+    <color name="app_accent_soft">#1A00A8FF</color>
+
+    <!-- 页面 / 卡片 / 输入框 -->
+    <color name="app_screen_top">#F7F9FC</color>
+    <color name="app_screen_bottom">#EDF1F7</color>
+    <color name="app_card_stroke">#E6EAF0</color>
+    <color name="app_search_bg">#F1F4F8</color>
+    <color name="app_ripple">#1F00A8FF</color>
+    <color name="app_success">#22C55E</color>
+    <color name="app_warning">#F59E0B</color>
+    <color name="app_danger">#EF4444</color>
+
+    <!-- 终端 -->
+    <color name="term_bg">#0B1017</color>
+    <color name="term_header_top">#121C2A</color>
+    <color name="term_header_bottom">#0B1017</color>
+    <color name="term_key_bg">#16222E</color>
+    <color name="term_key_stroke">#263A4C</color>
 
     <color name="bubble_ai_bg">#FFFFFF</color>
     <color name="bubble_user_bg">#DCF8C6</color>
-    <color name="drawer_bg">#CCFFFFFF</color>
-    <color name="drawer_bg2">#33FFFFFF</color>
+    <color name="drawer_bg">#F7FFFFFF</color>
+    <color name="drawer_bg2">#00FFFFFF</color>
 </resources>

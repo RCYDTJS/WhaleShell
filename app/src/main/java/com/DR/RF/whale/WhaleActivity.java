@@ -1203,7 +1203,9 @@ public class WhaleActivity extends AppCompatActivity {
             tv.setTypeface(android.graphics.Typeface.MONOSPACE);
             tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.app_text_secondary));
         } else {
-            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.app_text_primary));
+            tv.setTextColor(user
+                    ? android.graphics.Color.WHITE
+                    : androidx.core.content.ContextCompat.getColor(this, R.color.app_text_primary));
         }
         tv.setPadding(dp(16), dp(12), dp(16), dp(12));
         tv.setBackgroundResource(monospace ? R.drawable.bg_bubble_tool

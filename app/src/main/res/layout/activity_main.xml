@@ -155,6 +155,7 @@
             android:layout_height="wrap_content"
             android:background="@drawable/bg_bottom_nav_glass"
             android:elevation="0dp"
+            app:itemIconTint="@color/bottom_nav_item"
             app:itemTextColor="@color/bottom_nav_item"
             app:labelVisibilityMode="labeled"
             app:menu="@menu/bottom_nav_menu" />
@@ -168,6 +169,13 @@
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:background="@drawable/drawer_blur_bg"
+        android:fitsSystemWindows="true"
+        app:headerLayout="@layout/nav_header"
+        app:itemBackground="@drawable/bg_nav_item"
+        app:itemIconTint="@color/nav_item_icon"
+        app:itemTextColor="@color/nav_item_icon"
+        app:itemHorizontalPadding="20dp"
+        app:itemIconPadding="14dp"
         app:menu="@menu/drawer_menu" />
 
 </androidx.drawerlayout.widget.DrawerLayout>

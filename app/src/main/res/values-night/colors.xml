@@ -16,9 +16,26 @@
     <color name="app_badge_bg">#2A3440</color>
     <color name="app_badge_text">#B0BEC5</color>
     <color name="app_accent">#29B6F6</color>
+    <color name="app_accent_deep">#1E88E5</color>
+    <color name="app_accent_soft">#3329B6F6</color>
+
+    <color name="app_screen_top">#151515</color>
+    <color name="app_screen_bottom">#0C0C0C</color>
+    <color name="app_card_stroke">#2A2A2A</color>
+    <color name="app_search_bg">#242424</color>
+    <color name="app_ripple">#3329B6F6</color>
+    <color name="app_success">#4ADE80</color>
+    <color name="app_warning">#FBBF24</color>
+    <color name="app_danger">#F87171</color>
+
+    <color name="term_bg">#080C11</color>
+    <color name="term_header_top">#101A26</color>
+    <color name="term_header_bottom">#080C11</color>
+    <color name="term_key_bg">#151F29</color>
+    <color name="term_key_stroke">#243444</color>
 
     <color name="bubble_ai_bg">#1F1F1F</color>
     <color name="bubble_user_bg">#1F3A2A</color>
-    <color name="drawer_bg">#CC1E1E1E</color>
-    <color name="drawer_bg2">#331E1E1E</color>
+    <color name="drawer_bg">#F21E1E1E</color>
+    <color name="drawer_bg2">#001E1E1E</color>
 </resources>

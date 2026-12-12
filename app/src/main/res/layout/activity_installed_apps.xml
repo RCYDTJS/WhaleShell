@@ -2,23 +2,24 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/app_surface"
+    android:background="@drawable/bg_screen"
     android:orientation="vertical">
 
+    <!-- 顶部栏 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="56dp"
         android:background="@drawable/bg_toolbar"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="6dp"
-        android:paddingEnd="6dp">
+        android:paddingEnd="14dp">
 
         <TextView
             android:id="@+id/btn_apps_back"
             android:layout_width="44dp"
             android:layout_height="44dp"
-            android:background="?attr/selectableItemBackground"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:gravity="center"
             android:text="←"
             android:textColor="@color/app_header_text"
@@ -37,35 +38,45 @@
             android:id="@+id/tv_app_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingEnd="8dp"
-            android:text=""
-            android:textColor="#9FB3C8"
-            android:textSize="12sp" />
+            android:background="@drawable/bg_header_button"
+            android:paddingStart="12dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="5dp"
+            android:text="0 个"
+            android:textColor="@color/app_header_text"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <EditText
         android:id="@+id/et_app_search"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="10dp"
-        android:background="@color/app_surface_alt"
+        android:layout_height="46dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_search_field"
         android:hint="搜索应用名或包名…"
         android:inputType="text"
-        android:padding="10dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:singleLine="true"
+        android:textColor="@color/app_text_primary"
+        android:textColorHint="@color/app_text_secondary"
         android:textSize="14sp" />
 
     <TextView
         android:id="@+id/tv_apps_note"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/app_note_bg"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_card_flat"
         android:paddingStart="14dp"
-        android:paddingTop="6dp"
+        android:paddingTop="10dp"
         android:paddingEnd="14dp"
-        android:paddingBottom="6dp"
+        android:paddingBottom="10dp"
         android:textColor="@color/app_note_text"
         android:textSize="11sp"
         android:visibility="gone" />
@@ -73,14 +84,21 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="12dp"
         android:layout_weight="1">
 
         <ListView
             android:id="@+id/lv_apps"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:divider="#F0F0F0"
-            android:dividerHeight="1dp" />
+            android:background="@drawable/bg_card_flat"
+            android:clipToOutline="true"
+            android:divider="@color/app_divider"
+            android:dividerHeight="1dp"
+            android:padding="4dp" />
 
         <ProgressBar
             android:id="@+id/pb_apps"

@@ -1,18 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- 一层半透明的磨砂背景 -->
-    <item>
-        <shape>
-            <solid android:color="@color/drawer_bg" />
-        </shape>
-    </item>
-
-    <!-- 可选：模糊效果（只做视觉模拟，非真正模糊） -->
-    <item>
-        <shape>
-            <solid android:color="@color/drawer_bg2" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/drawer_bg" />
+    <corners
+        android:topRightRadius="24dp"
+        android:bottomRightRadius="24dp" />
+</shape>

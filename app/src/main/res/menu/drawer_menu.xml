@@ -6,6 +6,7 @@
         android:title="扫描变化" />
     <item
         android:id="@+id/nav_authorize"
+        android:icon="@drawable/ic_folder_round"
         android:title="请求目录授权" />
     <item
         android:id="@+id/nav_update"
@@ -17,6 +18,7 @@
         android:title="进程管理" />
     <item
         android:id="@+id/nav_apps"
+        android:icon="@drawable/ic_apps"
         android:title="已安装应用" />
     <item
         android:id="@+id/nav_tutorial"

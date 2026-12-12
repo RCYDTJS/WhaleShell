@@ -121,6 +121,15 @@ protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_main);
 
+    // 文件页有壁纸：浅色模式用半透明白色状态栏 + 深色图标；深色模式沿用深色状态栏
+    boolean nightMode = (getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    if (!nightMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        getWindow().setStatusBarColor(0xCCFFFFFF);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    }
+
     SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
     boolean hasAgreed = prefs.getBoolean("user_agreed", false);
 
@@ -379,6 +388,14 @@ if (fileListView != null) {
 
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
+        TextView drawerVersion = navView.findViewById(R.id.tv_drawer_version);
+        if (drawerVersion != null) {
+            try {
+                String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                drawerVersion.setText("v" + version + " · 文件 / AI / Linux 终端");
+            } catch (Exception ignored) {
+            }
+        }
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setHomeAsUpIndicator(R.drawable.ic_menu);
@@ -406,7 +423,6 @@ if (fileListView != null) {
                 
                      startActivity(new Intent(MainActivity.this, SettingsActivity.class));
                 }else if (id == R.id.nav_about) {
-                    Toast.makeText(MainActivity.this, "关于", Toast.LENGTH_SHORT).show();
                     startActivity(new Intent(MainActivity.this, AboutActivity.class));
                 }
                 drawerLayout.closeDrawers();
@@ -1336,6 +1352,19 @@ protected void onResume() {
             this.currentDir = newDir;
         }
 
+        /** 文件副标题：文件夹项数 / 文件大小 + 修改时间 */
+        private String describeFile(File file) {
+            if (file.isDirectory()) {
+                File[] children = file.listFiles();
+                int count = children == null ? 0 : children.length;
+                return count > 0 ? "文件夹 · " + count + " 项" : "文件夹";
+            }
+            String size = android.text.format.Formatter.formatFileSize(context, file.length());
+            String time = new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+                    .format(new Date(file.lastModified()));
+            return size + " · " + time;
+        }
+
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             if (convertView == null) {
@@ -1346,14 +1375,18 @@ protected void onResume() {
             File file = new File(currentDir, fileName);
 
             TextView textView = convertView.findViewById(R.id.file_name);
+            TextView metaView = convertView.findViewById(R.id.file_meta);
             ImageView iconView = convertView.findViewById(R.id.icon);
 
             textView.setText(fileName);
+            if (metaView != null) {
+                metaView.setText(describeFile(file));
+            }
 
             if (file.isDirectory()) {
-                iconView.setImageResource(R.drawable.ic_folder);
+                iconView.setImageResource(R.drawable.ic_folder_round);
             } else {
-                iconView.setImageResource(R.drawable.ic_file);
+                iconView.setImageResource(R.drawable.ic_file_round);
             }
 
 // 检查是否受保护

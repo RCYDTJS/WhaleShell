@@ -20,22 +20,21 @@ public class AboutActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_about);
 
-        // 设置工具栏
-        Toolbar toolbar = findViewById(R.id.toolbar_about);
-        setSupportActionBar(toolbar);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle("关于");
-        }
+        findViewById(R.id.btn_about_back).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
+        });
 
         // 显示版本号
         TextView tvVersion = findViewById(R.id.tv_version);
         try {
             PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
-            String versionName =pInfo.versionName;
+            String versionName = pInfo.versionName;
             tvVersion.setText("版本 " + versionName);
         } catch (PackageManager.NameNotFoundException e) {
-                e.printStackTrace();
+            e.printStackTrace();
             tvVersion.setText("版本 未知");
         }
 
