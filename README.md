@@ -34,6 +34,8 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 
 界面采用底部导航：**文件 / Whale / 终端**。
 
+> 完整的功能清单（用户视角）见 **[功能总结.md](功能总结.md)**。
+
 ## 主要功能
 
 ### 文件
