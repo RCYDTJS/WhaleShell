@@ -1,15 +1,20 @@
 package com.DR.RF.whale;
 
+import android.content.ContentProviderClient;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
 import android.provider.OpenableColumns;
+import android.util.Log;
 
 import com.DR.RF.filelogic.TextFile;
 
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,6 +32,8 @@ import java.util.Locale;
 public final class Attachment {
 
     public enum Kind { IMAGE, TEXT, BINARY }
+
+    private static final String TAG = "WhaleAttachment";
 
     /** 文本文件内联进消息的最大字符数（控制请求体大小与 token） */
     public static final int INLINE_CHARS = 40_000;
@@ -92,12 +99,16 @@ public final class Attachment {
     /**
      * 其它 App 通过 content:// 分享过来的文件：复制到应用目录后再用，
      * 避免系统授予的临时读取权限过期后 AI 打不开文件。
+     *
+     * 各家系统的文件提供方实现差异很大（微信、鸿蒙/卓易通的转发层、SAF 的 DocumentsProvider），
+     * 有的只实现了 openFile、有的 openTypedAssetFile 会返回坏掉的管道，所以这里依次尝试
+     * 4 种读法，最后再试一次「把 URI 里的真实路径直接读」，尽量别让用户卡在「接收失败」。
      */
     public static Attachment importFromUri(Context context, Uri uri) throws IOException {
         if (uri == null) {
             throw new IOException("没有选择文件");
         }
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if ("file".equals(scheme)) {
             File direct = new File(uri.getPath() == null ? "" : uri.getPath());
             if (direct.isFile()) {
@@ -105,6 +116,31 @@ public final class Attachment {
             }
             throw new IOException("文件不存在：" + uri);
         }
+        IOException last = null;
+        // 个别提供方第一次打开会失败（授权还没同步），隔 200ms 再试一次
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                return importContentUri(context, uri);
+            } catch (IOException e) {
+                last = e;
+                Log.w(TAG, "import attempt " + (attempt + 1) + " failed: " + uri, e);
+                if (attempt == 0) {
+                    try {
+                        Thread.sleep(200);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+        }
+        if (last == null) {
+            last = new IOException("无法读取文件：" + uri);
+        }
+        throw last;
+    }
+
+    private static Attachment importContentUri(Context context, Uri uri) throws IOException {
         File dir = new File(context.getFilesDir(), "whale_files");
         if (!dir.exists() && !dir.mkdirs()) {
             throw new IOException("无法创建附件目录");
@@ -114,20 +150,110 @@ public final class Attachment {
         if (name == null || name.trim().isEmpty()) {
             name = "file_" + System.currentTimeMillis();
         }
-        name = name.replace('/', '_').replace('\\', '_').replace('\u0000', '_');
+        name = sanitizeName(name);
         // 每次导入放在单独子目录里，文件名保持原样（避免同名学生时间戳前缀）
         File targetDir = new File(dir, String.valueOf(System.currentTimeMillis()));
         if (!targetDir.exists() && !targetDir.mkdirs()) {
             throw new IOException("无法创建附件目录");
         }
         File target = new File(targetDir, name);
-        InputStream input = null;
-        FileOutputStream output = null;
+
+        IOException firstError = null;
+
+        // 1) 普通 ContentResolver.openInputStream（大多数 App 走这条）
         try {
-            input = context.getContentResolver().openInputStream(uri);
+            InputStream input = context.getContentResolver().openInputStream(uri);
             if (input == null) {
                 throw new IOException("无法读取文件内容");
             }
+            copyTo(input, target);
+            return finishImport(target);
+        } catch (IOException e) {
+            if (fatalImportError(e)) {
+                throw e;
+            }
+            firstError = e;
+        }
+
+        // 2) 只拿文件描述符：绕开对 AssetFileDescriptor 偏移/长度的处理
+        ParcelFileDescriptor pfd = null;
+        try {
+            pfd = context.getContentResolver().openFileDescriptor(uri, "r");
+            if (pfd == null) {
+                throw new IOException("无法打开文件");
+            }
+            copyTo(new ParcelFileDescriptor.AutoCloseInputStream(pfd), target);
+            pfd = null;
+            return finishImport(target);
+        } catch (IOException e) {
+            if (fatalImportError(e)) {
+                throw e;
+            }
+            if (firstError == null) {
+                firstError = e;
+            }
+        } finally {
+            closeQuietly(pfd);
+        }
+
+        // 3) 直接问提供方要 fd：有的实现只重写了 openFile，openTypedAssetFile 会返回坏管道
+        ContentProviderClient client = null;
+        try {
+            client = context.getContentResolver().acquireContentProviderClient(uri);
+            if (client == null) {
+                throw new IOException("无法连接文件提供方");
+            }
+            pfd = client.openFile(uri, "r");
+            if (pfd == null) {
+                throw new IOException("文件提供方没有返回内容");
+            }
+            copyTo(new ParcelFileDescriptor.AutoCloseInputStream(pfd), target);
+            pfd = null;
+            return finishImport(target);
+        } catch (IOException e) {
+            if (fatalImportError(e)) {
+                throw e;
+            }
+            if (firstError == null) {
+                firstError = e;
+            }
+        } catch (RemoteException e) {
+            if (firstError == null) {
+                firstError = new IOException(e.getMessage() == null ? "无法连接文件提供方" : e.getMessage());
+            }
+        } finally {
+            closeQuietly(pfd);
+            if (client != null) {
+                client.release();
+            }
+        }
+
+        // 4) 兜底：提供方给了 _data 真实路径，并且当前进程读得到
+        String realPath = queryDataPath(context, uri);
+        if (realPath != null) {
+            File direct = new File(realPath);
+            if (direct.isFile() && direct.canRead()) {
+                try {
+                    copyTo(new FileInputStream(direct), target);
+                    return finishImport(target);
+                } catch (IOException e) {
+                    if (fatalImportError(e)) {
+                        throw e;
+                    }
+                    if (firstError == null) {
+                        firstError = e;
+                    }
+                }
+            }
+        }
+
+        target.delete();
+        throw firstError == null ? new IOException("无法读取文件内容") : firstError;
+    }
+
+    private static void copyTo(InputStream input, File target) throws IOException {
+        FileOutputStream output = null;
+        try {
             output = new FileOutputStream(target);
             byte[] buffer = new byte[64 * 1024];
             long total = 0;
@@ -147,12 +273,68 @@ public final class Attachment {
             closeQuietly(output);
             closeQuietly(input);
         }
+    }
+
+    /** 换一种读法也没用的错误：文件太大、存储空间不足，直接报给用户，不再重试 */
+    private static boolean fatalImportError(IOException error) {
+        String message = error == null ? null : error.getMessage();
+        return message != null && (message.contains("文件太大") || message.contains("存储空间不足")
+                || message.contains("ENOSPC"));
+    }
+
+    private static Attachment finishImport(File target) throws IOException {
         Attachment attachment = fromFile(target);
         if (attachment == null) {
             target.delete();
             throw new IOException("文件读取失败");
         }
         return attachment;
+    }
+
+    private static String sanitizeName(String name) {
+        String cleaned = name.replace('/', '_').replace('\\', '_').replace('\u0000', '_').trim();
+        if (cleaned.isEmpty() || ".".equals(cleaned) || "..".equals(cleaned)) {
+            return "file_" + System.currentTimeMillis();
+        }
+        // 文件名太长会在写文件时报 ENAMETOOLONG，截断时保留扩展名
+        if (cleaned.length() > 120) {
+            int dot = cleaned.lastIndexOf('.');
+            String ext = dot > 0 && cleaned.length() - dot <= 12 ? cleaned.substring(dot) : "";
+            cleaned = cleaned.substring(0, 100) + ext;
+        }
+        return cleaned;
+    }
+
+    /**
+     * 接收失败时的中文说明。不同系统的报错差别很大，这里把它翻译成用户能照着做的建议。
+     */
+    public static String importErrorHint(Throwable error) {
+        if (error == null) {
+            return "";
+        }
+        if (error instanceof SecurityException) {
+            return "没有拿到这个文件的临时读取权限（授权可能已经过期）。"
+                    + "请回到原来的 App 再分享一次，或点下面的「重新选择」用文件选择器挑文件。";
+        }
+        String message = error.getMessage() == null ? "" : error.getMessage();
+        if (message.contains("EACCES") || message.contains("EPERM")
+                || message.contains("Permission denied")) {
+            return "系统没有放行这个文件。它可能在别的 App 的私有目录里（例如微信/QQ 收到的文档、"
+                    + "其它 App 的缓存），Android 只允许那个 App 自己读。\n"
+                    + "可以先把文件「保存到手机」，或在卓易通里用「文件互传」导入，"
+                    + "再从文件管理器长按文件发送给 Whale。";
+        }
+        if (message.contains("ENOENT") || message.contains("No such file")
+                || message.contains("文件不存在")) {
+            return "文件已经被移动或删除，找不到原来的位置了。";
+        }
+        if (message.contains("ENOSPC") || message.contains("No space")) {
+            return "手机存储空间不足，文件没能保存下来。";
+        }
+        if (message.contains("ENAMETOOLONG")) {
+            return "文件名太长，系统不接受。请先把文件改个短一点的名字再发送。";
+        }
+        return "";
     }
 
     public boolean isImage() {
@@ -300,6 +482,29 @@ public final class Attachment {
         }
         String path = uri.getLastPathSegment();
         return path == null ? null : path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    /** 有些提供方（下载、媒体库、部分系统的文件转发层）会给出真实路径，能直接读就不用走 fd */
+    private static String queryDataPath(Context context, Uri uri) {
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(uri, new String[]{"_data"}, null, null, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex("_data");
+                if (index >= 0) {
+                    String path = cursor.getString(index);
+                    if (path != null && !path.trim().isEmpty()) {
+                        return path;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return null;
     }
 
     private static void purgeOldFiles(File dir) {

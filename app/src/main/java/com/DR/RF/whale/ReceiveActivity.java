@@ -1,5 +1,7 @@
 package com.DR.RF.whale;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
@@ -33,6 +35,9 @@ public class ReceiveActivity extends AppCompatActivity {
             "用终端打开所在目录",
             "在文件管理器中定位"
     };
+
+    /** 接收失败后，改用系统文件选择器重选文件 */
+    private static final int REQUEST_PICK_FILE = 4101;
 
     private AlertDialog actionDialog;
 
@@ -116,16 +121,93 @@ public class ReceiveActivity extends AppCompatActivity {
                         @Override
                         public void run() {
                             if (!isFinishing()) {
-                                Toast.makeText(ReceiveActivity.this,
-                                        "接收文件失败：" + (e.getMessage() == null ? "未知错误" : e.getMessage()),
-                                        Toast.LENGTH_LONG).show();
-                                finish();
+                                showImportError(uri, e);
                             }
                         }
                     });
                 }
             }
         }, "whale-receive").start();
+    }
+
+    /** 接收失败：说明原因、给出可照做的建议，并允许改用文件选择器重选 */
+    private void showImportError(final Uri uri, final Exception error) {
+        final String detail = error.getMessage() == null ? error.toString() : error.getMessage();
+        String hint = Attachment.importErrorHint(error);
+        StringBuilder message = new StringBuilder();
+        if (!hint.isEmpty()) {
+            message.append(hint).append("\n\n");
+        }
+        message.append("文件：").append(uri).append('\n');
+        message.append("错误：").append(detail);
+        final String fullText = message.toString();
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("打不开这个文件")
+                .setMessage(fullText)
+                .setPositiveButton("重新选择", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        pickFile();
+                    }
+                })
+                .setNeutralButton("复制详情", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        copyToClipboard(fullText);
+                    }
+                })
+                .setNegativeButton("关闭", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        finish();
+                    }
+                })
+                .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                    @Override
+                    public void onCancel(DialogInterface d) {
+                        finish();
+                    }
+                })
+                .create();
+        dialog.show();
+        actionDialog = dialog;
+    }
+
+    private void copyToClipboard(String text) {
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager != null) {
+                manager.setPrimaryClip(ClipData.newPlainText("WhaleShell 接收文件失败", text));
+                Toast.makeText(this, "已复制，可以发给开发者排查", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void pickFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, REQUEST_PICK_FILE);
+        } catch (Exception e) {
+            Toast.makeText(this, "没有可用的文件选择器", Toast.LENGTH_SHORT).show();
+            finish();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PICK_FILE) {
+            return;
+        }
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            importAndAsk(data.getData());
+        } else {
+            finish();
+        }
     }
 
     private void showActionDialog(final Attachment attachment) {

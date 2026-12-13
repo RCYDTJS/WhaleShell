@@ -85,4 +85,32 @@ public class AttachmentTest {
         assertTrue(summary.startsWith("a.txt"));
         assertTrue(summary.contains("文本"));
     }
+
+    @Test
+    public void permissionDeniedErrorExplainsPrivateDirectory() {
+        String hint = Attachment.importErrorHint(
+                new java.io.IOException("read failed: EACCES (Permission denied)"));
+        assertTrue(hint.contains("私有目录"));
+        assertTrue(hint.contains("保存到手机"));
+    }
+
+    @Test
+    public void securityExceptionSuggestsResharing() {
+        String hint = Attachment.importErrorHint(
+                new SecurityException("Permission Denial: opening provider"));
+        assertTrue(hint.contains("临时读取权限"));
+    }
+
+    @Test
+    public void missingFileErrorIsExplained() {
+        String hint = Attachment.importErrorHint(
+                new java.io.IOException("open failed: ENOENT (No such file or directory)"));
+        assertTrue(hint.contains("移动或删除"));
+    }
+
+    @Test
+    public void unknownErrorHasNoHint() {
+        assertEquals("", Attachment.importErrorHint(new java.io.IOException("something odd")));
+        assertEquals("", Attachment.importErrorHint(null));
+    }
 }

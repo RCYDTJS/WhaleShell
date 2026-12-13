@@ -83,6 +83,8 @@ public class WhaleActivity extends AppCompatActivity {
     private static final int REQUEST_PICK_FILE = 4002;
     /** 历史里最多重新附带几张图片，避免每轮请求都上传一大堆图片 */
     private static final int MAX_HISTORY_IMAGES = 3;
+    /** 最近一次用的是哪个选择器，失败重选时沿用（图片 / 任意文件） */
+    private int lastPickRequest = REQUEST_PICK_FILE;
 
     private LinearLayout chatContainer;
     private ScrollView chatScroll;
@@ -308,6 +310,7 @@ public class WhaleActivity extends AppCompatActivity {
             return;
         }
         final Uri uri = data.getData();
+        lastPickRequest = requestCode;
         Toast.makeText(this, "正在读取文件…", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -327,15 +330,31 @@ public class WhaleActivity extends AppCompatActivity {
                         @Override
                         public void run() {
                             if (!isFinishing()) {
-                                Toast.makeText(WhaleActivity.this,
-                                        "读取文件失败：" + (e.getMessage() == null ? "未知错误" : e.getMessage()),
-                                        Toast.LENGTH_SHORT).show();
+                                showImportError(e);
                             }
                         }
                     });
                 }
             }
         }, "whale-file-import").start();
+    }
+
+    /** 附件导入失败：说清楚原因（权限 / 文件没了 / 太大），并允许重选 */
+    private void showImportError(final Exception error) {
+        String hint = Attachment.importErrorHint(error);
+        String detail = error.getMessage() == null ? error.toString() : error.getMessage();
+        String message = (hint.isEmpty() ? "" : hint + "\n\n") + "错误：" + detail;
+        new AlertDialog.Builder(this)
+                .setTitle("读取文件失败")
+                .setMessage(message)
+                .setPositiveButton("重新选择", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        pickAttachment(lastPickRequest == REQUEST_PICK_IMAGE);
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
     }
 
     private void setPendingAttachment(Attachment attachment) {
