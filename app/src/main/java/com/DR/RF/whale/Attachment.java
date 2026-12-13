@@ -162,69 +162,35 @@ public final class Attachment {
 
         // 1) 普通 ContentResolver.openInputStream（大多数 App 走这条）
         try {
-            InputStream input = context.getContentResolver().openInputStream(uri);
-            if (input == null) {
-                throw new IOException("无法读取文件内容");
-            }
-            copyTo(input, target);
-            return finishImport(target);
-        } catch (IOException e) {
+            return readViaStream(context, uri, target);
+        } catch (Exception e) {
             if (fatalImportError(e)) {
-                throw e;
+                throw asIOException(e);
             }
-            firstError = e;
+            firstError = asIOException(e);
         }
 
         // 2) 只拿文件描述符：绕开对 AssetFileDescriptor 偏移/长度的处理
-        ParcelFileDescriptor pfd = null;
         try {
-            pfd = context.getContentResolver().openFileDescriptor(uri, "r");
-            if (pfd == null) {
-                throw new IOException("无法打开文件");
-            }
-            copyTo(new ParcelFileDescriptor.AutoCloseInputStream(pfd), target);
-            pfd = null;
-            return finishImport(target);
-        } catch (IOException e) {
+            return readViaDescriptor(context, uri, target);
+        } catch (Exception e) {
             if (fatalImportError(e)) {
-                throw e;
+                throw asIOException(e);
             }
             if (firstError == null) {
-                firstError = e;
+                firstError = asIOException(e);
             }
-        } finally {
-            closeQuietly(pfd);
         }
 
         // 3) 直接问提供方要 fd：有的实现只重写了 openFile，openTypedAssetFile 会返回坏管道
-        ContentProviderClient client = null;
         try {
-            client = context.getContentResolver().acquireContentProviderClient(uri);
-            if (client == null) {
-                throw new IOException("无法连接文件提供方");
-            }
-            pfd = client.openFile(uri, "r");
-            if (pfd == null) {
-                throw new IOException("文件提供方没有返回内容");
-            }
-            copyTo(new ParcelFileDescriptor.AutoCloseInputStream(pfd), target);
-            pfd = null;
-            return finishImport(target);
-        } catch (IOException e) {
+            return readViaProvider(context, uri, target);
+        } catch (Exception e) {
             if (fatalImportError(e)) {
-                throw e;
+                throw asIOException(e);
             }
             if (firstError == null) {
-                firstError = e;
-            }
-        } catch (RemoteException e) {
-            if (firstError == null) {
-                firstError = new IOException(e.getMessage() == null ? "无法连接文件提供方" : e.getMessage());
-            }
-        } finally {
-            closeQuietly(pfd);
-            if (client != null) {
-                client.release();
+                firstError = asIOException(e);
             }
         }
 
@@ -236,12 +202,12 @@ public final class Attachment {
                 try {
                     copyTo(new FileInputStream(direct), target);
                     return finishImport(target);
-                } catch (IOException e) {
+                } catch (Exception e) {
                     if (fatalImportError(e)) {
-                        throw e;
+                        throw asIOException(e);
                     }
                     if (firstError == null) {
-                        firstError = e;
+                        firstError = asIOException(e);
                     }
                 }
             }
@@ -249,6 +215,58 @@ public final class Attachment {
 
         target.delete();
         throw firstError == null ? new IOException("无法读取文件内容") : firstError;
+    }
+
+    // 三种读法分开写，任何一种失败都不影响后面继续试
+    private static Attachment readViaStream(Context context, Uri uri, File target) throws IOException {
+        InputStream input = context.getContentResolver().openInputStream(uri);
+        if (input == null) {
+            throw new IOException("无法读取文件内容");
+        }
+        copyTo(input, target);
+        return finishImport(target);
+    }
+
+    private static Attachment readViaDescriptor(Context context, Uri uri, File target) throws IOException {
+        ParcelFileDescriptor pfd = context.getContentResolver().openFileDescriptor(uri, "r");
+        if (pfd == null) {
+            throw new IOException("无法打开文件");
+        }
+        try {
+            copyTo(new ParcelFileDescriptor.AutoCloseInputStream(pfd), target);
+        } finally {
+            closeQuietly(pfd);
+        }
+        return finishImport(target);
+    }
+
+    private static Attachment readViaProvider(Context context, Uri uri, File target)
+            throws IOException, RemoteException {
+        ContentProviderClient client = context.getContentResolver().acquireContentProviderClient(uri);
+        if (client == null) {
+            throw new IOException("无法连接文件提供方");
+        }
+        ParcelFileDescriptor pfd = null;
+        try {
+            pfd = client.openFile(uri, "r");
+            if (pfd == null) {
+                throw new IOException("文件提供方没有返回内容");
+            }
+            copyTo(new ParcelFileDescriptor.AutoCloseInputStream(pfd), target);
+            pfd = null;
+        } finally {
+            closeQuietly(pfd);
+            client.release();
+        }
+        return finishImport(target);
+    }
+
+    private static IOException asIOException(Exception error) {
+        if (error instanceof IOException) {
+            return (IOException) error;
+        }
+        String message = error.getMessage();
+        return new IOException(message == null ? error.toString() : message, error);
     }
 
     private static void copyTo(InputStream input, File target) throws IOException {
@@ -276,8 +294,11 @@ public final class Attachment {
     }
 
     /** 换一种读法也没用的错误：文件太大、存储空间不足，直接报给用户，不再重试 */
-    private static boolean fatalImportError(IOException error) {
-        String message = error == null ? null : error.getMessage();
+    private static boolean fatalImportError(Exception error) {
+        if (!(error instanceof IOException)) {
+            return false;
+        }
+        String message = error.getMessage();
         return message != null && (message.contains("文件太大") || message.contains("存储空间不足")
                 || message.contains("ENOSPC"));
     }
@@ -312,7 +333,7 @@ public final class Attachment {
         if (error == null) {
             return "";
         }
-        if (error instanceof SecurityException) {
+        if (error instanceof SecurityException || error.getCause() instanceof SecurityException) {
             return "没有拿到这个文件的临时读取权限（授权可能已经过期）。"
                     + "请回到原来的 App 再分享一次，或点下面的「重新选择」用文件选择器挑文件。";
         }
