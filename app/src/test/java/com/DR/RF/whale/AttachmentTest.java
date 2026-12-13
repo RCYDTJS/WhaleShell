@@ -1,6 +1,7 @@
 package com.DR.RF.whale;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -112,5 +113,25 @@ public class AttachmentTest {
     public void unknownErrorHasNoHint() {
         assertEquals("", Attachment.importErrorHint(new java.io.IOException("something odd")));
         assertEquals("", Attachment.importErrorHint(null));
+    }
+
+    @Test
+    public void harmonySandboxUriGetsItsOwnSteps() {
+        String hint = Attachment.importErrorHint(
+                new java.io.IOException("read failed: EACCES (Permission denied)"),
+                "content://ohos/com.tencent.wechat/data/storage/el2/base/cache/shared/"
+                        + "alita/message/temp_file/%E5%8A%9F%E8%83%BD%E6%80%BB%E7%BB%93.md");
+        assertTrue(hint.contains("鸿蒙"));
+        assertTrue(hint.contains("保存到手机"));
+        assertTrue(hint.contains("文件互传"));
+    }
+
+    @Test
+    public void normalContentUriKeepsGenericPermissionHint() {
+        String hint = Attachment.importErrorHint(
+                new java.io.IOException("read failed: EACCES (Permission denied)"),
+                "content://media/external/file/123");
+        assertTrue(hint.contains("私有目录"));
+        assertFalse(hint.contains("鸿蒙"));
     }
 }

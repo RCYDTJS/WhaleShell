@@ -6,6 +6,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -38,8 +39,11 @@ public class ReceiveActivity extends AppCompatActivity {
 
     /** 接收失败后，改用系统文件选择器重选文件 */
     private static final int REQUEST_PICK_FILE = 4101;
+    private static final String TAG = "WhaleReceive";
 
     private AlertDialog actionDialog;
+    /** 进来时的 Intent，报错时把 action / MIME 一起显示，方便排查 */
+    private Intent incoming;
 
     @Override
     protected void onDestroy() {
@@ -58,14 +62,10 @@ public class ReceiveActivity extends AppCompatActivity {
             finish();
             return;
         }
-        String action = intent.getAction() == null ? "" : intent.getAction();
-        if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
-            handleMultiple(intent);
-            return;
-        }
-        Uri uri = extractUri(intent);
-        if (uri != null) {
-            importAndAsk(uri);
+        incoming = intent;
+        java.util.List<Uri> uris = extractUris(intent);
+        if (!uris.isEmpty()) {
+            importAndAsk(uris);
             return;
         }
         CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -77,69 +77,105 @@ public class ReceiveActivity extends AppCompatActivity {
         finish();
     }
 
+    /**
+     * 把分享 Intent 里所有可能的文件地址找出来：data、EXTRA_STREAM（单个/多个）、ClipData。
+     * 有的 App 会给不止一个地址，能读的往往只有一个（鸿蒙转发的 ohos 地址读不了，
+     * 同一个 Intent 里可能还有一份 Android 能读的副本）。
+     */
     @SuppressWarnings("deprecation")
-    private Uri extractUri(Intent intent) {
-        Uri data = intent.getData();
-        if (data != null) {
-            return data;
-        }
+    private java.util.List<Uri> extractUris(Intent intent) {
+        java.util.List<Uri> uris = new java.util.ArrayList<>();
+        addUri(uris, intent.getData());
         Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-        return stream instanceof Uri ? (Uri) stream : null;
+        if (stream instanceof Uri) {
+            addUri(uris, (Uri) stream);
+        } else if (stream instanceof java.util.ArrayList) {
+            for (Object item : (java.util.ArrayList<?>) stream) {
+                if (item instanceof Uri) {
+                    addUri(uris, (Uri) item);
+                }
+            }
+        }
+        ClipData clip = intent.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                addUri(uris, clip.getItemAt(i).getUri());
+            }
+        }
+        // 最多试 4 个，避免异常数据把接收流程拖住
+        return uris.size() > 4 ? uris.subList(0, 4) : uris;
     }
 
-    @SuppressWarnings("deprecation")
-    private void handleMultiple(Intent intent) {
-        java.util.ArrayList<Uri> uris = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-        if (uris == null || uris.isEmpty()) {
-            Toast.makeText(this, "没有收到文件", Toast.LENGTH_SHORT).show();
-            finish();
-            return;
+    private void addUri(java.util.List<Uri> uris, Uri uri) {
+        if (uri != null && !uris.contains(uri)) {
+            uris.add(uri);
         }
-        if (uris.size() > 1) {
-            Toast.makeText(this, "一次只能处理一个文件，已选择第一个", Toast.LENGTH_LONG).show();
-        }
-        importAndAsk(uris.get(0));
     }
 
-    private void importAndAsk(final Uri uri) {
-        Toast.makeText(this, "正在接收文件…", Toast.LENGTH_SHORT).show();
+    private void importAndAsk(final java.util.List<Uri> uris) {
+        Toast.makeText(this, uris.size() > 1 ? "正在接收文件（1/" + uris.size() + "）…" : "正在接收文件…",
+                Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                try {
-                    final Attachment attachment = Attachment.importFromUri(ReceiveActivity.this, uri);
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (!isFinishing()) {
-                                showActionDialog(attachment);
+                Exception firstError = null;
+                Uri firstFailed = uris.get(0);
+                for (final Uri uri : uris) {
+                    try {
+                        final Attachment attachment = Attachment.importFromUri(ReceiveActivity.this, uri);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!isFinishing()) {
+                                    showActionDialog(attachment);
+                                }
                             }
+                        });
+                        return;
+                    } catch (Exception e) {
+                        if (firstError == null) {
+                            firstError = e;
+                            firstFailed = uri;
                         }
-                    });
-                } catch (final Exception e) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (!isFinishing()) {
-                                showImportError(uri, e);
-                            }
-                        }
-                    });
+                        Log.w(TAG, "import failed: " + uri, e);
+                    }
                 }
+                final Exception error = firstError;
+                final Uri failed = firstFailed;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) {
+                            showImportError(failed, error, uris);
+                        }
+                    }
+                });
             }
         }, "whale-receive").start();
     }
 
     /** 接收失败：说明原因、给出可照做的建议，并允许改用文件选择器重选 */
-    private void showImportError(final Uri uri, final Exception error) {
+    private void showImportError(final Uri uri, final Exception error, final java.util.List<Uri> attempted) {
         final String detail = error.getMessage() == null ? error.toString() : error.getMessage();
-        String hint = Attachment.importErrorHint(error);
+        String hint = Attachment.importErrorHint(error, uri == null ? null : uri.toString());
         StringBuilder message = new StringBuilder();
         if (!hint.isEmpty()) {
             message.append(hint).append("\n\n");
         }
         message.append("文件：").append(uri).append('\n');
         message.append("错误：").append(detail);
+        if (incoming != null) {
+            message.append("\n来源：").append(incoming.getAction())
+                    .append(" / ").append(incoming.getType());
+        }
+        if (attempted != null && attempted.size() > 1) {
+            message.append("\n其它地址：");
+            for (Uri other : attempted) {
+                if (!other.equals(uri)) {
+                    message.append('\n').append(other);
+                }
+            }
+        }
         final String fullText = message.toString();
 
         AlertDialog dialog = new AlertDialog.Builder(this)
@@ -204,7 +240,7 @@ public class ReceiveActivity extends AppCompatActivity {
             return;
         }
         if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-            importAndAsk(data.getData());
+            importAndAsk(java.util.Collections.singletonList(data.getData()));
         } else {
             finish();
         }

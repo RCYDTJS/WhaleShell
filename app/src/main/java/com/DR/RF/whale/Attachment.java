@@ -330,6 +330,22 @@ public final class Attachment {
      * 接收失败时的中文说明。不同系统的报错差别很大，这里把它翻译成用户能照着做的建议。
      */
     public static String importErrorHint(Throwable error) {
+        return importErrorHint(error, null);
+    }
+
+    /**
+     * @param uriString 来源 URI。鸿蒙原生 App 转发过来的文件是 {@code content://ohos/<包名>/data/storage/el2/...}，
+     *                  这类地址只转了路径、没转读权限，换几种读法都读不到，要单独给操作步骤。
+     */
+    public static String importErrorHint(Throwable error, String uriString) {
+        if (isHarmonyShareUri(uriString)) {
+            return "这是鸿蒙原生应用（比如微信）分享出来的沙箱文件：卓易通只把路径转给了 Android 应用，"
+                    + "没有把读权限一起给过来，所以 WhaleShell 读不到内容，换几种读法也一样。\n"
+                    + "可以这样做：\n"
+                    + "① 在微信里点开这个文件 → 右上角「…」→「保存到手机」；\n"
+                    + "② 打开「卓易通 → 我的 → 文件互传」，点右下角「+」把文件导入；\n"
+                    + "③ 回到 WhaleShell，点下面的「重新选择」，在系统文件选择器里选它。";
+        }
         if (error == null) {
             return "";
         }
@@ -356,6 +372,17 @@ public final class Attachment {
             return "文件名太长，系统不接受。请先把文件改个短一点的名字再发送。";
         }
         return "";
+    }
+
+    /** 鸿蒙（卓易通）把原生沙箱文件转给 Android 时会用 content://ohos/<包名>/data/storage/el2/... */
+    private static boolean isHarmonyShareUri(String uriString) {
+        if (uriString == null) {
+            return false;
+        }
+        String lower = uriString.toLowerCase(Locale.ROOT);
+        return lower.startsWith("content://ohos/")
+                || lower.contains("/data/storage/el2/")
+                || lower.contains("content://ohos%2f");
     }
 
     public boolean isImage() {

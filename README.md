@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.13.1（versionCode 37）**
+> 当前版本：**0.1.13.2（versionCode 38）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -185,6 +185,12 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.13.2**：跨应用接收文件的补充：
+  - 鸿蒙原生应用（微信等）分享出来的 content://ohos/<包名>/data/storage/el2/...
+    是沙箱路径，卓易通只转了路径没转读权限，App 换几种读法也读不到——现在会识别这种地址，
+    直接给出三步操作（微信「保存到手机」→ 卓易通「文件互传」导入 → 回来「重新选择」）；
+  - 一次分享里带多个地址时（data / EXTRA_STREAM / ClipData）逐个尝试，能读的那个就收下；
+  - 报错详情里补上分享来源（action / MIME）和所有尝试过的地址，方便排查；
 - **0.1.13.1**：修复「接收文件失败：read failed: EACCES」：
   - 接收其它 App 分享的文件时依次尝试 4 种读法（openInputStream → 只取文件描述符 →
     直接向提供方 openFile → 读提供方给出的 _data 真实路径），第一次失败会隔 200ms 再试一次；
