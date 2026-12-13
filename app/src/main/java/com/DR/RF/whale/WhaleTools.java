@@ -32,9 +32,10 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Whale（AI）可以调用的工具集：内置 Linux 命令、文件读取/写入、目录浏览。
+ * Whale（AI）可以调用的工具集：内置 Linux 命令、文件读取/写入、目录浏览、子智能体。
  *
  * 工具定义符合 OpenAI / DeepSeek 的 function calling 格式；
  * 所有方法都会阻塞，必须在后台线程调用。
@@ -57,6 +58,14 @@ public final class WhaleTools {
     public static final String TOOL_MOVE_FILE = "move_file";
     public static final String TOOL_RENAME_FILE = "rename_file";
     public static final String TOOL_SET_WALLPAPER = "set_wallpaper";
+    public static final String TOOL_RUN_SUBAGENT = "run_subagent";
+
+    /** 子智能体最多几轮“思考 + 工具调用” */
+    private static final int MAX_SUBAGENT_ROUNDS = 6;
+    /** 一次提问里最多启动几个子智能体，避免费用失控 */
+    private static final int MAX_SUBAGENTS_PER_TURN = 2;
+    /** 只允许「主智能体 → 子智能体」一层，子智能体不能再往下分 */
+    private static final int MAX_SUBAGENT_DEPTH = 1;
 
     /** 可识别的图片扩展名（小写，不带点） */
     private static final String[] IMAGE_EXTENSIONS = {
@@ -69,14 +78,38 @@ public final class WhaleTools {
 
     private final Context context;
     private final AlpineExec exec;
+    /** 子智能体要用同一个 Key 发请求；为空时不出现在工具列表里 */
+    private final String apiKey;
+    /** 0 = 主智能体，1 = 子智能体（不能再往下分） */
+    private final int depth;
+    private final AtomicInteger subAgentRuns = new AtomicInteger();
 
     public WhaleTools(Context context, AlpineExec exec) {
+        this(context, exec, null, 0);
+    }
+
+    public WhaleTools(Context context, AlpineExec exec, String apiKey, int depth) {
         this.context = context.getApplicationContext();
         this.exec = exec;
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.depth = depth;
+    }
+
+    /** 当前会话可用的工具；没有 API Key（或已经是子智能体）时不提供 run_subagent */
+    public JSONArray definitionsForModel() {
+        boolean withSubAgent = !apiKey.isEmpty() && depth < MAX_SUBAGENT_DEPTH;
+        return definitions(withSubAgent);
     }
 
     /** 工具定义（每次新建，避免 JSONArray 被复用修改） */
     public static JSONArray definitions() {
+        return definitions(true);
+    }
+
+    /**
+     * @param includeSubAgent 是否包含 run_subagent（子智能体自己的工具列表里不能有这个）
+     */
+    public static JSONArray definitions(boolean includeSubAgent) {
         JSONArray tools = new JSONArray();
 
         JSONObject runParams = schemaObject();
@@ -240,6 +273,24 @@ public final class WhaleTools {
                 "把一张图片设置为手机桌面壁纸（会立即生效，执行前先向用户确认）。",
                 wallpaperParams));
 
+        if (includeSubAgent) {
+            JSONObject subParams = schemaObject();
+            putObject(subParams, "properties", object(
+                    "task", stringProperty("交给子智能体的完整任务描述。它看不到当前对话，"
+                            + "要把背景、文件绝对路径、目标写清楚，例如「读取 /sdcard/Download/报告.txt，"
+                            + "总结出 3 条结论和所有日期」。"),
+                    "focus", stringProperty("可选：希望子智能体重点给出什么（例如只返回文件清单、只返回结论）。"),
+                    "max_rounds", integerProperty("子智能体最多执行几轮，默认 4，最大 6。")
+            ));
+            putArray(subParams, "required", arrayOf("task"));
+            tools.put(tool(TOOL_RUN_SUBAGENT,
+                    "把一件相对独立的小任务交给子智能体去做：它有自己的对话上下文，"
+                            + "能自己调用文件/命令工具，最后只把结论交回来，不占用当前对话的上下文。"
+                            + "适合：批量分析多个文件、把一个目录整理成摘要、查资料后对比、需要大量试错和中间输出的任务。"
+                            + "一次提问最多用 2 次，子智能体不能再创建子智能体。",
+                    subParams));
+        }
+
         android.util.Log.d("WhaleTools", "tool definitions: " + tools.length());
         return tools;
     }
@@ -307,6 +358,9 @@ public final class WhaleTools {
             }
             if (TOOL_SET_WALLPAPER.equals(name)) {
                 return setWallpaper(arguments);
+            }
+            if (TOOL_RUN_SUBAGENT.equals(name)) {
+                return runSubAgent(arguments);
             }
             return "未知工具：" + name;
         } catch (Exception e) {
@@ -775,6 +829,61 @@ public final class WhaleTools {
                 bitmap.recycle();
             }
         }
+    }
+
+    // ==================== 子智能体 ====================
+
+    /**
+     * 主智能体调用：新建一个只带文件/命令工具的子智能体跑完子任务，返回它的结论。
+     * 子智能体看不到当前对话，所以任务描述必须自包含。
+     */
+    private String runSubAgent(JSONObject args) {
+        if (apiKey.isEmpty()) {
+            return "当前没有可用的 DeepSeek API Key，无法启动子智能体。";
+        }
+        if (depth >= MAX_SUBAGENT_DEPTH) {
+            return "子智能体不能再创建子智能体，请自己完成这个任务。";
+        }
+        int used = subAgentRuns.incrementAndGet();
+        if (used > MAX_SUBAGENTS_PER_TURN) {
+            return "这次提问已经启动过 " + MAX_SUBAGENTS_PER_TURN + " 个子智能体了，剩下的部分请自己完成。";
+        }
+        String task = args.optString("task", "").trim();
+        if (task.isEmpty()) {
+            return "缺少 task 参数：请写清楚要子智能体做什么（它看不到当前对话）。";
+        }
+        String focus = args.optString("focus", "").trim();
+        int rounds = args.optInt("max_rounds", 4);
+        rounds = Math.max(1, Math.min(rounds, MAX_SUBAGENT_ROUNDS));
+
+        final WhaleTools child = new WhaleTools(context, exec, apiKey, depth + 1);
+        JSONArray childTools = definitions(false);
+        String result = SubAgent.run(apiKey, task, focus, rounds, childTools,
+                new SubAgent.ToolHandler() {
+                    @Override
+                    public String execute(String name, String arguments) {
+                        if (TOOL_RUN_SUBAGENT.equals(name)) {
+                            return "子智能体不能再创建子智能体。";
+                        }
+                        return child.execute(name, arguments);
+                    }
+                }, deviceBrief());
+        return result;
+    }
+
+    /** 给子智能体一句话环境说明，避免它猜路径 */
+    private String deviceBrief() {
+        String backend;
+        if (exec == null) {
+            backend = "未初始化";
+        } else if (exec.isPrepared()) {
+            backend = exec.getBackendLabel();
+        } else {
+            backend = "首次执行命令时自动准备（优先 Alpine，失败回退系统 Shell）";
+        }
+        return "运行环境：Android API " + android.os.Build.VERSION.SDK_INT
+                + "；手机存储根目录 " + AlpineExec.externalRoot().getAbsolutePath()
+                + "（文件工具里 ~ 就表示它）；命令后端：" + backend + "。";
     }
 
     /** 目标参数是已存在的目录时，保留源文件名 */

@@ -190,6 +190,127 @@
 				android:layout_height="wrap_content"
 				android:layout_marginStart="4dp"
 				android:layout_marginTop="20dp"
+				android:text="跨应用关联" />
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="8dp"
+				android:background="@drawable/bg_card_flat"
+				android:orientation="vertical">
+
+				<LinearLayout
+					android:id="@+id/layout_open_default"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:background="?attr/selectableItemBackground"
+					android:clickable="true"
+					android:focusable="true"
+					android:gravity="center_vertical"
+					android:minHeight="64dp"
+					android:orientation="horizontal"
+					android:paddingStart="14dp"
+					android:paddingTop="12dp"
+					android:paddingEnd="14dp"
+					android:paddingBottom="12dp">
+
+					<ImageView
+						android:layout_width="34dp"
+						android:layout_height="34dp"
+						android:background="@drawable/bg_chip_soft"
+						android:contentDescription="跨应用关联"
+						android:padding="7dp"
+						android:src="@drawable/ic_apps"
+						android:tint="@color/app_accent" />
+
+					<LinearLayout
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_marginStart="12dp"
+						android:layout_weight="1"
+						android:orientation="vertical">
+
+						<TextView
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:text="默认打开方式"
+							android:textColor="@color/app_text_primary"
+							android:textSize="15sp" />
+
+						<TextView
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:layout_marginTop="2dp"
+							android:text="其它 App 里「打开 / 分享」文件时可以选 WhaleShell"
+							android:textColor="@color/app_text_secondary"
+							android:textSize="12sp" />
+					</LinearLayout>
+
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="›"
+						android:textColor="@color/app_text_secondary"
+						android:textSize="22sp" />
+				</LinearLayout>
+
+				<View
+					android:layout_width="match_parent"
+					android:layout_height="1dp"
+					android:layout_marginStart="60dp"
+					android:background="@color/app_divider" />
+
+				<LinearLayout
+					android:id="@+id/layout_test_open"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:background="?attr/selectableItemBackground"
+					android:clickable="true"
+					android:focusable="true"
+					android:minHeight="64dp"
+					android:orientation="horizontal"
+					android:paddingStart="16dp"
+					android:paddingTop="12dp"
+					android:paddingEnd="10dp"
+					android:paddingBottom="12dp">
+
+					<LinearLayout
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:orientation="vertical">
+
+						<TextView
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:text="测试：发送一个文件"
+							android:textColor="@color/app_text_primary"
+							android:textSize="15sp" />
+
+						<TextView
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:layout_marginTop="2dp"
+							android:text="选一个文件，体验「发送给 AI / 用终端打开 / 定位」"
+							android:textColor="@color/app_text_secondary"
+							android:textSize="12sp" />
+					</LinearLayout>
+
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="›"
+						android:textColor="@color/app_text_secondary"
+						android:textSize="22sp" />
+				</LinearLayout>
+			</LinearLayout>
+
+			<TextView
+				style="@style/WS.SectionLabel"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="4dp"
+				android:layout_marginTop="20dp"
 				android:text="实验性功能" />
 
 			<LinearLayout

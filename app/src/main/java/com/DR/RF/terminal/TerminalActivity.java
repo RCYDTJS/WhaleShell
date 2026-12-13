@@ -4,6 +4,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -51,6 +52,13 @@ import java.util.Locale;
  */
 public class TerminalActivity extends AppCompatActivity {
 
+    /** 可选：打开终端后自动进入这个文件/目录（文件页「用终端打开」、跨应用分享用） */
+    public static final String EXTRA_PATH = "term_path";
+    /** 可选：强制这次会话使用系统 Shell（Alpine 内看不到 /storage） */
+    public static final String EXTRA_FORCE_SYSTEM = "term_force_system";
+    /** 可选：启动完成后自动执行一条命令 */
+    public static final String EXTRA_COMMAND = "term_command";
+
     private static final int MAX_OUTPUT_CHARS = 200_000;
 
     private static final int COLOR_PROMPT = 0xFFE0E0E0;
@@ -85,6 +93,11 @@ public class TerminalActivity extends AppCompatActivity {
     private boolean commandRunning = false;
     private boolean diagnosing = false;
 
+    /** 启动后要进入的位置 / 自动执行的命令（来自 Intent） */
+    private String pendingPath;
+    private String pendingCommand;
+    private boolean forceSystemShell;
+
     private final List<String> history = new ArrayList<>();
     private int historyIndex = -1;
 
@@ -106,6 +119,12 @@ public class TerminalActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_terminal);
+
+        if (getIntent() != null) {
+            pendingPath = getIntent().getStringExtra(EXTRA_PATH);
+            pendingCommand = getIntent().getStringExtra(EXTRA_COMMAND);
+            forceSystemShell = getIntent().getBooleanExtra(EXTRA_FORCE_SYSTEM, false);
+        }
 
         output = findViewById(R.id.term_output);
         status = findViewById(R.id.term_status);
@@ -614,11 +633,46 @@ public class TerminalActivity extends AppCompatActivity {
         focusInput();
     }
 
+    /** 从文件页 / 跨应用打开时：自动 cd 到文件所在目录并列出来；也可以带一条要执行的命令 */
+    private void runPendingActions() {
+        if (session == null) {
+            return;
+        }
+        if (pendingPath != null && !pendingPath.trim().isEmpty()) {
+            String path = pendingPath.trim();
+            pendingPath = null;
+            File target = new File(path);
+            File dir = target.isDirectory() ? target : target.getParentFile();
+            if (dir != null && dir.isDirectory()) {
+                if (session.isSystemShell()) {
+                    String listing = target.isFile()
+                            ? " && ls -l " + shellQuote(target.getName()) : " && ls -l";
+                    executeCommand("cd " + shellQuote(dir.getAbsolutePath()) + listing);
+                } else {
+                    appendOutput("[*] Alpine 内部看不到手机存储 " + dir.getAbsolutePath()
+                            + "（只有 /home 可用）。想看这个位置，可在设置 → 启动方式里切换到系统 Shell。\n");
+                }
+            } else {
+                appendOutput("[*] 目录不存在：" + path + "\n");
+            }
+        }
+        if (pendingCommand != null && !pendingCommand.trim().isEmpty()) {
+            String command = pendingCommand.trim();
+            pendingCommand = null;
+            executeCommand(command);
+        }
+    }
+
+    /** 单引号转义，路径里有空格/中文也安全 */
+    private static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
     private void startSession() {
         status.setText("正在准备终端…");
         appendOutput("正在启动终端会话…\n");
 
-        session = new TerminalSession(this);
+        session = new TerminalSession(this, forceSystemShell);
         session.start(new TerminalSession.Listener() {
             @Override
             public void onReady(String shellName, String abi, String initialCwd) {
@@ -638,6 +692,12 @@ public class TerminalActivity extends AppCompatActivity {
                         focusInput();
                     }
                 }, 400);
+                uiHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        runPendingActions();
+                    }
+                }, 600);
             }
 
             @Override

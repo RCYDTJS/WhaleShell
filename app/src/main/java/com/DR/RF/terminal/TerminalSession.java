@@ -96,6 +96,11 @@ public class TerminalSession {
     private final Context appContext;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    /** 这次会话强制使用系统 Shell（从文件页「用终端打开」时用：Alpine 内看不到 /storage） */
+    private final boolean forceSystemShell;
+    /** 当前会话是否真的跑在 /system/bin/sh 上（而不是 proot 里的 Alpine） */
+    private volatile boolean systemShell = false;
+
     private Process process;
     private BufferedWriter writer;
     private volatile boolean stopped = false;
@@ -116,7 +121,16 @@ public class TerminalSession {
     private final Map<String, String> commandEnv = new java.util.LinkedHashMap<>();
 
     public TerminalSession(Context context) {
+        this(context, false);
+    }
+
+    public TerminalSession(Context context, boolean forceSystemShell) {
         this.appContext = context.getApplicationContext();
+        this.forceSystemShell = forceSystemShell;
+    }
+
+    public boolean isSystemShell() {
+        return systemShell;
     }
 
     public boolean isReady() {
@@ -134,6 +148,12 @@ public class TerminalSession {
     }
 
     private void startInternal() {
+        if (forceSystemShell) {
+            emit("[*] 从文件页打开：直接使用系统 Shell（/system/bin/sh），"
+                    + "这样才能进到手机存储里的目录。\n");
+            startSystemShellFallback("系统 Shell（本地文件）");
+            return;
+        }
         String lastError = null;
         try {
             AlpineRuntime.ExecSpec execSpec = AlpineRuntime.prepare(appContext, new AlpineRuntime.Progress() {
@@ -235,22 +255,39 @@ public class TerminalSession {
             }
 
             // 回退系统 shell
-            shellLabel = (execSpec == null)
-                    ? (AlpineRuntime.isSystemShellForced(appContext)
-                        ? "系统 Shell（手动选择）"
-                        : "系统 Shell（Alpine 不可用，已回退 /system/bin/sh）")
-                    : "系统 Shell（Alpine 启动失败，已回退 /system/bin/sh）";
-            abi = "";
-            variantLabel = "";
             if (lastError != null && !lastError.trim().isEmpty()) {
                 emit("[!] " + lastError.trim() + "\n");
             }
-            // 回退 shell 也用 Linux/home 作为工作目录，尽量保持目录结构一致
-            File fallbackHome = AlpineRuntime.getHomeDir(appContext);
-            if (!fallbackHome.exists()) {
-                fallbackHome.mkdirs();
-            }
-            initialCwd = fallbackHome.getAbsolutePath();
+            startSystemShellFallback((execSpec == null)
+                    ? (AlpineRuntime.isSystemShellForced(appContext)
+                        ? "系统 Shell（手动选择）"
+                        : "系统 Shell（Alpine 不可用，已回退 /system/bin/sh）")
+                    : "系统 Shell（Alpine 启动失败，已回退 /system/bin/sh）");
+        } catch (final Exception e) {
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (listener != null) {
+                        listener.onError("终端启动失败：" + e.getMessage());
+                    }
+                }
+            });
+        }
+    }
+
+    /** 启动 /system/bin/sh 回退会话（Alpine 不可用、用户选择系统 Shell、或从文件页打开时） */
+    private void startSystemShellFallback(String label) {
+        shellLabel = label;
+        abi = "";
+        variantLabel = "";
+        systemShell = true;
+        // 回退 shell 也用 Linux/home 作为工作目录，尽量保持目录结构一致
+        File fallbackHome = AlpineRuntime.getHomeDir(appContext);
+        if (!fallbackHome.exists()) {
+            fallbackHome.mkdirs();
+        }
+        initialCwd = fallbackHome.getAbsolutePath();
+        try {
             ProcessBuilder pb = new ProcessBuilder("/system/bin/sh");
             pb.environment().put("PATH", "/sbin:/system/sbin:/system/bin:/system/xbin:/vendor/bin");
             pb.environment().put("TERM", "xterm");

@@ -54,6 +54,7 @@ import com.DR.RF.page.SafBrowserActivity;
 import com.DR.RF.page.SettingsActivity;
 import com.DR.RF.page.UpdateActivity;
 import com.DR.RF.page.UpdateChecker;
+import com.DR.RF.terminal.TerminalActivity;
 import com.DR.RF.whale.WhaleActivity;
 import com.DR.RF.whale.WhaleTools;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -89,6 +90,8 @@ public class MainActivity extends AppCompatActivity {
     private File currentDir;
     /** 从编辑器返回后需要刷新目录 */
     private boolean pendingReload = false;
+    /** 桌面快捷方式带来的目标路径，等存储权限就绪后再跳转 */
+    private String pendingStartPath;
 
     // 变化检测
     private ListView changeListView;
@@ -120,6 +123,9 @@ public class MainActivity extends AppCompatActivity {
 protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_main);
+    // 桌面快捷方式：先记下目标路径，等存储权限确认后再跳转
+    pendingStartPath = getIntent() == null ? null
+            : getIntent().getStringExtra(ShortcutHelper.EXTRA_START_PATH);
 
     // 文件页有壁纸：浅色模式用半透明白色状态栏 + 深色图标；深色模式沿用深色状态栏
     boolean nightMode = (getResources().getConfiguration().uiMode
@@ -360,6 +366,7 @@ if (fileListView != null) {
     // 权限已授予，加载目录
     currentDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
     loadDirectory(currentDir);
+    applyPendingStartPath();
 }
         
         private void loadBackgroundImage() {
@@ -628,8 +635,14 @@ private void loadDirectory(File dir) {
 }else if (id == R.id.menu_edit) {
     openEditor(file);
     return true;
-} else if (id == R.id.menu_ai_view) {
+} else if (id == R.id.menu_send_ai) {
     openWithAi(file);
+    return true;
+} else if (id == R.id.menu_open_terminal) {
+    openInTerminal(file);
+    return true;
+} else if (id == R.id.menu_create_shortcut) {
+    createShortcut(file);
     return true;
 } else if (id == R.id.menu_rename) {
     showRenameDialog(file);
@@ -691,8 +704,9 @@ private void loadDirectory(File dir) {
                 menu.findItem(R.id.menu_edit).setVisible(file.isFile()
                         && file.length() <= TextFile.EDITOR_LIMIT
                         && TextFile.isProbablyText(file));
-                menu.findItem(R.id.menu_ai_view).setVisible(file.isFile()
-                        && WhaleTools.isImageName(file.getName()));
+                menu.findItem(R.id.menu_send_ai).setVisible(file.isFile());
+                menu.findItem(R.id.menu_open_terminal).setVisible(true);
+                menu.findItem(R.id.menu_create_shortcut).setVisible(true);
                 menu.findItem(R.id.menu_rename).setVisible(true);
                 menu.findItem(R.id.menu_delete).setVisible(true);
 
@@ -744,14 +758,72 @@ private void loadDirectory(File dir) {
         startActivity(intent);
     }
 
-    /** 长按图片 → 用 AI 看这张图 */
+    /** 长按文件 → 发送给 AI（图片给视觉模型看，文本直接读给 AI，不用 AI 再翻目录） */
     private void openWithAi(File target) {
         if (target == null || !target.isFile()) {
             return;
         }
         Intent intent = new Intent(this, WhaleActivity.class);
-        intent.putExtra(WhaleActivity.EXTRA_IMAGE_PATH, target.getAbsolutePath());
+        intent.putExtra(WhaleActivity.EXTRA_FILE_PATH, target.getAbsolutePath());
+        intent.putExtra(WhaleActivity.EXTRA_PROMPT,
+                WhaleTools.isImageName(target.getName()) ? "看看这张图片" : "帮我看看这个文件");
         startActivity(intent);
+    }
+
+    /** 在终端里打开文件所在目录（跨应用/文件页入口都走这里，默认系统 Shell） */
+    private void openInTerminal(File target) {
+        if (target == null) {
+            return;
+        }
+        Intent intent = new Intent(this, TerminalActivity.class);
+        intent.putExtra(TerminalActivity.EXTRA_PATH, target.getAbsolutePath());
+        intent.putExtra(TerminalActivity.EXTRA_FORCE_SYSTEM, true);
+        startActivity(intent);
+    }
+
+    /** 在桌面创建指向这个文件/文件夹的快捷方式 */
+    private void createShortcut(File target) {
+        if (target == null) {
+            return;
+        }
+        String message = ShortcutHelper.create(this, target);
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    /** 桌面快捷方式 / 其它页面传进来的路径：跳到文件所在目录 */
+    private void navigateToPath(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return;
+        }
+        File target = new File(path.trim());
+        File dir;
+        if (target.isDirectory()) {
+            dir = target;
+        } else if (target.isFile()) {
+            dir = target.getParentFile();
+        } else {
+            Toast.makeText(this, "文件或文件夹已不存在：" + path, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (dir == null || !canReadDir(dir)) {
+            Toast.makeText(this, "无法打开该位置（系统权限限制）", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        currentDir = dir;
+        loadDirectory(dir);
+        if (target.isFile()) {
+            Toast.makeText(this, "已定位到 " + target.getName(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** 有快捷方式待处理路径时立即跳过去（权限就绪后调用） */
+    private void applyPendingStartPath() {
+        String path = pendingStartPath;
+        if (path == null || path.trim().isEmpty()) {
+            return;
+        }
+        pendingStartPath = null;
+        navigateToPath(path);
     }
 
     /** 新建文件 / 新建文件夹（在当前目录） */
@@ -1142,6 +1214,7 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
                 // 已授权，加载目录
                 currentDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
                 loadDirectory(currentDir);
+                applyPendingStartPath();
             } else {
                 Toast.makeText(this, "未授予权限，部分功能可能无法使用", Toast.LENGTH_LONG).show();
             }
@@ -1150,6 +1223,22 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     }
     // 其他原有处理...
 }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent == null) {
+            return;
+        }
+        String path = intent.getStringExtra(ShortcutHelper.EXTRA_START_PATH);
+        if (path != null && !path.trim().isEmpty()) {
+            pendingStartPath = path;
+            if (currentDir != null) {
+                applyPendingStartPath();
+            }
+        }
+    }
     
 
     private void testSafAccess(Uri treeUri) {

@@ -35,6 +35,9 @@
     <!-- 图片管理：把图片设为壁纸 -->
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
 
+    <!-- 创建桌面快捷方式（Android 7.x 及更老的桌面走 INSTALL_SHORTCUT 广播） -->
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT"/>
+
     <!-- targetSdk 30+ 时仍能看到有启动入口的应用 -->
     <queries>
         <intent>
@@ -68,6 +71,7 @@
         <activity
             android:name=".main.MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:label="@string/app_name">
 
             <intent-filter>
@@ -102,6 +106,52 @@
             android:name=".whale.WhaleActivity"
             android:exported="false"
             android:label="Whale" />
+
+        <!-- 跨应用关联：其它 App「打开 / 分享」文件时进来，可选发送给 AI、用终端打开或定位 -->
+        <activity
+            android:name=".whale.ReceiveActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="用 WhaleShell 打开"
+            android:theme="@style/Theme.Receive">
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+
+                <data android:scheme="file"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+
+            <!-- 有些 App 打开文件时不带 MIME type，这里单独匹配 file:// 与 content:// -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+
+                <category android:name="android.intent.category.DEFAULT"/>
+
+                <data android:scheme="file"/>
+                <data android:scheme="content"/>
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+
+                <category android:name="android.intent.category.DEFAULT"/>
+
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+
+                <category android:name="android.intent.category.DEFAULT"/>
+
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".terminal.TerminalActivity"

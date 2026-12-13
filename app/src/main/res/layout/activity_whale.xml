@@ -176,6 +176,16 @@
                 android:src="@drawable/ic_image"
                 android:tint="@color/app_text_secondary" />
 
+            <ImageView
+                android:id="@+id/btn_attach_file"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="发送文件"
+                android:padding="9dp"
+                android:src="@drawable/ic_attach_file"
+                android:tint="@color/app_text_secondary" />
+
             <EditText
                 android:id="@+id/chat_input"
                 android:layout_width="0dp"

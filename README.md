@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.12.0（versionCode 35）**
+> 当前版本：**0.1.13.0（versionCode 36）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -54,7 +54,23 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   自定义壁纸能透出来；文件列表占满剩余高度，「返回上级」固定在底部；
   自动扫描只在后台静默进行，手动「扫描变化」才展开结果面板（可收起）；
 - 扫描进度实时显示；返回上级、无权限目录等边界情况已处理；
-- 文件变化实时监控（通知）、长按标记/保护文件。
+- 文件变化实时监控（通知）、长按标记/保护文件；
+- **长按菜单**：发送给 AI、用终端打开、创建桌面快捷方式、编辑、重命名、删除、标记、保护。
+
+### 跨应用关联与桌面快捷方式
+
+- **跨应用打开 / 分享**：App 声明了 `VIEW`（`file://`、`content://`、`*/*`）与
+  `SEND` / `SEND_MULTIPLE` 的 intent filter。在其它 App 里「用 WhaleShell 打开」或「分享到 WhaleShell」后，
+  会弹出一个选择框：
+  - **发送给 Whale AI**：文件直接作为附件进入 Whale，文本内容内联，AI 不用切换目录；
+  - **用终端打开所在目录**：打开终端（默认系统 Shell）并自动 `cd` 到文件所在目录、`ls -l` 列出来；
+  - **在文件管理器中定位**：跳到该文件所在目录；
+- **接收说明**：`content://` 分享进来的文件会先复制到应用私有目录 `files/whale_files/<时间戳>/`，
+  避免授权过期后打不开；设置页「跨应用关联 → 测试：发送一个文件」可以完整走一遍这个流程；
+- **桌面快捷方式**：长按文件/文件夹选「创建桌面快捷方式」。Android 8.0+ 走
+  `ShortcutManager.requestPinShortcut`（系统会弹确认框），更老的系统用 launcher 的
+  `INSTALL_SHORTCUT` 广播；点快捷方式打开 App 并直接跳到该文件所在目录；
+- 设置页「跨应用关联 → 默认打开方式」可跳到系统应用信息页，把某些类型默认交给 WhaleShell。
 
 ### 进程管理
 
@@ -71,9 +87,14 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 ### Whale（AI 助手）
 
 - **DeepSeek 对话**，保留多轮上下文；
-- **让 AI 看图**：点输入框左边的图片按钮选一张图，或在文件页长按图片选「用 AI 看这张图」；
-  带图片的请求会自动切换支持视觉的 `deepseek-flash` 模型，可以描述照片、读截图里的文字、看图表；
-  图片会先在本地缩到 1568px 并压缩再上传，历史里最多重新附带最近 3 张图片（节省 token）；
+- **让 AI 看图和文件**：点输入框左边的图片按钮选一张图，或点「📎」选任意文件；
+  在文件页长按文件选「发送给 AI」；其它 App 里用 WhaleShell 打开/分享文件也会送到这里。
+  图片自动切换支持视觉的 `deepseek-flash` 模型；文本文件（UTF-8/GB18030/UTF-16，≤256KB）
+  会把内容直接内联进消息，AI 打开就知道文件在哪、内容是什么，**不需要再 list_dir 或 cd 到目录**；
+  二进制文件只给绝对路径，需要时让 AI 用工具分析；
+- **子智能体**：遇到「整理这个目录」「批量分析这几个文件」这类相对独立的任务，AI 可以调用
+  `run_subagent` 派一个子智能体去做。子智能体有自己的上下文、能自己调用文件和命令工具，
+  最后只把结论交回来，不会把大量中间输出塞进主对话；一次提问最多 2 个、不能再嵌套，且有 3 分钟上限；
 - **对话持久化**：会话保存在 SQLite，重开 App 自动恢复最近对话；顶部「对话」可查看近期会话列表
   （保留 30 天，超过 30 天自动清理），支持切换、新建、长按删除；
 - **工具执行记录也会保存**：assistant 的 tool_calls 和工具结果一并入库，用户回复「继续」时
@@ -89,6 +110,7 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   - **图片管理**：`list_images`（列出目录/子目录里的图片，带分辨率、大小、修改时间）、
     `image_info`（单张图片的格式、分辨率、宽高比、大小）、`copy_file` / `move_file` / `rename_file`
     （复制、移动、重命名，整理相册用）、`set_wallpaper`（把图片设为桌面壁纸）；
+  - `run_subagent`：把独立小任务交给子智能体，返回它的结论（见上）；
 - 聊天界面会显示每次工具调用的命令与结果，过程透明；
 - 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
 - **执行环境可切换**：点击顶部状态栏，在「自动（优先 Alpine）」和「仅系统 Shell（/system/bin/sh）」
@@ -112,6 +134,8 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 - 设置项：ABI 选择、兼容模式（关闭 seccomp 加速）、启动方式（Alpine / 系统 Shell）、
   执行模式（自动 / 交互式 / 逐条命令）、proot 配置（重新探测）、查看存储路径、
   清除 Alpine 文件系统、重启终端；
+- **从文件页/其它 App 打开**：会强制使用系统 Shell（Alpine 内部看不到 `/storage`），
+  启动后自动 `cd` 到文件所在目录并列出文件；
 - 提示符前缀为 **WSM**（时间 / 退出码 / 当前目录 / `$`）。
 
 > **兼容性说明**：Alpine 依赖 proot 在 Android 上做路径翻译。多数普通 Android 设备可以正常使用；
@@ -148,9 +172,9 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 
 ```text
 app/src/main/java/com/DR/RF/
-├─ main/        文件页、底部导航
+├─ main/        文件页、底部导航、桌面快捷方式
 ├─ page/        DeepSeek 客户端、文件编辑器、关于页
-├─ whale/       Whale 页面、AI 工具集（Linux 命令 / 文件读写）
+├─ whale/       Whale 页面、AI 工具集、子智能体、附件、跨应用接收
 ├─ filelogic/   文件扫描、变化监控、文本编码工具
 └─ terminal/    终端：AlpineRuntime / TerminalSession / AlpineExec
                 / TerminalActivity / TerminalDiagnostics / TerminalInputView
@@ -161,6 +185,18 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.13.0**：三项能力：
+  - **AI 直接收文件**：输入框新增「📎」文件按钮，任意文件都能直接发给 AI。文本内容内联进消息，
+    图片走 `deepseek-flash` 视觉模型，二进制只给路径——AI 不需要再 `list_dir` / `cd` 到目录；
+    文件页长按任意文件即可「发送给 AI」，对话记录里也保存附件内容；
+  - **AI 子智能体**：新增 `run_subagent` 工具（工具总数 17）。主智能体可以把整理目录、批量分析
+    这类独立任务派给子智能体，子智能体有自己的上下文和工具，只把结论交回来；一次提问最多 2 个、
+    不能嵌套、3 分钟上限；
+  - **跨应用关联 + 桌面快捷方式**：其它 App「用 WhaleShell 打开 / 分享」文件时弹出选择框
+    （发送给 AI / 用终端打开所在目录 / 在文件管理器中定位）；长按文件可创建桌面快捷方式
+    （Android 8+ 固定快捷方式，旧系统走 launcher 广播），点快捷方式直接跳到该目录；
+    终端新增「从文件页打开」：强制系统 Shell，自动 `cd` 到文件目录并 `ls -l`；
+    设置页新增「跨应用关联」分组；
 - **0.1.12.0**：终端快捷按键改成 Termux 风格：从顶部移到键盘上方，固定两行
   （粘贴 / 复制 / 键盘 / 诊断 / ↑ / ↓ / 符号，以及 `/ | - ~ & $ *`），等宽无边框、点按即插入，
   「符号」里是完整字符集；**键盘弹出时自动隐藏底部导航**（文件 / Whale / 终端），

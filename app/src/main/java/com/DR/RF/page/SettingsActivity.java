@@ -35,6 +35,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private static final int REQUEST_CODE_PICK_BG = 1003;
     private static final int REQUEST_CODE_BETA_TREE = 1004;
+    private static final int REQUEST_CODE_TEST_OPEN = 1005;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -125,6 +126,43 @@ public class SettingsActivity extends AppCompatActivity {
                 startActivityForResult(intent, REQUEST_CODE_PICK_BG);
             }
         });
+
+        // 4️⃣ 跨应用关联
+        findViewById(R.id.layout_open_default).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openDefaultAppsSettings();
+            }
+        });
+        findViewById(R.id.layout_test_open).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startTestOpen();
+            }
+        });
+    }
+
+    /** 跳到系统「默认打开方式」页面，让用户把某些类型默认交给 WhaleShell */
+    private void openDefaultAppsSettings() {
+        try {
+            Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "无法打开系统设置：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** 选一个文件，走一遍跨应用接收流程，验证「发送给 AI / 用终端打开 / 定位」 */
+    private void startTestOpen() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, REQUEST_CODE_TEST_OPEN);
+        } catch (Exception e) {
+            Toast.makeText(this, "没有可用的文件选择器", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** β 方法：让 DocumentsUI 以「零宽字符路径」为初始目录打开，用户选中后获得 SAF 授权 */
@@ -239,6 +277,16 @@ public class SettingsActivity extends AppCompatActivity {
                 // 通知 MainActivity 更新背景图
                 Intent intent = new Intent("ACTION_BG_UPDATED");
                 sendBroadcast(intent);
+            }
+            return;
+        }
+        if (requestCode == REQUEST_CODE_TEST_OPEN) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Intent receive = new Intent(this, com.DR.RF.whale.ReceiveActivity.class);
+                receive.setAction(Intent.ACTION_VIEW);
+                receive.setData(data.getData());
+                receive.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(receive);
             }
             return;
         }

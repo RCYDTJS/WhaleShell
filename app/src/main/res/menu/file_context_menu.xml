@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
-        android:id="@+id/menu_ai_view"
-        android:title="用 AI 看这张图" />
+        android:id="@+id/menu_send_ai"
+        android:title="发送给 AI" />
+    <item
+        android:id="@+id/menu_open_terminal"
+        android:title="用终端打开" />
+    <item
+        android:id="@+id/menu_create_shortcut"
+        android:title="创建桌面快捷方式" />
     <item
         android:id="@+id/menu_edit"
         android:title="编辑" />

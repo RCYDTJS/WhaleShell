@@ -73,9 +73,14 @@ public class WhaleActivity extends AppCompatActivity {
     private static final int MAX_HISTORY_CHARS = 60000;
     private static final int TOOL_BUBBLE_LIMIT = 1400;
 
-    /** 从文件管理器「用 AI 看这张图」进来时传的图片路径 */
+    /** 从文件管理器「发送给 AI」进来时传的文件路径（图片或任意文件） */
+    public static final String EXTRA_FILE_PATH = "file_path";
+    /** 旧版图片入口，保留兼容 */
     public static final String EXTRA_IMAGE_PATH = "image_path";
+    /** 跨应用分享进来时预填到输入框的文字 */
+    public static final String EXTRA_PROMPT = "prompt";
     private static final int REQUEST_PICK_IMAGE = 4001;
+    private static final int REQUEST_PICK_FILE = 4002;
     /** 历史里最多重新附带几张图片，避免每轮请求都上传一大堆图片 */
     private static final int MAX_HISTORY_IMAGES = 3;
 
@@ -91,8 +96,8 @@ public class WhaleActivity extends AppCompatActivity {
     private View imagePreviewBar;
     private ImageView ivAttachPreview;
     private TextView tvAttachName;
-    /** 待发送的图片（已复制到应用目录） */
-    private File pendingImage;
+    /** 待发送的附件（图片已复制到应用目录） */
+    private Attachment pendingAttachment;
 
     private final List<DeepSeekClient.Message> history = new ArrayList<>();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -179,13 +184,22 @@ public class WhaleActivity extends AppCompatActivity {
         findViewById(R.id.btn_attach_image).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                pickImage();
+                pickAttachment(true);
             }
         });
+        View btnAttachFile = findViewById(R.id.btn_attach_file);
+        if (btnAttachFile != null) {
+            btnAttachFile.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pickAttachment(false);
+                }
+            });
+        }
         findViewById(R.id.btn_attach_remove).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                clearPendingImage();
+                clearPendingAttachment();
             }
         });
 
@@ -209,18 +223,39 @@ public class WhaleActivity extends AppCompatActivity {
         }
         updateLinuxUi();
 
-        // 从文件管理器「用 AI 看这张图」进来：直接把图片挂到输入框上方
+        // 从文件管理器 / 其它 App 进来：把文件挂到输入框上方；分享的文字预填到输入框
         if (savedInstanceState == null) {
-            String imagePath = getIntent().getStringExtra(EXTRA_IMAGE_PATH);
-            if (imagePath != null && !imagePath.trim().isEmpty()) {
-                File image = new File(imagePath);
-                if (image.isFile() && ImageAttachment.isImageFile(image)) {
-                    setPendingImage(image);
-                    chatInput.setHint("想让我看这张图的什么？");
-                } else {
-                    Toast.makeText(this, "图片不存在或格式不支持", Toast.LENGTH_SHORT).show();
-                }
-            }
+            handleIncomingIntent(getIntent());
+        }
+    }
+
+    /** 处理「发送给 AI」/ 跨应用分享带进来的文件或文字 */
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String prompt = intent.getStringExtra(EXTRA_PROMPT);
+        if (prompt != null && !prompt.trim().isEmpty()) {
+            chatInput.setText(prompt.trim());
+            chatInput.setSelection(chatInput.getText().length());
+        }
+        String path = intent.getStringExtra(EXTRA_FILE_PATH);
+        if (path == null || path.trim().isEmpty()) {
+            path = intent.getStringExtra(EXTRA_IMAGE_PATH);
+        }
+        if (path == null || path.trim().isEmpty()) {
+            return;
+        }
+        Attachment attachment = Attachment.fromPath(path);
+        if (attachment == null) {
+            Toast.makeText(this, "文件不存在或无法读取", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        setPendingAttachment(attachment);
+        if (attachment.isImage()) {
+            chatInput.setHint("想让我看这张图的什么？");
+        } else {
+            chatInput.setHint("想让我对这个文件做什么？");
         }
     }
 
@@ -235,7 +270,10 @@ public class WhaleActivity extends AppCompatActivity {
                 + "• 执行命令（ls、grep、apk add、python3…）\n"
                 + "• 查看 / 修改手机里的文件\n"
                 + "• 列出已安装应用 / 启动其他 App\n"
-                + "• 看图：点输入框左边的图片按钮，或在文件页长按图片选「用 AI 看这张图」\n"
+                + "• 看图：点输入框左边的图片按钮，或在文件页长按图片选「发送给 AI」\n"
+                + "• 直接发文件：点「📎」选任意文件（文本会直接读给你），或在文件页长按选「发送给 AI」；\n"
+                + "  其它 App 里「用 WhaleShell 打开 / 分享」也会送到这里，不需要我再去翻目录\n"
+                + "• 分头做事：遇到整理目录、批量分析这类任务，我会派子智能体去跑，只把结论带回来\n"
                 + "• 分析项目、写脚本\n"
                 + "鸿蒙/卓易通上 proot 不可用时，AI 会自动改用系统 Shell；"
                 + "也可以点下方状态栏手动选「仅系统 Shell」。\n"
@@ -246,38 +284,41 @@ public class WhaleActivity extends AppCompatActivity {
         scrollToBottom();
     }
 
-    // ==================== 图片输入 ====================
+    // ==================== 附件输入 ====================
 
-    private void pickImage() {
+    /**
+     * @param imagesOnly true = 图片按钮，只列图片；false = 文件按钮，任意文件（文本会直接内联给 AI）
+     */
+    private void pickAttachment(boolean imagesOnly) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("image/*");
+        intent.setType(imagesOnly ? "image/*" : "*/*");
         try {
-            startActivityForResult(intent, REQUEST_PICK_IMAGE);
+            startActivityForResult(intent, imagesOnly ? REQUEST_PICK_IMAGE : REQUEST_PICK_FILE);
         } catch (Exception e) {
-            Toast.makeText(this, "没有可用的图片选择器", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "没有可用的文件选择器", Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_PICK_IMAGE || resultCode != Activity.RESULT_OK
-                || data == null || data.getData() == null) {
+        if ((requestCode != REQUEST_PICK_IMAGE && requestCode != REQUEST_PICK_FILE)
+                || resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
             return;
         }
         final Uri uri = data.getData();
-        Toast.makeText(this, "正在读取图片…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "正在读取文件…", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    final File imported = ImageAttachment.importFromUri(WhaleActivity.this, uri);
+                    final Attachment imported = Attachment.importFromUri(WhaleActivity.this, uri);
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
                             if (!isFinishing()) {
-                                setPendingImage(imported);
+                                setPendingAttachment(imported);
                             }
                         }
                     });
@@ -287,30 +328,34 @@ public class WhaleActivity extends AppCompatActivity {
                         public void run() {
                             if (!isFinishing()) {
                                 Toast.makeText(WhaleActivity.this,
-                                        "读取图片失败：" + (e.getMessage() == null ? "未知错误" : e.getMessage()),
+                                        "读取文件失败：" + (e.getMessage() == null ? "未知错误" : e.getMessage()),
                                         Toast.LENGTH_SHORT).show();
                             }
                         }
                     });
                 }
             }
-        }, "whale-image-import").start();
+        }, "whale-file-import").start();
     }
 
-    private void setPendingImage(File file) {
-        pendingImage = file;
+    private void setPendingAttachment(Attachment attachment) {
+        pendingAttachment = attachment;
         imagePreviewBar.setVisibility(View.VISIBLE);
-        tvAttachName.setText(ImageAttachment.describe(file));
-        Bitmap thumbnail = decodeThumbnail(file, 200);
-        if (thumbnail != null) {
-            ivAttachPreview.setImageBitmap(thumbnail);
+        tvAttachName.setText(attachment.summary());
+        if (attachment.isImage()) {
+            Bitmap thumbnail = decodeThumbnail(attachment.file, 200);
+            if (thumbnail != null) {
+                ivAttachPreview.setImageBitmap(thumbnail);
+            } else {
+                ivAttachPreview.setImageResource(R.drawable.ic_image);
+            }
         } else {
-            ivAttachPreview.setImageResource(R.drawable.ic_image);
+            ivAttachPreview.setImageResource(R.drawable.ic_doc);
         }
     }
 
-    private void clearPendingImage() {
-        pendingImage = null;
+    private void clearPendingAttachment() {
+        pendingAttachment = null;
         imagePreviewBar.setVisibility(View.GONE);
         ivAttachPreview.setImageDrawable(null);
     }
@@ -331,24 +376,6 @@ public class WhaleActivity extends AppCompatActivity {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inSampleSize = sample;
             return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** 历史消息里附带的图片路径 */
-    private static File imageFromPayload(String payload) {
-        if (payload == null || payload.trim().isEmpty() || payload.startsWith("[")) {
-            return null;
-        }
-        try {
-            JSONObject json = new JSONObject(payload);
-            String path = json.optString("image", "");
-            if (path.isEmpty()) {
-                return null;
-            }
-            File file = new File(path);
-            return file.isFile() ? file : null;
         } catch (Exception e) {
             return null;
         }
@@ -429,19 +456,29 @@ public class WhaleActivity extends AppCompatActivity {
                 continue;
             }
             boolean user = "user".equals(role);
-            File image = user ? imageFromPayload(message.payload) : null;
+            Attachment attachment = user ? Attachment.fromPayload(message.payload) : null;
             String caption = message.content == null ? "" : message.content;
-            if (image != null) {
-                appendBubble("🖼 " + image.getName()
-                        + (caption.trim().isEmpty() ? "" : "\n" + caption), true);
-            } else {
-                appendBubble(message.content, user);
+            String display = caption;
+            if (user && attachment != null) {
+                display = attachment.bubbleLabel()
+                        + (caption.trim().isEmpty() ? "" : "\n" + caption);
+            } else if (user) {
+                String name = Attachment.payloadName(message.payload);
+                if (!name.isEmpty()) {
+                    display = "📎 " + name + "（文件已不在了）"
+                            + (caption.trim().isEmpty() ? "" : "\n" + caption);
+                }
+            }
+            appendBubble(display, user);
+            String modelContent = caption;
+            if (user && attachment != null && attachment.savedBlock != null) {
+                modelContent = caption + (caption.trim().isEmpty() ? "" : "\n\n") + attachment.savedBlock;
             }
             DeepSeekClient.Message restored = user
-                    ? DeepSeekClient.Message.user(caption)
+                    ? DeepSeekClient.Message.user(modelContent)
                     : DeepSeekClient.Message.assistant(caption);
-            if (user && image != null) {
-                restored.imagePath = image.getAbsolutePath();
+            if (user && attachment != null && attachment.isImage()) {
+                restored.imagePath = attachment.file.getAbsolutePath();
             }
             history.add(restored);
         }
@@ -657,7 +694,7 @@ public class WhaleActivity extends AppCompatActivity {
                     });
                 }
             }, isForceSystemShell());
-            whaleTools = new WhaleTools(this, linuxExec);
+            whaleTools = new WhaleTools(this, linuxExec, getApiKey(), 0);
         }
         return whaleTools;
     }
@@ -676,9 +713,10 @@ public class WhaleActivity extends AppCompatActivity {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         prefs.edit().putString(PREF_API_KEY, editText.getText().toString().trim()).apply();
-                        // 换了 Key，重新尝试工具调用
+                        // 换了 Key，重新尝试工具调用；子智能体也要用新 Key，所以重建工具集
                         toolsUnsupported = false;
                         prefs.edit().remove(PREF_TOOLS_UNSUPPORTED).apply();
+                        resetLinux();
                         Toast.makeText(WhaleActivity.this, "API Key 已保存", Toast.LENGTH_SHORT).show();
                     }
                 })
@@ -692,11 +730,18 @@ public class WhaleActivity extends AppCompatActivity {
             return;
         }
         final String typed = chatInput.getText().toString().trim();
-        final File image = pendingImage;
-        if (typed.isEmpty() && image == null) {
+        final Attachment attachment = pendingAttachment;
+        if (typed.isEmpty() && attachment == null) {
             return;
         }
-        final String text = typed.isEmpty() ? "看看这张图片" : typed;
+        final String text;
+        if (!typed.isEmpty()) {
+            text = typed;
+        } else if (attachment.isImage()) {
+            text = "看看这张图片";
+        } else {
+            text = "帮我看看这个文件";
+        }
         final String apiKey = getApiKey();
         if (apiKey.isEmpty()) {
             Toast.makeText(this, "请先设置 DeepSeek API Key", Toast.LENGTH_SHORT).show();
@@ -709,23 +754,24 @@ public class WhaleActivity extends AppCompatActivity {
             conversationId = chatStore.createConversation(makeTitle(text));
         }
         String payload = null;
-        if (image != null) {
+        String modelContent = text;
+        if (attachment != null) {
             try {
-                JSONObject json = new JSONObject();
-                json.put("image", image.getAbsolutePath());
-                payload = json.toString();
+                payload = attachment.toPayload().toString();
             } catch (Exception ignored) {
             }
+            modelContent = text + "\n\n" + attachment.promptBlock();
         }
         chatStore.appendMessage(conversationId, "user", text, payload);
-        appendBubble(image == null ? text : "🖼 " + image.getName() + "\n" + text, true);
-        DeepSeekClient.Message userMessage = DeepSeekClient.Message.user(text);
-        if (image != null) {
-            userMessage.imagePath = image.getAbsolutePath();
+        appendBubble(attachment == null ? text : attachment.bubbleLabel() + "\n" + text, true);
+        DeepSeekClient.Message userMessage = DeepSeekClient.Message.user(modelContent);
+        if (attachment != null && attachment.isImage()) {
+            userMessage.imagePath = attachment.file.getAbsolutePath();
         }
         history.add(userMessage);
-        clearPendingImage();
-        final TextView thinking = appendBubble(image != null ? "正在看图片…" : "思考中…", false);
+        clearPendingAttachment();
+        final TextView thinking = appendBubble(attachment == null ? "思考中…"
+                : (attachment.isImage() ? "正在看图片…" : "正在读文件…"), false);
 
         busy = true;
         btnSend.setEnabled(false);
@@ -764,7 +810,7 @@ public class WhaleActivity extends AppCompatActivity {
                 final boolean useTools = isLinuxEnabled() && !toolsUnsupported;
                 DeepSeekClient.Reply reply;
                 try {
-                    reply = client.complete(messages, useTools ? WhaleTools.definitions() : null, model);
+                    reply = client.complete(messages, useTools ? getWhaleTools().definitionsForModel() : null, model);
                 } catch (DeepSeekClient.ApiException apiError) {
                     if (useTools && apiError.statusCode == 400
                             && looksLikeToolsUnsupported(apiError.responseBody)) {
@@ -944,6 +990,7 @@ public class WhaleActivity extends AppCompatActivity {
             if (value.isEmpty()) value = args.optString("path", "");
             if (value.isEmpty()) value = args.optString("package", "");
             if (value.isEmpty()) value = args.optString("url", "");
+            if (value.isEmpty()) value = args.optString("task", "");
             return value.length() > 120 ? value.substring(0, 120) + "…" : value;
         } catch (Exception e) {
             return "";
@@ -1051,6 +1098,10 @@ public class WhaleActivity extends AppCompatActivity {
         }
         if (WhaleTools.TOOL_LIST_DIR.equals(call.name)) {
             return "列出目录 " + (path.isEmpty() ? "（手机存储根目录）" : path);
+        }
+        if (WhaleTools.TOOL_RUN_SUBAGENT.equals(call.name)) {
+            String task = args == null ? "" : args.optString("task", "");
+            return "启动子智能体\n" + (task.length() > 300 ? task.substring(0, 300) + "…" : task);
         }
         return "调用工具 " + call.name;
     }
@@ -1165,8 +1216,15 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("\n11) image_info：查看单张图片的格式、分辨率、大小等信息。")
                     .append("\n12) copy_file / move_file / rename_file：复制、移动、重命名文件（整理图片/相册时用）。")
                     .append("\n13) set_wallpaper：把图片设为桌面壁纸（会立即生效，执行前先确认）。")
-                    .append("\n图片：用户可以在输入框左侧附上一张图片，或从文件页长按图片选「用 AI 看这张图」；")
-                    .append("带图片的请求会自动使用支持视觉的 deepseek-flash 模型，你能直接看到图片内容并回答细节问题。")
+                    .append("\n14) run_subagent：把一件相对独立的小任务交给子智能体，它有自己的上下文、")
+                    .append("能自己调用文件/命令工具，只把结论交回来。适合批量分析多个文件、把一个目录整理成摘要、")
+                    .append("查资料后对比。它看不到当前对话，任务描述里必须写清绝对路径、背景和期望输出；")
+                    .append("一次提问最多用 2 次，子智能体不能再创建子智能体。")
+                    .append("\n附件：用户可以通过输入框左侧的按钮直接发来图片或任意文件，也可以从文件页长按选「发送给 AI」、")
+                    .append("或在其它 App 里用 WhaleShell 打开/分享文件。附件会以「[附件]」开头内联在用户消息里，")
+                    .append("包含文件的绝对路径、大小和内容：图片会自动用支持视觉的 deepseek-flash 模型，你可以直接看图；")
+                    .append("文本会直接给出内容；二进制只给路径。看到「[附件]」就说明文件已经在你手上了，")
+                    .append("不要再 list_dir 找它、也不要先 cd 到它所在目录，直接用这个绝对路径读写即可。")
                     .append("历史里最多重新附带最近 3 张图片；更早的图片只有文件名和文字描述。")
                     .append("\n规则：需要执行命令或查看/修改文件时，直接调用工具，不要只说“我做不到”，也不要编造命令输出；")
                     .append("修改或删除用户的重要文件前，先用一句话说明目的；不要操作系统关键目录和无关应用的数据。")

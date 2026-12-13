@@ -13,6 +13,15 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
+    <!-- 跨应用接收文件时的透明容器（只弹对话框，不显示页面） -->
+    <style name="Theme.Receive" parent="AppTheme">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <!-- 设计系统根样式（供点号继承使用） -->
     <style name="WS" />
 
