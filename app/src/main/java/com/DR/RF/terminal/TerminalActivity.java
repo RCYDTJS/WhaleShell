@@ -610,11 +610,57 @@ public class TerminalActivity extends AppCompatActivity {
             render();
             return;
         }
+        historyIndex = -1;
+        DangerGuard.Risk risk = DangerGuard.check(command,
+                session != null && session.isSystemShell());
+        if (risk != null) {
+            showDangerCommandConfirm(command, risk);
+            return;
+        }
+        executeWithHistory(command);
+    }
+
+    /** 记录历史并执行一条命令 */
+    private void executeWithHistory(String command) {
         if (history.isEmpty() || !history.get(history.size() - 1).equals(command)) {
             history.add(command);
         }
         historyIndex = -1;
         executeCommand(command);
+    }
+
+    /**
+     * 危险命令（清空根目录 / 手机存储 / home 等）先弹确认框：
+     * 说明当前是系统 Shell 还是 Alpine、删掉会有什么后果；取消则把命令放回输入框。
+     */
+    private void showDangerCommandConfirm(final String command, final DangerGuard.Risk risk) {
+        render();
+        new AlertDialog.Builder(this)
+                .setTitle("危险命令确认：" + risk.title)
+                .setMessage(risk.detail + "\n\n命令：\n" + command)
+                .setPositiveButton("仍要执行", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        executeWithHistory(command);
+                    }
+                })
+                .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        inputLine = command;
+                        render();
+                        focusInput();
+                    }
+                })
+                .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                    @Override
+                    public void onCancel(DialogInterface dialog) {
+                        inputLine = command;
+                        render();
+                        focusInput();
+                    }
+                })
+                .show();
     }
 
     private void executeCommand(String command) {

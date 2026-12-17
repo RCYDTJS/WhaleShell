@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.13.2（versionCode 38）**
+> 当前版本：**0.1.13.3（versionCode 39）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 
 ---
@@ -136,6 +136,9 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   清除 Alpine 文件系统、重启终端；
 - **从文件页/其它 App 打开**：会强制使用系统 Shell（Alpine 内部看不到 `/storage`），
   启动后自动 `cd` 到文件所在目录并列出文件；
+- **危险命令确认**：`rm -rf /`、`rm -rf /*`、`rm -rf /sdcard`、`rm -rf ~` 这类会清空根目录、
+  手机存储、home 或 App 数据的递归删除命令，执行前会弹「危险命令确认」说明后果；
+  取消后命令会放回输入框，方便修改；AI 的 `run_linux_command` 遇到这类命令会直接拒绝执行；
 - 提示符前缀为 **WSM**（时间 / 退出码 / 当前目录 / `$`）。
 
 > **兼容性说明**：Alpine 依赖 proot 在 Android 上做路径翻译。多数普通 Android 设备可以正常使用；
@@ -146,6 +149,12 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 > 终端和 Whale（AI）在卓易通上都会自动回退系统 Shell（`/system/bin/sh`）：Android 自带的
 > `ls` / `cat` / `grep` / `sh` 等命令可用，但没有 `apk` / `apt` 等 Alpine 包管理；
 > 也可以在 Whale 页顶部状态栏手动选「仅系统 Shell」，避免每次探测 proot。
+>
+> ⚠️ **系统 Shell 与 App 同权限**：本 App 申请了「所有文件访问权限」，在系统 Shell 里执行
+> `rm -rf /*` 会删除手机共享存储（`/storage/emulated/0`）里的文件和 App 数据，App 可能因此无法再启动。
+> 自 0.1.13.3 起，这类命令会先弹「危险命令确认」；AI 不能代替确认，会直接拒绝。
+> 如果误删导致 App 打不开：到系统设置里清除 WhaleShell 的数据，或卸载后重装即可恢复
+> （设置、聊天记录和终端 home 会清空）。
 
 ## 构建
 
@@ -160,7 +169,7 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   ```
 
 - 产物：`app/build/outputs/apk/debug/app-debug.apk`；
-- 单元测试（终端路径解析 / 命令脚本 / proot 参数生成 / AI 命令脚本 / 文本编码识别）：
+- 单元测试（终端路径解析 / 命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令脚本 / 文本编码识别）：
 
   ```bash
   ./gradlew :app:testDebugUnitTest
@@ -185,6 +194,14 @@ app/src/test/java/com/DR/RF/  终端与 AI 工具逻辑的单元测试
 
 ## 更新日志
 
+- **0.1.13.3**：终端危险命令保护：
+  - 终端里执行 `rm -rf /`、`rm -rf /*`、`rm -rf /sdcard`、`rm -rf ~`、`rm -rf /home`、
+    `rm -rf *` 等递归删除命令前，先弹「危险命令确认」，写明当前是系统 Shell 还是 Alpine、
+    会删掉什么（系统 Shell 下会删手机共享存储和 App 数据）；取消后命令回到输入框；
+  - 识别 `sudo` / `busybox` / 绝对路径的 rm，以及 `; && ||` 连接的复合命令；
+  - AI 的 `run_linux_command` 遇到这类命令直接拒绝并提示用户到终端手动确认，AI 不能越过确认；
+  - 背景：在鸿蒙（卓易通）上终端会回退为系统 Shell（`/system/bin/sh`），与 App 同权限，
+    误敲 `rm -rf /*` 会删掉手机存储里的文件和 App 数据，App 之后可能无法启动；
 - **0.1.13.2**：跨应用接收文件的补充：
   - 鸿蒙原生应用（微信等）分享出来的 content://ohos/<包名>/data/storage/el2/...
     是沙箱路径，卓易通只转了路径没转读权限，App 换几种读法也读不到——现在会识别这种地址，

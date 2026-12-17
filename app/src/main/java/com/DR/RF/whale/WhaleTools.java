@@ -15,6 +15,7 @@ import com.DR.RF.filelogic.AppInventory;
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.terminal.AlpineExec;
 import com.DR.RF.terminal.AlpineRuntime;
+import com.DR.RF.terminal.DangerGuard;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -374,6 +375,12 @@ public final class WhaleTools {
         String command = args.optString("command", "").trim();
         if (command.isEmpty()) {
             return "缺少 command 参数。";
+        }
+        DangerGuard.Risk risk = DangerGuard.check(command, true);
+        if (risk != null) {
+            return "已拦截危险命令（" + risk.title + "）：" + risk.detail
+                    + "\n为了安全，AI 不会执行会清空根目录、手机存储或 App 数据的命令；"
+                    + "如果确实需要，请让用户在「终端」页手动输入，并在确认弹窗里点「仍要执行」。";
         }
         String workDir = args.optString("cwd", "").trim();
         int timeoutSeconds = args.optInt("timeout_seconds", 120);
