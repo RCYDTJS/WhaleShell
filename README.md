@@ -235,8 +235,8 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   tar.bz2 / gz 的压缩与解压；该库使用 `java.nio.file`，因此压缩 / 解压功能需 **Android 8.0（API 26）及以上**，
   低于 8.0 时点「压缩…」/「解压到…」会在入口直接提示「当前系统版本过低」，`ArchiveManager` 另有
   `LinkageError` 兜底（不会崩溃）；
-- 单元测试：共 **14 个测试类、135 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
-  `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 5；其余 49 个为终端路径解析 /
+- 单元测试：共 **14 个测试类、141 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
+  `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 11；其余 49 个为终端路径解析 /
   命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令工具 / 文本编码等原有测试）。其中 `FileSearchEngineTest` 的 1 个符号链接成环用例
   在无法创建符号链接的环境会自动跳过；数量与结果以实际运行和 `app/build/test-results/testDebugUnitTest/` 为准：
 
@@ -245,9 +245,11 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   ```
 
 - 终端资源说明见 `terminal-assets-notes.md`（proot 依赖库补丁、rootfs 来源与校验值）。
-- **发版清单 `update.json`**：仓库根目录的 `update.json` 是「检查更新」的静态备用通道（raw.gitcode.com）。
-  GitCode 公共 API 匿名请求被限流（HTTP 429）时，App 自动改读它；每次发版后必须同步更新其中的
-  `tag`、`notes`、`apkUrl`、`pageUrl`，并确认原始文件地址可访问，否则限流期间备用检查会停留在旧版本。
+- **发版清单 `update.json` + `latest` 标签**：「检查更新」的备用通道由两部分组成：① 轻量标签 `latest`
+  指向最新发布提交（App 读 `gitcode.com/.../*.git/info/refs?service=git-upload-pack`，找到与它同一提交的
+  版本标签）；② 该 Release 的 `update.json` 附件提供完整更新说明 / APK 地址（附件缺失时 App 会按固定命名约定
+  拼出 APK 地址，仍可更新）。每次发版后必须：把仓库根目录 `update.json` 更新为新版本并作为 **Release 附件**
+  （与 APK 一起）上传；把 `latest` 标签移到该版本提交并推送。否则 API 限流期间备用通道会拿不到最新版本或完整说明。
 
 ## 目录结构
 
@@ -275,14 +277,15 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 ## 更新日志
 
 - **0.1.15.1**：修复「检查更新」遇到 GitCode 公共 API 限流（HTTP 429）就失败的问题：
-  - 实测不带 token 请求 `releases/latest` 会返回 429；改为**双通道**：先查官方 API，失败（429 / 超时 / 5xx 等）
-    时自动改读仓库 main 分支的静态清单 `update.json`（raw.gitcode.com CDN，不受 API 匿名限流影响），
-    仍能拿到最新版本号、更新说明、APK 下载地址与 Release 页；
+- 实测不带 token 请求 `releases/latest` 会返回 429；改为**双通道**：先查官方 API，失败（429 / 超时 / 5xx 等）
+  时自动走「Git 标签 + Release 清单」备用通道：读 git smart HTTP `info/refs`（不走 api.gitcode.com），
+  由移动标签 `latest` 找到最新版本标签；再读该 Release 的 `update.json` 附件获取完整说明 / APK 地址
+  （附件缺失时按固定命名约定拼出 APK 地址），仍能拿到最新版本号、更新说明与 Release 页；
   - 备用通道成功时更新页状态标注「（备用通道）」；下载仍走 Release APK 附件；
   - 两条通道都失败时显示用户能看懂的提示（说明「GitCode 接口限流（HTTP 429），备用通道也不可用…」），
     并在错误状态提供「改用浏览器打开 Release 页」入口；下载失败也可改用浏览器下载 APK；
-  - 启动静默检查、手动检查、新版本弹窗共用这套双通道逻辑；新增 `UpdateFallbackTest`（5 用例）；
-  - 发版流程新增约定：每次发布同步更新根目录 `update.json`。
+  - 启动静默检查、手动检查、新版本弹窗共用这套双通道逻辑；新增 `UpdateFallbackTest`（11 用例）；
+- 发版流程新增约定：每次发布同步更新根目录 `update.json`、把它作为 Release 附件上传，并移动/推送 `latest` 标签。
 
 - **0.1.15.0**：**全站界面美化「Ocean Glass 2.0」**（只改视觉与呈现，不改功能逻辑）：
   - 深海蓝 + 冰蓝玻璃设计系统：统一渐变圆角顶栏、22dp 卡片、柔和描边、按钮/输入框/胶囊与 28dp 圆角弹窗

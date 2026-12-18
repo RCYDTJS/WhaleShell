@@ -9,17 +9,31 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 检查 GitCode 上最新 Release 的纯逻辑（网络 + JSON），供更新界面和启动时静默检查共用。
  *
  * <p>0.1.15.1 起支持 429 兜底：GitCode 的公开 API 对匿名请求限流（HTTP 429）时，
- * 自动改读仓库 main 分支上的静态清单 {@code update.json}（raw.gitcode.com CDN，
- * 不受 API 限流影响）；两条通道都失败时给出友好提示，并可在更新页改用浏览器打开发布页。</p>
+ * 自动走「Git 标签 + Release 清单资产」备用通道：</p>
+ * <ol>
+ *   <li>读取 {@code gitcode.com/.../*.git/info/refs?service=git-upload-pack}（git smart HTTP，
+ *       不走 api.gitcode.com），找到移动标签 {@code latest} 指向的提交；</li>
+ *   <li>在 refs/tags 中找与这个提交相同的版本标签（如 V0.1.15.1），即最新发布版本号；</li>
+ *   <li>读取该 Release 的 {@code update.json} 附件拿完整更新说明 / APK 地址；
+ *       若该附件不存在或读不到，就按约定拼出 APK 地址与 Release 页，仍能完成更新；
+ *       启动静默检查、手动检查、新版本弹窗都共用这套双通道逻辑。</li>
+ * </ol>
  *
- * <p>发版提醒：每次发布新版本后，请同步更新仓库根目录的 {@code update.json}
- * （tag / notes / apkUrl / pageUrl），否则 API 限流期间的备用检查会停留在旧版本。</p>
+ * <p>发版提醒：每次发布新版本后，请（1）把仓库根目录 {@code update.json} 同步成新版本，
+ * 并作为 Release 附件上传（与 APK 一起）；（2）把轻量标签 {@code latest} 指到该版本提交并推送。
+ * 否则 API 限流期间，备用通道会拿不到最新版本或完整说明。</p>
  */
 public final class UpdateChecker {
 
@@ -27,9 +41,13 @@ public final class UpdateChecker {
             "https://api.gitcode.com/api/v5/repos/Fantasm_s/WhaleShell/releases/latest";
     public static final String RELEASES_PAGE =
             "https://gitcode.com/Fantasm_s/WhaleShell/releases";
-    /** 备用通道：仓库 main 分支根目录的静态更新清单（raw CDN，不走 api.gitcode.com） */
-    public static final String FALLBACK_JSON_URL =
-            "https://raw.gitcode.com/Fantasm_s/WhaleShell/raw/main/update.json";
+    /** Git smart HTTP 的 refs 广告：不经过 api.gitcode.com，不受匿名 API 限流影响 */
+    public static final String GIT_REFS_URL =
+            "https://gitcode.com/Fantasm_s/WhaleShell.git/info/refs?service=git-upload-pack";
+    /** 指向最新发布提交的轻量标签（每次发版同步移动） */
+    public static final String LATEST_TAG = "latest";
+    /** Release 附件里的清单文件名（与仓库根目录 update.json 同一份内容） */
+    public static final String MANIFEST_ASSET_NAME = "update.json";
 
     private static final int CONNECT_TIMEOUT_MS = 8000;
     private static final int READ_TIMEOUT_MS = 8000;
@@ -39,7 +57,7 @@ public final class UpdateChecker {
         public final String notes;
         public final String apkUrl;
         public final String pageUrl;
-        /** true 表示本次结果来自备用通道 update.json（主 API 失败 / 被限流） */
+        /** true 表示本次结果来自备用通道（主 API 失败 / 被限流） */
         public final boolean fallback;
 
         Info(String tag, String notes, String apkUrl, String pageUrl) {
@@ -59,7 +77,7 @@ public final class UpdateChecker {
     }
 
     /**
-     * 查询最新版本。先走官方 API；失败（含 HTTP 429 限流）时自动尝试静态备用清单。
+     * 查询最新版本。先走官方 API；失败（含 HTTP 429 限流）时自动走备用通道。
      * 两条通道都失败才抛 IOException，消息已整理成用户能看懂的话。
      */
     public static Info fetchLatest() throws IOException {
@@ -70,11 +88,11 @@ public final class UpdateChecker {
             primaryError = describe(e);
         }
         try {
-            Info mirrored = fetchFromMirror();
+            Info mirrored = fetchFromGitRefs();
             if (mirrored != null) {
                 return mirrored;
             }
-            throw new IOException("备用清单为空");
+            throw new IOException("备用通道无法确定最新版本");
         } catch (Exception fallbackError) {
             throw new IOException(describeFailure(primaryError, describe(fallbackError)));
         }
@@ -114,37 +132,148 @@ public final class UpdateChecker {
         return new Info(tag, notes, apkUrl, pageUrl, false);
     }
 
-    // ===================== 通道二：静态备用清单 update.json =====================
+    // ===================== 通道二：Git 标签 + Release 清单资产 =====================
 
-    private static Info fetchFromMirror() throws Exception {
-        // 带上时间戳，避免 CDN 长时间缓存旧清单；raw CDN 不走 api.gitcode.com，不会 429
-        String url = FALLBACK_JSON_URL + "?t=" + System.currentTimeMillis();
-        JSONObject json = new JSONObject(downloadText(url));
-        String tag = firstNonEmpty(
-                json.optString("tag", null),
-                json.optString("tag_name", null),
-                json.optString("version", null));
-        if (tag == null) {
-            throw new IOException("备用清单缺少版本号");
+    private static Info fetchFromGitRefs() throws Exception {
+        String refsText = downloadText(GIT_REFS_URL);
+        String latestTag = findLatestReleaseTag(refsText);
+        if (latestTag == null) {
+            throw new IOException("版本标签读取失败");
         }
-        String notes = firstNonEmpty(
-                json.optString("notes", null),
-                json.optString("body", null),
-                json.optString("releaseNotes", null));
-        if (notes == null) {
-            notes = "";
+        String pageUrl = pageUrlForTag(latestTag);
+        String apkUrl = apkUrlForTag(latestTag);
+        String notes = null;
+
+        // 尝试读取该 Release 的 update.json 附件（和 APK 同一个 CDN，不受 API 限流影响），拿完整说明
+        try {
+            String manifestUrl = RELEASES_PAGE + "/download/" + latestTag + "/"
+                    + MANIFEST_ASSET_NAME + "?t=" + System.currentTimeMillis();
+            JSONObject manifest = new JSONObject(downloadText(manifestUrl));
+            String manifestTag = firstNonEmpty(
+                    manifest.optString("tag", null),
+                    manifest.optString("tag_name", null),
+                    manifest.optString("version", null));
+            // 清单必须是同一版本，防止缓存 / 旧附件错配
+            if (manifestTag == null || compareVersions(manifestTag, latestTag) == 0) {
+                notes = firstNonEmpty(
+                        manifest.optString("notes", null),
+                        manifest.optString("body", null),
+                        manifest.optString("releaseNotes", null));
+                String manifestApk = firstNonEmpty(
+                        manifest.optString("apkUrl", null),
+                        manifest.optString("apk_url", null),
+                        manifest.optString("downloadUrl", null));
+                if (manifestApk != null) {
+                    apkUrl = manifestApk;
+                }
+                String manifestPage = firstNonEmpty(
+                        manifest.optString("pageUrl", null),
+                        manifest.optString("page_url", null));
+                if (manifestPage != null) {
+                    pageUrl = manifestPage;
+                }
+            }
+        } catch (Exception ignored) {
+            // 清单资产缺失 / 解析失败：不影响更新，使用下面的通用说明与约定地址
         }
-        String apkUrl = firstNonEmpty(
-                json.optString("apkUrl", null),
-                json.optString("apk_url", null),
-                json.optString("downloadUrl", null));
-        String pageUrl = firstNonEmpty(
-                json.optString("pageUrl", null),
-                json.optString("page_url", null));
-        if (pageUrl == null) {
-            pageUrl = pageUrlForTag(tag);
+
+        if (notes == null || notes.trim().isEmpty()) {
+            notes = "已通过备用通道获取最新版本 " + latestTag
+                    + "（GitCode 接口限流时自动启用）。点击「立即更新」下载安装；详细更新说明请查看 Release 页面："
+                    + pageUrl;
         }
-        return new Info(tag, notes, apkUrl, pageUrl, true);
+        return new Info(latestTag, notes, apkUrl, pageUrl, true);
+    }
+
+    /**
+     * 从 git-upload-pack 的 refs 广告里确定最新发布版本标签。纯字符串解析，便于单元测试。
+     *
+     * <p>规则：{@code refs/tags/latest}（轻量或附注标签均可）指向的提交，对应哪个版本标签，
+     * 哪个就是最新版本；若没有 latest 标签，则退回「V0.x 中版本号最大」的启发式，
+     * 避免被仓库里历史遗留的 V1.x / V2.x 旧标签误导。</p>
+     */
+    static String findLatestReleaseTag(String refsText) {
+        if (refsText == null || refsText.isEmpty()) {
+            return null;
+        }
+        Map<String, String> direct = new HashMap<>();
+        Map<String, String> peeled = new HashMap<>();
+        Pattern linePattern = Pattern.compile("([0-9a-fA-F]{40})\\s+refs/tags/(\\S+)");
+        String latestSha = null;
+
+        for (String line : refsText.split("\\r?\\n")) {
+            Matcher m = linePattern.matcher(line);
+            if (!m.find()) {
+                continue;
+            }
+            String sha = m.group(1).toLowerCase(Locale.ROOT);
+            String name = m.group(2);
+            if (name.endsWith("^{}")) {
+                String base = name.substring(0, name.length() - 3);
+                peeled.put(base, sha);
+                if (LATEST_TAG.equals(base)) {
+                    latestSha = sha;
+                }
+            } else {
+                direct.put(name, sha);
+            }
+        }
+        if (latestSha == null) {
+            latestSha = peeled.get(LATEST_TAG);
+        }
+        if (latestSha == null) {
+            latestSha = direct.get(LATEST_TAG);
+        }
+
+        // 所有版本标签（排除 latest 自身与旧式非版本标签）
+        Pattern versionPattern = Pattern.compile("^[Vv]?\\d+(\\.\\d+)+$");
+        List<String> candidates = new ArrayList<>();
+        for (String name : direct.keySet()) {
+            if (!LATEST_TAG.equals(name) && versionPattern.matcher(name).matches()) {
+                candidates.add(name);
+            }
+        }
+        for (String name : peeled.keySet()) {
+            if (!LATEST_TAG.equals(name) && versionPattern.matcher(name).matches()
+                    && !candidates.contains(name)) {
+                candidates.add(name);
+            }
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+
+        String best = null;
+        if (latestSha != null) {
+            // 版本标签对应提交：附注标签取 ^{} 指向的提交，轻量标签取直接 SHA
+            for (String name : candidates) {
+                String commit = peeled.containsKey(name) ? peeled.get(name) : direct.get(name);
+                if (latestSha.equals(commit)) {
+                    if (best == null || compareVersions(name, best) > 0) {
+                        best = name;
+                    }
+                }
+            }
+        }
+        // 兜底启发式：只从 V0.x 里选版本号最大的（当前 0.x 版本线；旧 V1/V2 标签忽略）。
+        // 即使 latest 标签存在但忘了移动（还指向旧版），也能给出 V0.x 中最大的版本。
+        String highestV0 = null;
+        for (String name : candidates) {
+            String normalized = normalizeVersion(name);
+            if (!normalized.startsWith("0.")) {
+                continue;
+            }
+            if (highestV0 == null || compareVersions(name, highestV0) > 0) {
+                highestV0 = name;
+            }
+        }
+        if (best == null) {
+            return highestV0;
+        }
+        if (highestV0 != null && compareVersions(highestV0, best) > 0) {
+            return highestV0;
+        }
+        return best;
     }
 
     // ===================== 网络 / 解析辅助 =====================
@@ -168,7 +297,7 @@ public final class UpdateChecker {
                     new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    result.append(line);
+                    result.append(line).append('\n');
                 }
             }
             return result.toString();
@@ -223,6 +352,15 @@ public final class UpdateChecker {
 
     private static String pageUrlForTag(String tag) {
         return RELEASES_PAGE + "/tag/" + tag;
+    }
+
+    /** 按固定发版约定拼 APK 地址：V0.1.15.1 → .../download/V0.1.15.1/WhaleShell_Managet_0.1.15.1.apk */
+    private static String apkUrlForTag(String tag) {
+        String version = tag;
+        while (version.startsWith("v") || version.startsWith("V")) {
+            version = version.substring(1);
+        }
+        return RELEASES_PAGE + "/download/" + tag + "/WhaleShell_Managet_" + version + ".apk";
     }
 
     private static String trimToNull(String value) {
