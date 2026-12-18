@@ -146,8 +146,9 @@ public final class UpdateChecker {
 
         // 尝试读取该 Release 的 update.json 附件（和 APK 同一个 CDN，不受 API 限流影响），拿完整说明
         try {
+            // 注意：GitCode 的 Release 附件下载地址不能带 ?t= 之类的查询参数（会 404），直接用裸地址
             String manifestUrl = RELEASES_PAGE + "/download/" + latestTag + "/"
-                    + MANIFEST_ASSET_NAME + "?t=" + System.currentTimeMillis();
+                    + MANIFEST_ASSET_NAME;
             JSONObject manifest = new JSONObject(downloadText(manifestUrl));
             String manifestTag = firstNonEmpty(
                     manifest.optString("tag", null),
