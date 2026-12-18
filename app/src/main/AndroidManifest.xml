@@ -68,8 +68,10 @@
             android:enabled="true"
             android:exported="false"/>
 
+        <!-- configChanges：旋转/分屏不重建页面，压缩/解压后台任务不被中断（0.1.14.0） -->
         <activity
             android:name=".main.MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="true"
             android:launchMode="singleTop"
             android:label="@string/app_name">
@@ -157,6 +159,22 @@
             android:name=".terminal.TerminalActivity"
             android:exported="false"
             android:label="终端"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 终端命令查询（可搜索，选中后填入终端输入框） -->
+        <activity
+            android:name=".terminal.CommandLookupActivity"
+            android:exported="false"
+            android:label="命令查询"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 文件搜索（后台递归搜索、可中断） -->
+        <!-- configChanges：旋转不重建，后台搜索继续（0.1.14.0） -->
+        <activity
+            android:name=".page.FileSearchActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:label="搜索文件"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- 文本文件编辑器 -->

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 搜索页「停止」按钮：醒目的红色渐变，和「开始搜索」的蓝色主按钮明显区分 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="#D93636"
+                android:startColor="@color/app_danger" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</ripple>

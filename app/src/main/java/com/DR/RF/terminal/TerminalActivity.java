@@ -61,6 +61,9 @@ public class TerminalActivity extends AppCompatActivity {
 
     private static final int MAX_OUTPUT_CHARS = 200_000;
 
+    /** 「命令查询」页返回命令示例的请求码 */
+    private static final int REQUEST_COMMAND_LOOKUP = 2101;
+
     private static final int COLOR_PROMPT = 0xFFE0E0E0;
     private static final int COLOR_TIME = 0xFF00E5FF;
     private static final int COLOR_EXIT = 0xFF66FF66;
@@ -201,6 +204,19 @@ public class TerminalActivity extends AppCompatActivity {
             }
         });
 
+        findViewById(R.id.btn_command_lookup).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                // 先收起键盘，避免命令查询页一打开就被键盘挡住列表
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null && inputView != null) {
+                    imm.hideSoftInputFromWindow(inputView.getWindowToken(), 0);
+                }
+                startActivityForResult(new Intent(TerminalActivity.this, CommandLookupActivity.class),
+                        REQUEST_COMMAND_LOOKUP);
+            }
+        });
+
         findViewById(R.id.btn_terminal_settings).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -209,6 +225,39 @@ public class TerminalActivity extends AppCompatActivity {
         });
 
         startSession();
+    }
+
+    /**
+     * 命令查询页返回：把选中的命令示例填进输入框（不自动回车、不写历史、不触发危险命令确认）。
+     * 输入框已有内容时用空格分隔后追加，方便一次组合多条命令；用户可继续修改后再自己回车执行。
+     */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_COMMAND_LOOKUP || resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        String command = data.getStringExtra(CommandLookupActivity.EXTRA_COMMAND);
+        if (command == null) {
+            return;
+        }
+        command = command.trim();
+        if (command.isEmpty()) {
+            return;
+        }
+        if (inputLine.isEmpty()) {
+            inputLine = command;
+        } else {
+            if (!inputLine.endsWith(" ")) {
+                inputLine += " ";
+            }
+            inputLine += command;
+        }
+        composingText = "";
+        historyIndex = -1;
+        render();
+        focusInput();
+        Toast.makeText(this, "已填入命令，确认后按回车执行", Toast.LENGTH_SHORT).show();
     }
 
     @Override

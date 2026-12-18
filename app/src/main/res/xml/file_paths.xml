@@ -2,5 +2,9 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="updates" path="updates/" />
     <external-files-path name="external_updates" path="updates/" />
+    <!-- 0.1.14.0：文件页「用其它应用打开文件」通过 FileProvider 分享任意已浏览文件 -->
     <external-path name="sdcard" path="." />
+    <external-files-path name="external_files" path="." />
+    <files-path name="internal_files" path="." />
+    <cache-path name="cache" path="." />
 </paths>

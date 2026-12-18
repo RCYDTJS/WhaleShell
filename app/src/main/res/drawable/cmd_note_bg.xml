@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：详情对话框里的提示框（随日间/夜间主题变色） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/app_note_bg" />
+    <corners android:radius="10dp" />
+</shape>

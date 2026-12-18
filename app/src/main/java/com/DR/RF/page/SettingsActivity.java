@@ -1,5 +1,6 @@
 package com.DR.RF.page;
 
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -21,6 +22,7 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.DR.RF.R;
 import com.DR.RF.WhaleApp;
+import com.DR.RF.filelogic.OpenWithHelper;
 
 public class SettingsActivity extends AppCompatActivity {
 
@@ -30,6 +32,7 @@ public class SettingsActivity extends AppCompatActivity {
     private TextView tvThemeStatus;
     private SharedPreferences prefs;
     private TextView tvBgStatus;
+    private TextView tvOpenModeStatus;
 
     private boolean suppressBetaListener = false;
 
@@ -124,6 +127,16 @@ public class SettingsActivity extends AppCompatActivity {
                 Intent intent = new Intent(Intent.ACTION_PICK);
                 intent.setType("image/*");
                 startActivityForResult(intent, REQUEST_CODE_PICK_BG);
+            }
+        });
+
+        // 3.5️⃣ 文件：点击文件的打开方式（直接打开 / 用其它应用 / Whale 打开）
+        tvOpenModeStatus = findViewById(R.id.tv_open_mode_status);
+        updateOpenModeStatus();
+        findViewById(R.id.layout_default_open_mode).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showDefaultOpenModeDialog();
             }
         });
 
@@ -251,6 +264,52 @@ public class SettingsActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    // ===================== 文件：点击文件的打开方式（0.1.14.0） =====================
+
+    private void updateOpenModeStatus() {
+        if (tvOpenModeStatus == null) {
+            return;
+        }
+        tvOpenModeStatus.setText("当前：" + OpenWithHelper.label(OpenWithHelper.getDefaultMode(this)));
+    }
+
+    /** 选择点击文件时默认用哪种方式打开：直接打开（默认）/ 用其它应用打开文件 / Whale 打开 */
+    private void showDefaultOpenModeDialog() {
+        final String[] values = OpenWithHelper.MODES;
+        final String[] labels = new String[values.length];
+        for (int i = 0; i < values.length; i++) {
+            labels[i] = OpenWithHelper.label(values[i]) + "\n" + OpenWithHelper.description(values[i]);
+        }
+        String current = OpenWithHelper.getDefaultMode(this);
+        int checked = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(current)) {
+                checked = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("点击文件的打开方式")
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        OpenWithHelper.setDefaultMode(SettingsActivity.this, values[which]);
+                        updateOpenModeStatus();
+                        dialog.dismiss();
+                        Toast.makeText(SettingsActivity.this,
+                                "已设置：" + OpenWithHelper.label(values[which]), Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateOpenModeStatus();
     }
 
     // 更新背景图状态显示

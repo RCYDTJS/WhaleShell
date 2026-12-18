@@ -190,6 +190,78 @@
 				android:layout_height="wrap_content"
 				android:layout_marginStart="4dp"
 				android:layout_marginTop="20dp"
+				android:text="文件" />
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="8dp"
+				android:background="@drawable/bg_card_flat"
+				android:orientation="vertical">
+
+				<LinearLayout
+					android:id="@+id/layout_default_open_mode"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:background="?attr/selectableItemBackground"
+					android:clickable="true"
+					android:focusable="true"
+					android:gravity="center_vertical"
+					android:minHeight="64dp"
+					android:orientation="horizontal"
+					android:paddingStart="14dp"
+					android:paddingTop="12dp"
+					android:paddingEnd="14dp"
+					android:paddingBottom="12dp">
+
+					<ImageView
+						android:layout_width="34dp"
+						android:layout_height="34dp"
+						android:background="@drawable/bg_chip_soft"
+						android:contentDescription="文件打开方式"
+						android:padding="7dp"
+						android:src="@drawable/ic_file_round"
+						android:tint="@color/app_accent" />
+
+					<LinearLayout
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_marginStart="12dp"
+						android:layout_weight="1"
+						android:orientation="vertical">
+
+						<TextView
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:text="点击文件的打开方式"
+							android:textColor="@color/app_text_primary"
+							android:textSize="15sp" />
+
+						<TextView
+							android:id="@+id/tv_open_mode_status"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:layout_marginTop="2dp"
+							android:text="当前：直接打开（默认）"
+							android:textColor="@color/app_text_secondary"
+							android:textSize="12sp" />
+					</LinearLayout>
+
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="›"
+						android:textColor="@color/app_text_secondary"
+						android:textSize="22sp" />
+				</LinearLayout>
+			</LinearLayout>
+
+			<TextView
+				style="@style/WS.SectionLabel"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="4dp"
+				android:layout_marginTop="20dp"
 				android:text="跨应用关联" />
 
 			<LinearLayout
@@ -233,7 +305,7 @@
 						<TextView
 							android:layout_width="wrap_content"
 							android:layout_height="wrap_content"
-							android:text="默认打开方式"
+							android:text="系统默认应用"
 							android:textColor="@color/app_text_primary"
 							android:textSize="15sp" />
 
@@ -241,7 +313,7 @@
 							android:layout_width="wrap_content"
 							android:layout_height="wrap_content"
 							android:layout_marginTop="2dp"
-							android:text="其它 App 里「打开 / 分享」文件时可以选 WhaleShell"
+							android:text="把 WhaleShell 设为某些文件类型的系统默认打开应用"
 							android:textColor="@color/app_text_secondary"
 							android:textSize="12sp" />
 					</LinearLayout>

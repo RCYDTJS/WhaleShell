@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 搜索范围 chip：选中态（强调色实心，文字白色） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:endColor="@color/app_accent_deep"
+        android:startColor="@color/app_accent" />
+    <corners android:radius="18dp" />
+</shape>

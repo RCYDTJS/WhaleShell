@@ -24,6 +24,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -41,13 +42,16 @@ import androidx.documentfile.provider.DocumentFile;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.DR.RF.R;
+import com.DR.RF.filelogic.ArchiveManager;
 import com.DR.RF.filelogic.ChangeEntry;
 import com.DR.RF.filelogic.DirectoryMonitorService;
 import com.DR.RF.filelogic.FileInfo;
 import com.DR.RF.filelogic.FileScanner;
+import com.DR.RF.filelogic.OpenWithHelper;
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.page.AboutActivity;
 import com.DR.RF.page.FileEditorActivity;
+import com.DR.RF.page.FileSearchActivity;
 import com.DR.RF.page.InstalledAppsActivity;
 import com.DR.RF.page.ProcessActivity;
 import com.DR.RF.page.SafBrowserActivity;
@@ -65,6 +69,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Date;
@@ -82,6 +87,9 @@ import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 
 public class MainActivity extends AppCompatActivity {
+
+    /** 从搜索页/其它入口跳转过来时要定位的路径（文件或目录）；与桌面快捷方式共用 pendingStartPath */
+    public static final String EXTRA_OPEN_PATH = "open_path";
 
     // 文件浏览器
     private ListView fileListView;
@@ -108,6 +116,16 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_SAF_TREE = 1000;
         private Uri savedTreeUri;
         private static final int REQUEST_CODE_MANAGE_STORAGE = 2001;
+
+    // 压缩 / 解压后台任务（0.1.14.0）
+    /** 当前是否有压缩/解压任务在跑；同一时间只允许一个 */
+    private volatile boolean archiveBusy = false;
+    /** 用户点了「取消」：后台线程检查它并尽快停止 */
+    private volatile boolean archiveCancelRequested = false;
+    /** 当前进度对话框（取消 / 完成 / 销毁时关闭） */
+    private AlertDialog archiveProgressDialog;
+    /** 后台线程引用（仅用于调试/生命周期） */
+    private volatile Thread archiveWorker;
         private BroadcastReceiver bgReceiver = new BroadcastReceiver() {
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -123,9 +141,8 @@ public class MainActivity extends AppCompatActivity {
 protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_main);
-    // 桌面快捷方式：先记下目标路径，等存储权限确认后再跳转
-    pendingStartPath = getIntent() == null ? null
-            : getIntent().getStringExtra(ShortcutHelper.EXTRA_START_PATH);
+    // 桌面快捷方式 / 搜索页定位：先记下目标路径，等存储权限确认后再跳转
+    pendingStartPath = readStartPath(getIntent());
 
     // 文件页有壁纸：浅色模式用半透明白色状态栏 + 深色图标；深色模式沿用深色状态栏
     boolean nightMode = (getResources().getConfiguration().uiMode
@@ -448,6 +465,10 @@ if (fileListView != null) {
             }
             return true;
         }
+        if (id == R.id.menu_search) {
+            openFileSearch();
+            return true;
+        }
         if (id == R.id.menu_new_file) {
             showCreateDialog(true);
             return true;
@@ -632,7 +653,16 @@ private void loadDirectory(File dir) {
 
     Toast.makeText(MainActivity.this, "已解除保护: " + file.getName(), Toast.LENGTH_SHORT).show();
     return true;
-}else if (id == R.id.menu_edit) {
+}else if (id == R.id.menu_open_with) {
+    OpenWithHelper.showOpenWithDialog(MainActivity.this, file);
+    return true;
+} else if (id == R.id.menu_compress) {
+    showCompressDialog(file);
+    return true;
+} else if (id == R.id.menu_extract) {
+    showExtractDialog(file);
+    return true;
+} else if (id == R.id.menu_edit) {
     openEditor(file);
     return true;
 } else if (id == R.id.menu_send_ai) {
@@ -701,6 +731,10 @@ private void loadDirectory(File dir) {
                 menu.findItem(R.id.menu_close_mark).setVisible(isMarked || isProtected);
                 menu.findItem(R.id.menu_unprotect).setVisible(isProtected);
                 menu.findItem(R.id.menu_delete_mark).setVisible(isMarked);
+                menu.findItem(R.id.menu_open_with).setVisible(file.isFile());
+                menu.findItem(R.id.menu_compress).setVisible(file.exists());
+                menu.findItem(R.id.menu_extract).setVisible(file.isFile()
+                        && ArchiveManager.isSupportedArchive(file.getName()));
                 menu.findItem(R.id.menu_edit).setVisible(file.isFile()
                         && file.length() <= TextFile.EDITOR_LIMIT
                         && TextFile.isProbablyText(file));
@@ -732,19 +766,33 @@ private void loadDirectory(File dir) {
         return true;
     }
 
-    /** 点击文件：文本文件直接进编辑器，其它文件显示状态 */
+    /**
+     * 点击文件：按设置里的「点击文件的打开方式」打开（默认直接打开）。
+     * 直接打开 = 文本进内置编辑器、其它文件显示文件信息；另两种见 OpenWithHelper。
+     */
     private void openFile(File selected) {
         if (!selected.exists()) {
             Toast.makeText(this, "文件被删除或无法访问", Toast.LENGTH_SHORT).show();
             loadDirectory(currentDir);
             return;
         }
-        if (selected.isFile() && selected.length() <= TextFile.EDITOR_LIMIT
-                && TextFile.isProbablyText(selected)) {
-            openEditor(selected);
-        } else {
-            checkFileStatus(selected);
+        if (!selected.isFile()) {
+            return;
         }
+        // 打开后回来（编辑器保存 / 其它 App / Whale）刷新一下当前目录
+        pendingReload = true;
+        OpenWithHelper.openDefault(this, selected);
+    }
+
+    /** 工具栏放大镜：打开文件搜索页，默认搜索当前目录（可切整个存储） */
+    private void openFileSearch() {
+        Intent intent = new Intent(this, FileSearchActivity.class);
+        if (currentDir != null) {
+            intent.putExtra(FileSearchActivity.EXTRA_START_DIR, currentDir.getAbsolutePath());
+        }
+        // 从搜索页回来 / 定位后刷新目录
+        pendingReload = true;
+        startActivity(intent);
     }
 
     private void openEditor(File target) {
@@ -788,6 +836,549 @@ private void loadDirectory(File dir) {
         }
         String message = ShortcutHelper.create(this, target);
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    // ===================== 压缩 / 解压（0.1.14.0） =====================
+
+    /**
+     * 压缩/解压依赖的 commons-compress 1.27.1 需要 Android 8.0（API 26）才有的 java.nio.file。
+     * 低版本在入口处直接给出明确提示，不进入压缩库代码（ArchiveManager 里还有 LinkageError 兜底）。
+     */
+    private boolean ensureArchiveSupportedOnThisAndroid() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return true;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("需要 Android 8.0 及以上")
+                .setMessage("当前系统版本过低，压缩/解压功能需要 Android 8.0 及以上。\n\n当前系统：Android "
+                        + Build.VERSION.RELEASE + "（API " + Build.VERSION.SDK_INT + "）。\n"
+                        + "其它功能不受影响。")
+                .setPositiveButton("知道了", null)
+                .show();
+        return false;
+    }
+
+    /** 长按「压缩…」：先选格式（ZIP / tar.gz），确认后压缩到源所在目录 */
+    private void showCompressDialog(final File source) {
+        if (!ensureArchiveSupportedOnThisAndroid()) {
+            return;
+        }
+        if (source == null || !source.exists()) {
+            Toast.makeText(this, "文件或文件夹已不存在", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (archiveBusy) {
+            Toast.makeText(this, "正在处理另一个压缩/解压任务，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String[] labels = {"ZIP（通用，推荐）", "tar.gz（Linux / 终端常用）"};
+        final String[] formats = {ArchiveManager.FORMAT_ZIP, ArchiveManager.FORMAT_TAR_GZ};
+        new AlertDialog.Builder(this)
+                .setTitle("压缩：" + source.getName())
+                .setSingleChoiceItems(labels, 0, null)
+                .setPositiveButton("开始压缩", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        int checked = 0;
+                        if (dialog instanceof AlertDialog) {
+                            int pos = ((AlertDialog) dialog).getListView().getCheckedItemPosition();
+                            if (pos >= 0 && pos < formats.length) {
+                                checked = pos;
+                            }
+                        }
+                        startCompress(source, formats[checked]);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void startCompress(final File source, final String format) {
+        if (archiveBusy) {
+            Toast.makeText(this, "正在处理另一个压缩/解压任务，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final File dest = ArchiveManager.suggestArchiveFile(source, format);
+        if (dest == null) {
+            Toast.makeText(this, "无法确定压缩包保存位置", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        archiveCancelRequested = false;
+        archiveBusy = true;
+        final AlertDialog dialog = showArchiveProgressDialog("压缩",
+                "正在压缩到：\n" + dest.getAbsolutePath() + "\n\n准备中…", false);
+        final TextView msgView = dialog.findViewById(R.id.tv_archive_progress);
+        final ProgressBar bar = dialog.findViewById(R.id.archive_progress_bar);
+        final long[] lastUi = {0L};
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                ArchiveManager.Result result = null;
+                try {
+                    result = ArchiveManager.compress(source, dest, format,
+                            new ArchiveManager.ProgressListener() {
+                                @Override
+                                public void onProgress(final String currentName, final int filesDone,
+                                                       final long doneBytes, final long totalBytes) {
+                                    long now = System.currentTimeMillis();
+                                    boolean finished = totalBytes > 0 && doneBytes >= totalBytes;
+                                    if (!finished && now - lastUi[0] < 120) {
+                                        return;
+                                    }
+                                    lastUi[0] = now;
+                                    final int percent = totalBytes > 0
+                                            ? (int) Math.min(100, doneBytes * 100 / totalBytes) : -1;
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (isFinishing() || isDestroyed() || !dialog.isShowing()) {
+                                                return;
+                                            }
+                                            if (msgView != null) {
+                                                msgView.setText("正在压缩到：\n" + dest.getAbsolutePath()
+                                                        + "\n\n已处理 " + filesDone + " 个文件"
+                                                        + (percent >= 0 ? " · " + percent + "%" : "")
+                                                        + "\n" + currentName);
+                                            }
+                                            if (bar != null && percent >= 0) {
+                                                bar.setProgress(percent);
+                                            }
+                                        }
+                                    });
+                                }
+                            },
+                            new ArchiveManager.CancelSignal() {
+                                @Override
+                                public boolean isCancelled() {
+                                    return archiveCancelRequested;
+                                }
+                            });
+                } catch (Throwable t) {
+                    final String err = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            onArchiveError(dialog, "压缩失败：" + err);
+                        }
+                    });
+                    return;
+                }
+                final ArchiveManager.Result finalResult = result;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        onArchiveFinished(dialog, finalResult, source, dest, true);
+                    }
+                });
+            }
+        }, "archive-compress");
+        archiveWorker = worker;
+        worker.start();
+    }
+
+    /**
+     * 长按「解压到…」：先弹对话框问解压到哪（默认同名新文件夹，可改路径、可勾选覆盖），再后台解压。
+     * 这是需求「解压前询问解压到哪」的入口。
+     */
+    private void showExtractDialog(final File archive) {
+        if (!ensureArchiveSupportedOnThisAndroid()) {
+            return;
+        }
+        if (archive == null || !archive.isFile()) {
+            Toast.makeText(this, "压缩包已不存在", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!ArchiveManager.isSupportedArchive(archive.getName())) {
+            Toast.makeText(this, "暂不支持该压缩格式，支持 zip / tar / tar.gz / tar.bz2 / gz",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (archiveBusy) {
+            Toast.makeText(this, "正在处理另一个压缩/解压任务，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_extract, null);
+        final EditText input = view.findViewById(R.id.et_extract_path);
+        final CheckBox overwriteBox = view.findViewById(R.id.cb_extract_overwrite);
+        TextView info = view.findViewById(R.id.tv_extract_info);
+        String format = ArchiveManager.archiveFormatLabel(archive.getName());
+        if (info != null) {
+            info.setText("压缩包：" + archive.getName()
+                    + "\n格式：" + (format == null ? "未知" : format)
+                    + " · 大小：" + formatSize(archive.length())
+                    + "\n默认解压到同名新文件夹，避免覆盖已有文件；可以直接改下面的路径。");
+        }
+        File defaultDir = ArchiveManager.suggestExtractDir(archive);
+        if (defaultDir == null) {
+            defaultDir = new File(archive.getParentFile(), ArchiveManager.stripArchiveExt(archive.getName()));
+        }
+        if (input != null) {
+            input.setText(defaultDir.getAbsolutePath());
+            input.setSelection(input.getText().length());
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("解压到哪？")
+                .setView(view)
+                .setPositiveButton("开始解压", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                Button start = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                if (start == null) {
+                    return;
+                }
+                start.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String raw = input == null || input.getText() == null
+                                ? "" : input.getText().toString().trim();
+                        if (raw.isEmpty()) {
+                            if (input != null) {
+                                input.setError("请输入解压目标目录");
+                            }
+                            Toast.makeText(MainActivity.this, "请填写解压到哪个文件夹", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        File target = resolveExtractTarget(raw, archive);
+                        if (target == null) {
+                            if (input != null) {
+                                input.setError("路径无效");
+                            }
+                            return;
+                        }
+                        if (target.exists() && !target.isDirectory()) {
+                            if (input != null) {
+                                input.setError("目标路径是一个文件，不是文件夹");
+                            }
+                            Toast.makeText(MainActivity.this, "目标路径是一个文件，请换一个文件夹",
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        if (target.getAbsolutePath().equals(archive.getAbsolutePath())) {
+                            if (input != null) {
+                                input.setError("不能解压到压缩包自身");
+                            }
+                            return;
+                        }
+                        boolean overwrite = overwriteBox != null && overwriteBox.isChecked();
+                        dialog.dismiss();
+                        startExtract(archive, target, overwrite);
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    /**
+     * 解析用户填的解压目标：
+     *  - 绝对路径（/storage/...、/sdcard/...）直接使用；
+     *  - ~ 或 ~/xxx 表示手机存储根目录（/storage/emulated/0）；
+     *  - 相对路径（如 backup/foo）按压缩包所在目录解析；
+     *  - 用 canonical 路径去掉 ..，避免误解压到压缩包自身等边界情况。
+     */
+    private File resolveExtractTarget(String raw, File archive) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        // 统一把反斜杠当路径分隔符：~\\Download、backup\\foo 这类写法也能正确解析
+        String value = raw.trim().replace('\\', '/');
+        File externalRoot = Environment.getExternalStorageDirectory();
+        if (value.equals("~")) {
+            value = externalRoot.getAbsolutePath();
+        } else if (value.startsWith("~/") || value.startsWith("~\\")) {
+            value = externalRoot.getAbsolutePath() + value.substring(1);
+        }
+        File target;
+        if (value.startsWith("/")) {
+            target = new File(value);
+        } else {
+            File parent = archive.getParentFile();
+            if (parent == null) {
+                parent = externalRoot;
+            }
+            target = new File(parent, value);
+        }
+        try {
+            return target.getCanonicalFile();
+        } catch (IOException e) {
+            return target.getAbsoluteFile();
+        }
+    }
+
+    private void startExtract(final File archive, final File targetDir, final boolean overwrite) {
+        if (archiveBusy) {
+            Toast.makeText(this, "正在处理另一个压缩/解压任务，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        archiveCancelRequested = false;
+        archiveBusy = true;
+        final AlertDialog dialog = showArchiveProgressDialog("解压",
+                "正在解压到：\n" + targetDir.getAbsolutePath()
+                        + "\n\n压缩包：" + archive.getName()
+                        + (overwrite ? "\n已勾选：覆盖已存在的文件" : "\n已存在的文件会跳过")
+                        + "\n准备中…", true);
+        final TextView msgView = dialog.findViewById(R.id.tv_archive_progress);
+        final long[] lastUi = {0L};
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                ArchiveManager.Result result = null;
+                try {
+                    result = ArchiveManager.extract(archive, targetDir, overwrite,
+                            new ArchiveManager.ProgressListener() {
+                                @Override
+                                public void onProgress(final String currentName, final int filesDone,
+                                                       final long doneBytes, final long totalBytes) {
+                                    long now = System.currentTimeMillis();
+                                    if (now - lastUi[0] < 120) {
+                                        return;
+                                    }
+                                    lastUi[0] = now;
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (isFinishing() || isDestroyed() || !dialog.isShowing()) {
+                                                return;
+                                            }
+                                            if (msgView != null) {
+                                                msgView.setText("正在解压到：\n" + targetDir.getAbsolutePath()
+                                                        + "\n\n已处理 " + filesDone + " 个文件"
+                                                        + (currentName == null ? "" : "\n" + currentName));
+                                            }
+                                        }
+                                    });
+                                }
+                            },
+                            new ArchiveManager.CancelSignal() {
+                                @Override
+                                public boolean isCancelled() {
+                                    return archiveCancelRequested;
+                                }
+                            });
+                } catch (Throwable t) {
+                    final String err = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            onArchiveError(dialog, "解压失败：" + err);
+                        }
+                    });
+                    return;
+                }
+                final ArchiveManager.Result finalResult = result;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        onArchiveFinished(dialog, finalResult, archive, targetDir, false);
+                    }
+                });
+            }
+        }, "archive-extract");
+        archiveWorker = worker;
+        worker.start();
+    }
+
+    /** 压缩/解压进度对话框：标题 + 动态文字 + 进度条 + 取消按钮 */
+    private AlertDialog showArchiveProgressDialog(String title, String message, boolean indeterminate) {
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_archive_progress, null);
+        TextView msgView = view.findViewById(R.id.tv_archive_progress);
+        ProgressBar bar = view.findViewById(R.id.archive_progress_bar);
+        if (msgView != null) {
+            msgView.setText(message);
+        }
+        if (bar != null) {
+            bar.setIndeterminate(indeterminate);
+            if (!indeterminate) {
+                bar.setMax(100);
+                bar.setProgress(0);
+            }
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(view)
+                .setCancelable(false)
+                .setNegativeButton("取消", null)
+                .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+                if (cancel != null) {
+                    cancel.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            requestArchiveCancel(dialog);
+                        }
+                    });
+                }
+            }
+        });
+        dialog.show();
+        archiveProgressDialog = dialog;
+        return dialog;
+    }
+
+    /** 点取消：只设置标记，让后台线程在安全位置停下并清理临时/新建内容 */
+    private void requestArchiveCancel(AlertDialog dialog) {
+        if (!archiveBusy) {
+            return;
+        }
+        archiveCancelRequested = true;
+        if (dialog != null) {
+            TextView msgView = dialog.findViewById(R.id.tv_archive_progress);
+            if (msgView != null) {
+                msgView.setText("正在取消，请稍候…\n已完成的临时内容会自动清理");
+            }
+            Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (cancel != null) {
+                cancel.setEnabled(false);
+            }
+        }
+    }
+
+    private void onArchiveFinished(AlertDialog dialog, ArchiveManager.Result result,
+                                   File source, File output, boolean compress) {
+        archiveBusy = false;
+        archiveCancelRequested = false;
+        dismissArchiveDialog(dialog);
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        // 无论成功、取消还是失败，都刷新当前目录（可能有新压缩包 / 新解压出的文件）
+        if (currentDir != null) {
+            loadDirectory(currentDir);
+        }
+        String action = compress ? "压缩" : "解压";
+        if (result == null) {
+            showArchiveResultDialog(action + "失败", "操作失败，请重试");
+            return;
+        }
+        if (result.cancelled) {
+            Toast.makeText(this, "已取消" + action + "，未完成的临时内容已清理", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!result.success) {
+            StringBuilder sb = new StringBuilder(result.message == null || result.message.isEmpty()
+                    ? (action + "失败") : result.message);
+            appendArchiveDetails(sb, result);
+            showArchiveResultDialog(action + "失败", sb.toString());
+            return;
+        }
+        StringBuilder sb = new StringBuilder(result.message == null || result.message.isEmpty()
+                ? (action + "完成") : result.message);
+        appendArchiveDetails(sb, result);
+        String location = result.outputPath == null || result.outputPath.isEmpty()
+                ? output.getAbsolutePath() : result.outputPath;
+        sb.append("\n\n位置：\n").append(location);
+        final String finalLocation = location;
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(action + "完成")
+                .setMessage(sb.toString())
+                .setNegativeButton("关闭", null);
+        if (compress) {
+            builder.setPositiveButton("打开所在目录", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int which) {
+                    File parent = new File(finalLocation).getParentFile();
+                    if (parent != null) {
+                        navigateToPath(parent.getAbsolutePath());
+                    }
+                }
+            });
+        } else {
+            builder.setPositiveButton("打开文件夹", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int which) {
+                    navigateToPath(finalLocation);
+                }
+            });
+        }
+        builder.show();
+    }
+
+    private void onArchiveError(AlertDialog dialog, String message) {
+        archiveBusy = false;
+        archiveCancelRequested = false;
+        dismissArchiveDialog(dialog);
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (currentDir != null) {
+            loadDirectory(currentDir);
+        }
+        showArchiveResultDialog("操作失败", message == null || message.isEmpty() ? "未知错误" : message);
+    }
+
+    /** 在结果文字后补上跳过/失败条目信息，避免把错误吞掉 */
+    private void appendArchiveDetails(StringBuilder sb, ArchiveManager.Result result) {
+        if (result.skipped > 0 && sb.indexOf("跳过") < 0) {
+            sb.append("\n跳过 ").append(result.skipped).append(" 个条目（目标已存在或条目不安全）");
+        }
+        if (result.errors != null && !result.errors.isEmpty()) {
+            // errors 最多保留 10 条，真实失败数看 result.failed；没有 failed 时退回 errors 条数
+            int failedCount = result.failed > 0 ? result.failed : result.errors.size();
+            boolean messageAlreadyHasCount = sb.indexOf("失败") >= 0;
+            sb.append("\n\n");
+            if (messageAlreadyHasCount && result.failed > 0 && result.failed <= result.errors.size()) {
+                // 部分失败：message 已写「失败 N 项」，这里只列详情，避免重复计数
+                sb.append("失败详情：");
+            } else {
+                sb.append("有 ").append(failedCount).append(" 项未处理");
+                if (result.failed > result.errors.size()) {
+                    sb.append("（仅列出前 ").append(result.errors.size()).append(" 条）");
+                }
+                sb.append("：");
+            }
+            int shown = Math.min(3, result.errors.size());
+            for (int i = 0; i < shown; i++) {
+                sb.append("\n· ").append(result.errors.get(i));
+            }
+            if (result.errors.size() > shown) {
+                sb.append("\n· …");
+            }
+        }
+    }
+
+    private void showArchiveResultDialog(String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private void dismissArchiveDialog(AlertDialog dialog) {
+        try {
+            if (dialog != null && dialog.isShowing()) {
+                dialog.dismiss();
+            }
+        } catch (Exception ignored) {
+        }
+        if (archiveProgressDialog == dialog) {
+            archiveProgressDialog = null;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        // 旋转 / 分屏已由 manifest 的 configChanges 处理，不会走到这里；
+        // 其它配置变更（如系统字体、深浅色）会重建页面：不取消任务，让后台压缩/解压跑完，
+        // 避免“对话框消失 + 任务被清理”的静默失败（结果文件仍会正常生成）。
+        // 真正退出（返回 / 被系统销毁）时才取消任务并让 ArchiveManager 清理本次新建内容。
+        if (!isChangingConfigurations()) {
+            archiveCancelRequested = true;
+        }
+        try {
+            if (archiveProgressDialog != null && archiveProgressDialog.isShowing()) {
+                archiveProgressDialog.dismiss();
+            }
+        } catch (Exception ignored) {
+        }
+        archiveProgressDialog = null;
+        super.onDestroy();
     }
 
     /** 桌面快捷方式 / 其它页面传进来的路径：跳到文件所在目录 */
@@ -1231,13 +1822,25 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (intent == null) {
             return;
         }
-        String path = intent.getStringExtra(ShortcutHelper.EXTRA_START_PATH);
+        String path = readStartPath(intent);
         if (path != null && !path.trim().isEmpty()) {
             pendingStartPath = path;
             if (currentDir != null) {
                 applyPendingStartPath();
             }
         }
+    }
+
+    /** 搜索页定位（EXTRA_OPEN_PATH）优先，其次桌面快捷方式（EXTRA_START_PATH） */
+    private String readStartPath(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        String path = intent.getStringExtra(EXTRA_OPEN_PATH);
+        if (path == null || path.trim().isEmpty()) {
+            path = intent.getStringExtra(ShortcutHelper.EXTRA_START_PATH);
+        }
+        return path;
     }
     
 
@@ -1331,35 +1934,63 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     AlertDialog.Builder builder = new AlertDialog.Builder(this);
     builder.setTitle("📖 使用教程");
 
-    // 教程内容
+    // 教程内容（0.1.14.0 更新：打开方式 / 文件搜索 / 压缩解压 / 命令查询；完整版见仓库《使用教程.md》）
     String tutorial =
-        "【长按文件】\n" +
-        "弹出菜单，可选择：标记/保护等\n\n" +
-        
-        "【点击文件】\n"+
-        "可以查看文件状态\n\n"+
-        
-        "【标记】\n" +
-        "被标记的文件变化时会收到通知提醒\n\n" +
+        "【一、文件页基础】\n" +
+        "· 点击文件夹进入；底部「↑ 返回上级」回到上一层。\n" +
+        "· 标题栏显示当前路径，路径长时可左右滑动。\n" +
+        "· 点击文件：按「点击文件的打开方式」打开，默认是直接打开。\n" +
+        "· 右上角放大镜：搜索文件；⋮：新建文件、新建文件夹、Android/data（β）、刷新目录。\n\n" +
 
-        "【保护】\n" +
-        "被保护的文件被删除或修改时会自动恢复\n" +
-        "并收到通知提醒\n\n" +
+        "【二、打开方式（新）】\n" +
+        "长按文件 →「打开方式…」，三选一：\n" +
+        "· 直接打开（默认）：文本进内置编辑器（≤2MB）；其它文件显示文件信息，信息框里可再选「用其它应用打开」或「Whale 打开」。\n" +
+        "· 用其它应用打开文件：弹出系统选择器，交给手机里能打开它的 App。\n" +
+        "· Whale 打开：把文件作为附件发给 Whale AI；图片会用视觉模型看。\n" +
+        "改默认：侧边栏 → 设置 → 文件 →「点击文件的打开方式」。\n" +
+        "「发送给 AI」是 Whale 打开的快捷入口；文件夹没有打开方式，点击进入即可。\n\n" +
 
-        "【清除状态】\n" +
-        "清除该文件的标记和保护状态\n\n" +
+        "【三、搜索文件（新）】\n" +
+        "文件页右上角放大镜 → 搜索文件。\n" +
+        "· 范围：当前目录（默认，含子目录）/ 整个存储；输入文件名关键字（不区分大小写）后点「开始搜索」或键盘搜索键。\n" +
+        "· 在后台搜索，实时显示已扫描数量与找到数量；点「停止」保留已找到的结果；按 Home 切到后台会继续，旋转屏幕不中断；按返回会取消并离开搜索页。\n" +
+        "· 点文件：按默认打开方式打开；点文件夹：回到文件页并定位；长按结果：打开所在目录 / 复制路径。\n" +
+        "· 最多显示 500 个结果；只按文件名搜索，不搜文件内容；Android/data 等无权限目录会跳过；整个存储可能较慢，可随时停止。\n\n" +
 
-        "【扫描变化】\n" +
-        "对比这次与上次扫描的结果列出有哪些新增文件\n"+
-        "扫描目录变化，首次约170秒\n" +
-        "首次扫描会把所有文件都算为新增文件\n"+
-        "之后约111秒\n\n" +
+        "【四、压缩与解压（新）】\n" +
+        "· 压缩：长按文件/文件夹 →「压缩…」→ 选 ZIP（通用，推荐）或 tar.gz（Linux / 终端常用）→ 开始压缩。压缩包保存在原目录，重名自动加 (1)，显示进度、可取消。\n" +
+        "· 解压：长按压缩包 →「解压到…」→ 弹窗里确认或修改目标文件夹：默认是压缩包同目录下的同名新文件夹，不覆盖已有文件；「~」代表手机存储根目录，相对路径按压缩包所在目录解析（也支持 ~\\Download、backup\\foo 这类反斜杠写法）。需要覆盖时勾选「覆盖已存在的文件」→ 开始解压。\n" +
+        "· 支持解压：zip、tar、tar.gz / tgz、tar.bz2 / tbz2、单文件 gz；压缩支持 zip、tar.gz。rar / 7z / xz 暂不支持。\n" +
+        "· 安全：拦截 ../ 越界条目（Zip Slip），跳过符号链接/硬链接；取消或失败会清理本次新建的内容（已覆盖的旧文件无法还原）；已存在文件默认跳过并在结果里说明。\n" +
+        "· 失败与跳过分开统计：加密 zip / 坏条目等计入失败，部分失败显示「失败 N 项」，全部失败显示「解压失败」并清理本次新建内容；旋转屏幕不会中断压缩/解压。\n" +
+        "· 完成后可点「打开文件夹」定位；取消会提示「已取消…」。\n\n" +
 
-        "【实验性功能】\n" +
-        "零宽字符漏洞绕过∝ 利用其他方法访问 Android/data/ 目录\n" +
-        "[暂不开放]零宽字符漏洞绕过β 利用其他方法访问 Android/data/ 目录\n\n"+
-        
-        " 因为学业原因，作者更新频率会很慢，为您带来不便请见谅";
+        "【五、标记、保护与扫描】\n" +
+        "· 长按文件 → 标记：文件变化时通知；保护：被删除时尝试从备份恢复并通知，被修改时更新备份并提醒（不会回滚旧内容）；清除状态：一键去掉标记/保护。\n" +
+        "· 侧边栏 → 扫描变化：对比上次结果列出新增/删除；首次较慢；自动扫描只在后台静默进行。\n\n" +
+
+        "【六、终端与命令查询（新）】\n" +
+        "· 底部导航「终端」；首次启动自动检测 Alpine（proot），不可用时自动切系统 Shell；设置里可手动切换。\n" +
+        "· 顶部「命令」→ 命令查询：可搜索命令名、中文说明或示例（如：压缩、find、权限），也可按分类筛选；点命令看说明与示例，点「填入终端」把示例填进输入框（不自动执行，可修改后再回车）；「复制示例」可复制。\n" +
+        "· 命令说明会标注 Alpine 与系统 Shell 的差异：apk 只有 Alpine 有；Alpine 里 /home 是终端自己的目录（App 私有目录，不是手机共享存储，看不到 /sdcard），系统 Shell 可直接访问 /sdcard；部分命令需 apk add 安装。\n" +
+        "· 快捷按键栏：粘贴 / 复制 / 键盘 / 诊断 / 历史 ↑↓ / 符号；长按「粘贴」= 粘贴并执行。\n" +
+        "· 危险命令确认：rm -rf /、rm -rf /*、rm -rf /sdcard、rm -rf ~ 等会先弹确认框说明后果；取消后命令放回输入框；AI 的 run_linux_command 会直接拒绝。系统 Shell 与 App 同权限，删除、覆盖、dd、mkfs 等务必谨慎。\n" +
+        "· 更详细的步骤见仓库《使用教程.md》。\n\n" +
+
+        "【七、Whale（AI）与其他】\n" +
+        "· 底部导航「Whale」：DeepSeek 对话；输入框左侧可发图片/文件；长按文件「发送给 AI」或「Whale 打开」也能发；顶部可切换 Linux 开关与执行环境。\n" +
+        "· 长按文件 → 用终端打开 / 创建桌面快捷方式 / 编辑 / 重命名 / 删除；其它 App 可把文件打开或分享给 WhaleShell。\n" +
+        "· 侧边栏：扫描变化、目录授权、检查更新、进程管理、已安装应用、使用教程、设置、关于。\n" +
+        "· 设置 → 文件 → 点击文件的打开方式；设置 → 跨应用关联 → 系统默认应用（把 WhaleShell 设为某些文件类型的系统默认应用）。\n\n" +
+
+        "【已知限制】\n" +
+        "· 压缩/解压需 Android 8.0 及以上；更低版本会提示「系统版本过低」，其它功能仍可用（Android 6–7 需手动授予存储权限）。\n" +
+        "· rar / 7z / xz 压缩包暂不支持；加密 zip 不支持（计入失败，全部失败会显示解压失败）；解压不保留权限位与修改时间，不创建符号链接（tar/zip 链接会跳过）。\n" +
+        "· 搜索只按文件名（最多 500 条）；打开方式取决于手机里装了哪些 App；系统 Shell 没有 apk 等 Alpine 工具。\n" +
+        "· 鸿蒙 NEXT / 卓易通上 proot 可能不可用，终端会自动回退系统 Shell。\n\n" +
+
+        "因为学业原因，作者更新频率会比较慢，带来不便请见谅。\n" +
+        "有问题或建议，欢迎到 GitCode 仓库提 Issue。";
 
     // 创建可滚动的 TextView
     TextView textView = new TextView(this);

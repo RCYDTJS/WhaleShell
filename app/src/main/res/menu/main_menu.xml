@@ -3,6 +3,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/menu_search"
+        android:icon="@drawable/ic_search"
+        android:title="搜索文件"
+        app:showAsAction="always" />
+
+    <item
         android:id="@+id/menu_new_file"
         android:title="新建文件"
         app:showAsAction="never" />

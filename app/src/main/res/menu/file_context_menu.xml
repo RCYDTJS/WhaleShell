@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/menu_open_with"
+        android:title="打开方式…" />
+    <item
         android:id="@+id/menu_send_ai"
         android:title="发送给 AI" />
     <item
@@ -9,6 +12,12 @@
     <item
         android:id="@+id/menu_create_shortcut"
         android:title="创建桌面快捷方式" />
+    <item
+        android:id="@+id/menu_compress"
+        android:title="压缩…" />
+    <item
+        android:id="@+id/menu_extract"
+        android:title="解压到…" />
     <item
         android:id="@+id/menu_edit"
         android:title="编辑" />

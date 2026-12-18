@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：列表项卡片（按下时略微提亮） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#182B3C" />
+            <corners android:radius="14dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#2F5570" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#0F1822" />
+            <corners android:radius="14dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#1E2A36" />
+        </shape>
+    </item>
+</selector>

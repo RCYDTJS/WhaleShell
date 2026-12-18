@@ -21,10 +21,26 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="终端 · Alpine Linux"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="终端"
             android:textColor="#F2F5F8"
             android:textSize="17sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_command_lookup"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_header_button"
+            android:minWidth="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="命令"
+            android:textAllCaps="false"
+            android:textColor="@color/app_header_text"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btn_terminal_settings"
