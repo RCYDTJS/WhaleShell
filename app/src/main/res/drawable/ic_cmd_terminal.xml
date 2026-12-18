@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：终端提示符图标（>_），卡片命令名前与详情标题左侧的小图标，Java 中可按危险分类重新着色 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M4.5,7 L9.5,12 L4.5,17"
+        android:strokeColor="#FF5CE1FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12.5,17 H19.5"
+        android:strokeColor="#FF5CE1FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+</vector>

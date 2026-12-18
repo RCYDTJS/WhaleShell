@@ -1,22 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 命令查询：列表项卡片（按下时略微提亮） -->
+<!-- 命令查询：列表项卡片（20dp 大圆角深海蓝玻璃渐变 + 1dp 冰蓝描边；按下时提亮为青蓝玻璃） -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#182B3C" />
-            <corners android:radius="14dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="@color/ui_cmd_card_pressed_bottom"
+                android:startColor="@color/ui_cmd_card_pressed_top" />
+            <corners android:radius="20dp" />
             <stroke
                 android:width="1dp"
-                android:color="#2F5570" />
+                android:color="@color/ui_cmd_card_pressed_stroke" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#0F1822" />
-            <corners android:radius="14dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="@color/ui_cmd_card_bottom"
+                android:startColor="@color/ui_cmd_card_top" />
+            <corners android:radius="20dp" />
             <stroke
                 android:width="1dp"
-                android:color="#1E2A36" />
+                android:color="@color/ui_cmd_card_stroke" />
         </shape>
     </item>
 </selector>

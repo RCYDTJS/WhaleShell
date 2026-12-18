@@ -1,109 +1,186 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.15 Ocean Glass 2.0：终端页（深海墨蓝渐变 + 玻璃输出面板 + 快捷按键托盘 + 悬浮底部导航） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/terminal_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/term_bg"
+    android:background="@drawable/ui_term_bg"
     android:orientation="vertical">
 
-    <!-- 顶部标题栏 -->
+    <!-- 顶栏：深海渐变圆角 + 标题/副标题 + 四个操作（「命令」为亮青主按钮） -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="78dp"
         android:background="@drawable/bg_term_header"
         android:gravity="center_vertical"
+        android:minHeight="72dp"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingEnd="8dp">
+        android:paddingTop="14dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
 
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:text="终端"
-            android:textColor="#F2F5F8"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.02"
+                android:singleLine="true"
+                android:text="终端"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:text="Alpine Linux · 本地会话"
+                android:textColor="@color/ui_term_muted_text"
+                android:textSize="10.5sp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btn_command_lookup"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_header_button"
+            android:background="@drawable/ui_term_btn_primary"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:minHeight="0dp"
+            android:paddingStart="11dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="11dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
             android:text="命令"
             android:textAllCaps="false"
-            android:textColor="@color/app_header_text"
-            android:textSize="12sp" />
+            android:textColor="@color/ui_term_primary_text"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btn_terminal_settings"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
+            android:layout_marginStart="5dp"
             android:background="@drawable/bg_header_button"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:minHeight="0dp"
+            android:paddingStart="9dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
             android:text="设置"
             android:textAllCaps="false"
             android:textColor="@color/app_header_text"
-            android:textSize="12sp" />
+            android:textSize="11.5sp" />
 
         <Button
             android:id="@+id/btn_restart"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:background="@drawable/bg_header_button"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:minHeight="0dp"
+            android:paddingStart="9dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
             android:text="重启"
             android:textAllCaps="false"
             android:textColor="@color/app_header_text"
-            android:textSize="12sp" />
+            android:textSize="11.5sp" />
 
         <Button
             android:id="@+id/btn_clear"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:background="@drawable/bg_header_button"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:minHeight="0dp"
+            android:paddingStart="9dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
             android:text="清屏"
             android:textAllCaps="false"
             android:textColor="@color/app_header_text"
-            android:textSize="12sp" />
+            android:textSize="11.5sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/term_status"
-        android:layout_width="match_parent"
+    <!-- 状态胶囊：薄荷绿圆点 + 动态会话状态（term_status 文案由 Java 设置） -->
+    <LinearLayout
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingStart="16dp"
-        android:paddingTop="2dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="6dp"
-        android:text="正在准备终端…"
-        android:textColor="#8FA3B5"
-        android:textSize="11sp" />
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/ui_term_status_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="11dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="13dp"
+        android:paddingBottom="6dp">
 
-    <!-- 终端输出区：触摸这里即可直接输入（不需要输入框） -->
+        <View
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:background="@drawable/ui_term_dot" />
+
+        <TextView
+            android:id="@+id/term_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxWidth="280dp"
+            android:singleLine="true"
+            android:text="正在准备终端…"
+            android:textColor="@color/ui_term_pill_text"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 终端输出面板：触摸这里即可直接输入（不需要输入框） -->
     <ScrollView
         android:id="@+id/term_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="10dp"
         android:layout_weight="1"
+        android:background="@drawable/ui_term_output_bg"
+        android:clipToOutline="true"
         android:clickable="true"
-        android:focusable="false">
+        android:focusable="false"
+        android:overScrollMode="never"
+        android:scrollbars="none">
 
         <TextView
             android:id="@+id/term_output"
@@ -112,40 +189,40 @@
             android:clickable="true"
             android:focusable="false"
             android:fontFamily="monospace"
-            android:lineSpacingExtra="2dp"
-            android:padding="14dp"
-            android:textColor="#8CF5B8"
-            android:textSize="12sp" />
+            android:lineSpacingExtra="3dp"
+            android:paddingStart="16dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp"
+            android:textColor="@color/ui_term_output_text"
+            android:textSize="12.5sp" />
     </ScrollView>
 
-    <!-- 底部快捷按键栏（Termux 风格）：键盘弹出时贴在键盘上方 -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#1E2A36" />
-
+    <!-- 快捷按键托盘（两行由 Java 动态创建按键，键盘弹出时贴在键盘上方） -->
     <LinearLayout
         android:id="@+id/term_keys"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#0B1017"
-        android:orientation="vertical">
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/ui_term_keys_bg"
+        android:orientation="vertical"
+        android:paddingStart="9dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="9dp"
+        android:paddingBottom="9dp">
 
         <LinearLayout
             android:id="@+id/term_keys_row1"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="40dp"
             android:orientation="horizontal" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#16222E" />
 
         <LinearLayout
             android:id="@+id/term_keys_row2"
             android:layout_width="match_parent"
             android:layout_height="38dp"
+            android:layout_marginTop="7dp"
             android:orientation="horizontal" />
     </LinearLayout>
 
@@ -157,15 +234,15 @@
         android:focusable="true"
         android:focusableInTouchMode="true" />
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
+    <!-- 悬浮底部导航（键盘弹出时由 TerminalActivity 隐藏） -->
+    <include
         android:id="@+id/bottom_nav"
+        layout="@layout/view_bottom_nav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/term_bg"
-        android:elevation="0dp"
-        app:itemIconTint="@color/terminal_nav_item"
-        app:itemTextColor="@color/terminal_nav_item"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_nav_menu" />
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="10dp" />
 
 </LinearLayout>

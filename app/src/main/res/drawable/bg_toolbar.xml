@@ -1,8 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="0"
-        android:endColor="#0F1419"
-        android:startColor="#1B2433" />
-</shape>
+<!-- 全站统一顶栏：深海蓝渐变、底部大圆角、右上柔光 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:endColor="@color/app_header_end"
+                android:startColor="@color/app_header_start" />
+            <corners
+                android:bottomLeftRadius="26dp"
+                android:bottomRightRadius="26dp" />
+        </shape>
+    </item>
+    <item
+        android:width="200dp"
+        android:height="200dp"
+        android:gravity="top|end">
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="100dp"
+                android:startColor="@color/app_header_glow"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+</layer-list>

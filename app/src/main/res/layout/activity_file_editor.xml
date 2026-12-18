@@ -5,47 +5,63 @@
     android:background="@drawable/bg_screen"
     android:orientation="vertical">
 
-    <!-- 顶部栏 -->
+    <!-- 顶部栏：Ocean Glass 深海渐变圆角 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="66dp"
         android:background="@drawable/bg_toolbar"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
+        android:paddingStart="10dp"
         android:paddingEnd="10dp">
 
-        <TextView
+        <ImageView
             android:id="@+id/btn_editor_back"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:gravity="center"
-            android:text="←"
-            android:textColor="@color/app_header_text"
-            android:textSize="22sp" />
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_header_back"
+            android:contentDescription="返回"
+            android:padding="9dp"
+            android:src="@drawable/ic_arrow_back" />
 
-        <TextView
-            android:id="@+id/editor_title"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:ellipsize="middle"
-            android:singleLine="true"
-            android:text="编辑文件"
-            android:textColor="@color/app_header_text"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/editor_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:text="编辑文件"
+                android:textColor="@color/app_header_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:letterSpacing="0.02"
+                android:text="内置文本编辑器"
+                android:textColor="#B8D6F5"
+                android:textSize="10sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/editor_encoding"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingStart="4dp"
-            android:paddingEnd="10dp"
+            android:paddingEnd="8dp"
             android:text="UTF-8"
-            android:textColor="#9FB3C8"
-            android:textSize="11sp" />
+            android:textColor="#B8D6F5"
+            android:textSize="10.5sp" />
 
         <Button
             android:id="@+id/btn_editor_save"
@@ -53,8 +69,8 @@
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:minHeight="38dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="保存"
             android:textSize="13sp" />
     </LinearLayout>

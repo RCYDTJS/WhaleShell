@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：详情对话框「填入终端」主按钮（青蓝渐变胶囊 + 白色水波按压反馈，白字对比度约 4.8~6） -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#40FFFFFF">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="@color/ui_cmd_btn_primary_end"
+                android:startColor="@color/ui_cmd_btn_primary_start" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</ripple>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主文件页右上角「⋯」弹出菜单：搜索已独立成按钮，这里只放文件操作 -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/menu_new_file"
+        android:title="新建文件" />
+    <item
+        android:id="@+id/menu_new_folder"
+        android:title="新建文件夹" />
+    <item
+        android:id="@+id/menu_android_data"
+        android:title="Android/data（β）" />
+    <item
+        android:id="@+id/menu_refresh"
+        android:title="刷新目录" />
+</menu>

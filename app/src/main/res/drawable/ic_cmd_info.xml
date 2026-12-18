@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：底部提示卡左侧的「i」信息图标（冰蓝描边） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M2,9 A7,7 0 1,1 16,9 A7,7 0 1,1 2,9"
+        android:strokeColor="#FF6FE0F4"
+        android:strokeWidth="1.5" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M9,5.3 L9,5.5"
+        android:strokeColor="#FF9BEBF8"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M9,8.1 L9,12.7"
+        android:strokeColor="#FF9BEBF8"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.7" />
+</vector>

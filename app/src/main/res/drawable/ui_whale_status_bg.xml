@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.15 Whale 玻璃状态条：浅蓝渐变 + 柔描边，夜间自动换色；可点击有水波反馈 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/app_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="@color/ui_whale_status_end"
+                android:startColor="@color/ui_whale_status_start" />
+            <corners android:radius="16dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/ui_whale_status_stroke" />
+        </shape>
+    </item>
+</ripple>

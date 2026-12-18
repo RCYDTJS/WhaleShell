@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.1.15 Ocean Glass 2.0：shell-ui 专属色（Whale 深色模式；终端颜色沿用 values 中的固定深色值） -->
+    <color name="ui_whale_status_start">#17314F</color>
+    <color name="ui_whale_status_end">#12273E</color>
+    <color name="ui_whale_status_stroke">#2D4C6D</color>
+    <color name="ui_whale_status_text">#B8DDFF</color>
+    <color name="ui_whale_status_dot">#49B6FF</color>
+    <color name="ui_whale_ai_top">#14283F</color>
+    <color name="ui_whale_ai_bottom">#0F1E32</color>
+    <color name="ui_whale_ai_stroke">#2A4663</color>
+    <color name="ui_whale_tool_top">#0D1E32</color>
+    <color name="ui_whale_tool_bottom">#0A1728</color>
+    <color name="ui_whale_tool_stroke">#23405D</color>
+    <color name="ui_whale_tool_text">#B6CCE4</color>
+    <color name="ui_whale_composer_top">#152A42</color>
+    <color name="ui_whale_composer_bottom">#102036</color>
+    <color name="ui_whale_composer_stroke">#2B4866</color>
+    <color name="ui_whale_input_top">#0D1D30</color>
+    <color name="ui_whale_input_bottom">#0B192A</color>
+    <color name="ui_whale_input_stroke">#223C57</color>
+    <color name="ui_whale_conv_top">#12253C</color>
+    <color name="ui_whale_conv_bottom">#0E1D31</color>
+    <color name="ui_whale_conv_stroke">#253F5A</color>
+</resources>

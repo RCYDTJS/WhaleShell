@@ -5,11 +5,16 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -20,7 +25,9 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
@@ -29,7 +36,6 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 
 import com.DR.RF.R;
 
@@ -43,7 +49,10 @@ import java.util.List;
  * <p>返回给调用方的 extra 为 {@link #EXTRA_COMMAND}，值是可直接执行的命令示例。
  * 本页只返回文本，不自动执行、不写终端历史。</p>
  *
- * <p>界面沿用终端页的深色风格（term_bg / bg_term_header），与文件页的浅色玻璃风格区分开。</p>
+ * <p>0.1.15.0 Ocean Glass 2.0：本页保持全屏深色终端美学（固定深海蓝渐变 + 青色微光、
+ * 圆角深蓝顶栏、玻璃搜索框、胶囊 chips、玻璃命令卡片与代码条、深色圆角详情对话框）。
+ * 界面资源全部在 cmd_* / ui_cmd_* / ic_cmd_* 及 ui_cmd_colors/ui_cmd_styles 中，
+ * 不改共享 colors/styles；搜索、分类过滤、详情、复制、填入终端的行为保持不变。</p>
  */
 public class CommandLookupActivity extends AppCompatActivity {
 
@@ -54,13 +63,32 @@ public class CommandLookupActivity extends AppCompatActivity {
     private static final String STATE_QUERY = "cmd_lookup_query";
     private static final String STATE_CATEGORY = "cmd_lookup_category";
 
+    // ==================== 固定深色配色（与 values/ui_cmd_colors.xml 保持一致） ====================
+    private static final int COLOR_NAME_CYAN = 0xFF5CE1FF;
+    private static final int COLOR_NAME_DANGER = 0xFFFF9FA8;
+    private static final int COLOR_TAG_TEXT = 0xFF8FD8FF;
+    private static final int COLOR_TAG_DANGER_TEXT = 0xFFFFA3AB;
+    private static final int COLOR_PROMPT = 0xFF56E0F5;
+    private static final int COLOR_CHIP_SELECTED = 0xFFF4FDFF;
+    private static final int COLOR_CHIP_UNSELECTED = 0xFFB9CCDE;
+    private static final int COLOR_TEXT_SUMMARY = 0xFFE9F2FB;
+    private static final int COLOR_TEXT_EXAMPLE = 0xFF8CF5C0;
+    private static final int COLOR_TEXT_NOTE = 0xFFF2D79B;
+    private static final int COLOR_DIALOG_LABEL = 0xFF8FC3DD;
+    private static final int COLOR_BTN_POSITIVE = 0xFFFFFFFF;
+    private static final int COLOR_BTN_NEUTRAL = 0xFF63E3F7;
+    private static final int COLOR_BTN_NEGATIVE = 0xFFAFC4D8;
+    private static final int COLOR_STATUS_BAR = 0xFF091C31;
+
     private EditText searchEdit;
     private View clearButton;
     private LinearLayout chipContainer;
     private TextView countText;
     private ListView listView;
-    private TextView emptyText;
-    private View hintText;
+    /** 空状态整块容器（图标 + 标题 + 说明），显隐由 applyFilter 控制；标题 tv_cmd_empty 保留原 id。 */
+    private View emptyState;
+    /** 底部提示玻璃小卡（键盘弹出时整块隐藏）；文字 tv_cmd_hint 保留原 id。 */
+    private View hintCard;
 
     private final List<CommandCatalog.Command> shown = new ArrayList<>();
     private final List<TextView> chipViews = new ArrayList<>();
@@ -75,14 +103,16 @@ public class CommandLookupActivity extends AppCompatActivity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
                 | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(R.layout.activity_command_lookup);
+        // 顶栏为深蓝色，状态栏同步为深海蓝（主题里已保证状态栏图标为浅色）
+        getWindow().setStatusBarColor(COLOR_STATUS_BAR);
 
         searchEdit = findViewById(R.id.et_cmd_search);
         clearButton = findViewById(R.id.btn_cmd_clear);
         chipContainer = findViewById(R.id.cmd_chips);
         countText = findViewById(R.id.tv_cmd_count);
         listView = findViewById(R.id.lv_commands);
-        emptyText = findViewById(R.id.tv_cmd_empty);
-        hintText = findViewById(R.id.tv_cmd_hint);
+        emptyState = findViewById(R.id.cmd_empty_state);
+        hintCard = findViewById(R.id.cmd_hint_card);
 
         findViewById(R.id.btn_cmd_back).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -138,12 +168,14 @@ public class CommandLookupActivity extends AppCompatActivity {
             final String label = labels.get(i);
             TextView chip = new TextView(this);
             chip.setText(label);
-            chip.setTextSize(12f);
+            chip.setTextSize(12.5f);
             chip.setSingleLine(true);
             chip.setGravity(Gravity.CENTER);
-            chip.setPadding(dp(14), 0, dp(14), 0);
+            chip.setPadding(dp(16), 0, dp(16), 0);
+            chip.setLetterSpacing(0.02f);
+            // 34dp 高的胶囊：比旧版 30dp 更舒展，但仍不占用过多纵向空间
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(30));
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(34));
             params.setMarginEnd(dp(8));
             chip.setLayoutParams(params);
             chip.setClickable(true);
@@ -180,9 +212,10 @@ public class CommandLookupActivity extends AppCompatActivity {
         for (int i = 0; i < chipViews.size() && i < labels.size(); i++) {
             TextView chip = chipViews.get(i);
             boolean selected = labels.get(i).equals(selectedCategory);
+            // 背景仍走 cmd_chip_selected / cmd_chip_unselected：选中为青蓝渐变+亮青描边，未选中为深色玻璃胶囊
             chip.setBackgroundResource(selected
                     ? R.drawable.cmd_chip_selected : R.drawable.cmd_chip_unselected);
-            chip.setTextColor(selected ? 0xFFE6FBFF : 0xFFAFC2D3);
+            chip.setTextColor(selected ? COLOR_CHIP_SELECTED : COLOR_CHIP_UNSELECTED);
             chip.setTypeface(Typeface.DEFAULT, selected ? Typeface.BOLD : Typeface.NORMAL);
         }
     }
@@ -256,7 +289,8 @@ public class CommandLookupActivity extends AppCompatActivity {
         countText.setText((filtering ? "找到 " : "共 ") + shown.size() + " 条");
 
         boolean empty = shown.isEmpty();
-        emptyText.setVisibility(empty ? View.VISIBLE : View.GONE);
+        // 空状态改为图标 + 标题 + 说明的整块容器；显隐切换语义与原 tv_cmd_empty 一致
+        emptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
         listView.setVisibility(empty ? View.GONE : View.VISIBLE);
         adapter.notifyDataSetChanged();
     }
@@ -284,9 +318,9 @@ public class CommandLookupActivity extends AppCompatActivity {
                             return;
                         }
                         keyboardVisible = visible;
-                        // 小屏上键盘弹出时隐藏底部提示，把空间让给列表
-                        if (hintText != null) {
-                            hintText.setVisibility(visible ? View.GONE : View.VISIBLE);
+                        // 小屏上键盘弹出时隐藏底部提示卡，把空间让给列表（逻辑与旧版一致，仅目标改为整块提示卡）
+                        if (hintCard != null) {
+                            hintCard.setVisibility(visible ? View.GONE : View.VISIBLE);
                         }
                     }
                 });
@@ -306,48 +340,83 @@ public class CommandLookupActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== 详情对话框 ====================
+    // ==================== 详情对话框（深色圆角） ====================
 
     private void showDetailDialog(final CommandCatalog.Command command) {
+        final boolean danger = CommandCatalog.CATEGORY_DANGER.equals(command.category);
+
+        // 自定义深色标题：终端图标 + 等宽命令名。AppCompat 会把 customTitle 直接加入 topPanel，
+        // 不会套用默认标题模板的内边距，所以这里自带 24dp 左右边距与 20dp 顶部留白。
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.setPadding(dp(24), dp(20), dp(24), dp(4));
+
+        ImageView titleIcon = new ImageView(this);
+        titleIcon.setImageResource(R.drawable.ic_cmd_terminal);
+        titleIcon.setBackgroundResource(R.drawable.ui_cmd_icon_bg);
+        titleIcon.setPadding(dp(7), dp(7), dp(7), dp(7));
+        titleIcon.setColorFilter(danger ? COLOR_NAME_DANGER : COLOR_NAME_CYAN, PorterDuff.Mode.SRC_IN);
+        titleRow.addView(titleIcon, new LinearLayout.LayoutParams(dp(30), dp(30)));
+
+        TextView title = new TextView(this);
+        title.setText(command.name);
+        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        title.setTextColor(danger ? COLOR_NAME_DANGER : COLOR_NAME_CYAN);
+        title.setTextSize(20f);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        titleParams.leftMargin = dp(10);
+        titleRow.addView(title, titleParams);
+
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20), dp(12), dp(20), dp(4));
+        content.setPadding(dp(24), dp(10), dp(24), dp(6));
 
+        // 分类：改成胶囊小标签（普通=冰蓝，危险=红），固定浅色文字保证在深色面板上的对比度
         TextView meta = new TextView(this);
         meta.setText("分类：" + command.category);
-        meta.setTextColor(ContextCompat.getColor(this, R.color.app_accent));
+        meta.setTextColor(danger ? COLOR_TAG_DANGER_TEXT : COLOR_TAG_TEXT);
         meta.setTextSize(11f);
-        content.addView(meta);
+        meta.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        meta.setLetterSpacing(0.04f);
+        meta.setBackgroundResource(danger ? R.drawable.cmd_tag_danger_bg : R.drawable.cmd_tag_bg);
+        meta.setPadding(dp(10), dp(4), dp(10), dp(4));
+        content.addView(meta, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView summary = new TextView(this);
         summary.setText(command.summary);
-        summary.setTextColor(ContextCompat.getColor(this, R.color.app_text_primary));
-        summary.setTextSize(14f);
-        summary.setLineSpacing(dp(2), 1f);
+        summary.setTextColor(COLOR_TEXT_SUMMARY);
+        summary.setTextSize(14.5f);
+        summary.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams summaryParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        summaryParams.topMargin = dp(6);
+        summaryParams.topMargin = dp(12);
         content.addView(summary, summaryParams);
 
         TextView exampleLabel = new TextView(this);
         exampleLabel.setText("示例（可直接填入终端）");
-        exampleLabel.setTextColor(ContextCompat.getColor(this, R.color.app_text_secondary));
-        exampleLabel.setTextSize(11f);
+        exampleLabel.setTextColor(COLOR_DIALOG_LABEL);
+        exampleLabel.setTextSize(11.5f);
         exampleLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        exampleLabel.setLetterSpacing(0.05f);
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        labelParams.topMargin = dp(14);
+        labelParams.topMargin = dp(16);
         content.addView(exampleLabel, labelParams);
 
         TextView example = new TextView(this);
         example.setText(command.example);
-        example.setTextColor(0xFF8CF5B8);
-        example.setTextSize(13f);
+        example.setTextColor(COLOR_TEXT_EXAMPLE);
+        example.setTextSize(13.5f);
         example.setTypeface(Typeface.MONOSPACE);
         example.setBackgroundResource(R.drawable.cmd_example_bg);
-        example.setPadding(dp(12), dp(10), dp(12), dp(10));
+        example.setPadding(dp(14), dp(12), dp(14), dp(12));
         example.setTextIsSelectable(true);
-        example.setLineSpacing(dp(2), 1f);
+        example.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams exampleParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         exampleParams.topMargin = dp(6);
@@ -356,21 +425,22 @@ public class CommandLookupActivity extends AppCompatActivity {
         if (command.note != null && !command.note.trim().isEmpty()) {
             TextView noteLabel = new TextView(this);
             noteLabel.setText("提示（Alpine / 系统 Shell 可用性与注意事项）");
-            noteLabel.setTextColor(ContextCompat.getColor(this, R.color.app_text_secondary));
-            noteLabel.setTextSize(11f);
+            noteLabel.setTextColor(COLOR_DIALOG_LABEL);
+            noteLabel.setTextSize(11.5f);
             noteLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            noteLabel.setLetterSpacing(0.05f);
             LinearLayout.LayoutParams noteLabelParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            noteLabelParams.topMargin = dp(14);
+            noteLabelParams.topMargin = dp(16);
             content.addView(noteLabel, noteLabelParams);
 
             TextView note = new TextView(this);
             note.setText(command.note);
-            note.setTextColor(ContextCompat.getColor(this, R.color.app_note_text));
-            note.setTextSize(12f);
-            note.setLineSpacing(dp(2), 1f);
+            note.setTextColor(COLOR_TEXT_NOTE);
+            note.setTextSize(12.5f);
+            note.setLineSpacing(dp(3), 1f);
             note.setBackgroundResource(R.drawable.cmd_note_bg);
-            note.setPadding(dp(12), dp(10), dp(12), dp(10));
+            note.setPadding(dp(14), dp(12), dp(14), dp(12));
             note.setTextIsSelectable(true);
             LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -380,10 +450,11 @@ public class CommandLookupActivity extends AppCompatActivity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.addView(content);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(command.name)
+        final AlertDialog dialog = new AlertDialog.Builder(this, R.style.WS_CmdDialog)
+                .setCustomTitle(titleRow)
                 .setView(scroll)
                 .setPositiveButton("填入终端", new DialogInterface.OnClickListener() {
                     @Override
@@ -393,14 +464,43 @@ public class CommandLookupActivity extends AppCompatActivity {
                 })
                 .setNeutralButton("复制示例", null)
                 .setNegativeButton("关闭", null)
-                .show();
-        // 覆盖 neutral 按钮的点击：复制后保持对话框打开，方便接着点「填入终端」
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                copyExample(command);
-            }
-        });
+                .create();
+        dialog.show();
+
+        // 深色主题下按钮文字/主按钮渐变在 show() 后显式着色，保证三种按钮清晰可见且行为不变：
+        // 「填入终端」= 青蓝渐变胶囊 + 白字；「复制示例」= 亮青文字（复制后不关闭）；「关闭」= 柔和浅蓝文字。
+        Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (positive != null) {
+            positive.setAllCaps(false);
+            positive.setTextColor(COLOR_BTN_POSITIVE);
+            positive.setTextSize(14f);
+            positive.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            positive.setLetterSpacing(0.02f);
+            positive.setBackgroundResource(R.drawable.ui_cmd_btn_primary);
+            positive.setPadding(dp(18), 0, dp(18), 0);
+            positive.setGravity(Gravity.CENTER);
+            // 不覆盖按钮默认的最小高度：与「复制示例 / 关闭」保持同一行高，文字基线对齐
+        }
+        Button neutral = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+        if (neutral != null) {
+            neutral.setAllCaps(false);
+            neutral.setTextColor(COLOR_BTN_NEUTRAL);
+            neutral.setTextSize(14f);
+            neutral.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            // 覆盖 neutral 按钮的点击：复制后保持对话框打开，方便接着点「填入终端」
+            neutral.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    copyExample(command);
+                }
+            });
+        }
+        Button negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        if (negative != null) {
+            negative.setAllCaps(false);
+            negative.setTextColor(COLOR_BTN_NEGATIVE);
+            negative.setTextSize(14f);
+        }
     }
 
     /** 把命令示例放进结果并返回终端页；不自动执行、不写历史。 */
@@ -450,6 +550,7 @@ public class CommandLookupActivity extends AppCompatActivity {
                 convertView = LayoutInflater.from(CommandLookupActivity.this)
                         .inflate(R.layout.list_item_command, parent, false);
                 holder = new ViewHolder();
+                holder.icon = convertView.findViewById(R.id.iv_cmd_icon);
                 holder.name = convertView.findViewById(R.id.tv_cmd_name);
                 holder.category = convertView.findViewById(R.id.tv_cmd_category);
                 holder.summary = convertView.findViewById(R.id.tv_cmd_summary);
@@ -473,19 +574,29 @@ public class CommandLookupActivity extends AppCompatActivity {
             CommandCatalog.Command command = shown.get(position);
             boolean danger = CommandCatalog.CATEGORY_DANGER.equals(command.category);
             holder.name.setText(command.name);
-            holder.name.setTextColor(danger ? 0xFFFF9AA2 : 0xFF00E5FF);
+            holder.name.setTextColor(danger ? COLOR_NAME_DANGER : COLOR_NAME_CYAN);
+            // 命令名前的小终端图标：普通=亮青，危险=警示红（与命令名、红色标签呼应）
+            holder.icon.setColorFilter(danger ? COLOR_NAME_DANGER : COLOR_NAME_CYAN,
+                    PorterDuff.Mode.SRC_IN);
             holder.category.setText(command.category);
             holder.category.setBackgroundResource(
                     danger ? R.drawable.cmd_tag_danger_bg : R.drawable.cmd_tag_bg);
-            holder.category.setTextColor(danger ? 0xFFFF9AA2 : 0xFF66A0FF);
+            holder.category.setTextColor(danger ? COLOR_TAG_DANGER_TEXT : COLOR_TAG_TEXT);
             holder.summary.setText(command.summary);
-            holder.example.setText("$ " + command.example);
+            // 示例代码条：把开头「$ 」提示符染成亮青色，命令文本沿用布局里的柔和青色
+            SpannableStringBuilder exampleText = new SpannableStringBuilder();
+            exampleText.append("$ ");
+            exampleText.setSpan(new ForegroundColorSpan(COLOR_PROMPT), 0, exampleText.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            exampleText.append(command.example);
+            holder.example.setText(exampleText);
             return convertView;
         }
     }
 
     private static final class ViewHolder {
         int position = -1;
+        ImageView icon;
         TextView name;
         TextView category;
         TextView summary;

@@ -1,29 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.15 Whale 近期对话条目：圆角玻璃小卡 + 鲸鱼气泡图标 + 标题/时间 + 右侧箭头 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
+    android:background="@drawable/ui_whale_conv_item_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
     android:paddingTop="10dp"
-    android:paddingEnd="16dp"
+    android:paddingEnd="10dp"
     android:paddingBottom="10dp">
 
-    <TextView
-        android:id="@+id/tv_conv_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:singleLine="true"
-        android:textColor="@color/app_text_primary"
-        android:textSize="15sp" />
+    <ImageView
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="@drawable/bg_chip_soft"
+        android:contentDescription="@null"
+        android:padding="8dp"
+        android:src="@drawable/ic_nav_whale"
+        android:tint="@color/app_accent" />
 
-    <TextView
-        android:id="@+id/tv_conv_subtitle"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textColor="@color/app_text_secondary"
-        android:textSize="11sp" />
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tv_conv_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:singleLine="true"
+            android:textColor="@color/app_text_primary"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/tv_conv_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="@color/app_text_secondary"
+            android:textSize="11.5sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_chevron_right"
+        android:tint="@color/app_text_muted" />
 
 </LinearLayout>

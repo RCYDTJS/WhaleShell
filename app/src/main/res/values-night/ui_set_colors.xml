@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.1.15 Ocean Glass 2.0 · settings-ui：深色模式专属覆盖 -->
+    <color name="ui_set_icon_teal">#3AD7E4</color>
+    <color name="ui_set_hero_glow">#4049B6FF</color>
+    <color name="ui_set_hero_stroke">#2B4A6B</color>
+    <color name="ui_set_pill_fill_start">#163C60</color>
+    <color name="ui_set_pill_fill_end">#102F4C</color>
+    <color name="ui_set_pill_stroke">#2F628F</color>
+    <color name="ui_set_pill_text">#8FD3FF</color>
+    <color name="ui_set_footer_fill">#CC12243A</color>
+    <color name="ui_set_footer_stroke">#2B4563</color>
+    <color name="ui_set_link_fill">#153A5F</color>
+    <color name="ui_set_link_stroke">#2F628F</color>
+    <color name="ui_set_halo">#5549B6FF</color>
+    <color name="ui_set_progress_track">#1E3A57</color>
+</resources>

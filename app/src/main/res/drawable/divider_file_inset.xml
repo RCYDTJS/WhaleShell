@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 文件列表分隔线：与文字左缘对齐 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="72dp"
+    android:insetRight="14dp">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/app_list_divider" />
+        <size android:height="1dp" />
+    </shape>
+</inset>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.1.15 Ocean Glass 2.0：shell-ui 专属色（终端固定深色 + Whale 浅色） -->
+
+    <!-- 终端：始终深色，不随 DayNight 切换 -->
+    <color name="ui_term_bg_top">#0C2035</color>
+    <color name="ui_term_bg_bottom">#070F1B</color>
+    <color name="ui_term_glow">#2A16BFD3</color>
+    <color name="ui_term_panel_top">#0D2034</color>
+    <color name="ui_term_panel_bottom">#081522</color>
+    <color name="ui_term_panel_stroke">#25425E</color>
+    <color name="ui_term_output_text">#9AF7C7</color>
+    <color name="ui_term_pill_bg">#CC12263C</color>
+    <color name="ui_term_pill_stroke">#3349B6FF</color>
+    <color name="ui_term_pill_text">#C4E6FF</color>
+    <color name="ui_term_dot">#4ADE9B</color>
+    <color name="ui_term_keys_top">#132B44</color>
+    <color name="ui_term_keys_bottom">#0A192B</color>
+    <color name="ui_term_keys_stroke">#2A4A67</color>
+    <color name="ui_term_key_top">#1B3552</color>
+    <color name="ui_term_key_bottom">#10243A</color>
+    <color name="ui_term_key_stroke">#2E4E6E</color>
+    <color name="ui_term_key_func_text">#E8F3FF</color>
+    <color name="ui_term_key_symbol_text">#B7D8F2</color>
+    <color name="ui_term_primary_start">#5BE1FF</color>
+    <color name="ui_term_primary_end">#22A7FF</color>
+    <color name="ui_term_primary_text">#042238</color>
+    <color name="ui_term_muted_text">#9FC2E2</color>
+
+    <!-- Whale：浅色模式（values-night 有对应深色值） -->
+    <color name="ui_whale_status_start">#EAF4FF</color>
+    <color name="ui_whale_status_end">#F6FAFF</color>
+    <color name="ui_whale_status_stroke">#CEE3FA</color>
+    <color name="ui_whale_status_text">#0B5BC4</color>
+    <color name="ui_whale_status_dot">#1687F8</color>
+    <color name="ui_whale_ai_top">#FFFFFF</color>
+    <color name="ui_whale_ai_bottom">#F8FBFF</color>
+    <color name="ui_whale_ai_stroke">#DEEBFA</color>
+    <color name="ui_whale_tool_top">#F2F8FF</color>
+    <color name="ui_whale_tool_bottom">#EAF3FE</color>
+    <color name="ui_whale_tool_stroke">#D3E5F8</color>
+    <color name="ui_whale_tool_text">#3E5873</color>
+    <color name="ui_whale_composer_top">#FFFFFF</color>
+    <color name="ui_whale_composer_bottom">#F8FCFF</color>
+    <color name="ui_whale_composer_stroke">#D8E8F9</color>
+    <color name="ui_whale_input_top">#F4F9FF</color>
+    <color name="ui_whale_input_bottom">#ECF4FE</color>
+    <color name="ui_whale_input_stroke">#D7E6F8</color>
+    <color name="ui_whale_conv_top">#F5F9FF</color>
+    <color name="ui_whale_conv_bottom">#EEF6FF</color>
+    <color name="ui_whale_conv_stroke">#DCEAF9</color>
+</resources>

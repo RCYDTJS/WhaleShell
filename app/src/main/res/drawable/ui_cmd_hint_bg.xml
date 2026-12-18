@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：底部提示卡（深色玻璃小卡，16dp 圆角 + 细描边） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:endColor="@color/ui_cmd_hint_bottom"
+        android:startColor="@color/ui_cmd_hint_top" />
+    <corners android:radius="16dp" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/ui_cmd_hint_stroke" />
+</shape>

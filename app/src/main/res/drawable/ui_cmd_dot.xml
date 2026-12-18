@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：结果计数行前的小圆点（青色发光点） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/ui_cmd_accent_cyan" />
+    <size
+        android:width="6dp"
+        android:height="6dp" />
+</shape>

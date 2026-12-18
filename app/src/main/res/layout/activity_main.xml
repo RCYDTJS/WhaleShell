@@ -9,21 +9,22 @@
     <FrameLayout
         android:id="@+id/main_content"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_screen">
 
-        <!-- 背景图片层 -->
+        <!-- 背景图片层（未设置壁纸时露出 bg_screen 渐变） -->
         <ImageView
             android:id="@+id/bg_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="centerCrop" />
 
-        <!-- 灰色蒙版层 -->
+        <!-- 灰色蒙版层：让上层玻璃文字保持清晰 -->
         <View
             android:id="@+id/bg_mask"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#1A000000" />
+            android:background="#14000000" />
 
     </FrameLayout>
 
@@ -41,38 +42,188 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <!-- 工具栏（包含返回上级按钮） -->
-            <androidx.appcompat.widget.Toolbar
-                android:id="@+id/toolbar"
+            <!-- 0.1.15 自绘玻璃顶栏：菜单 / 两行目录标题 / 搜索 / 更多 -->
+            <LinearLayout
+                android:id="@+id/main_header"
                 android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
+                android:layout_height="wrap_content"
                 android:background="@drawable/bg_toolbar_glass"
-                app:navigationIcon="@drawable/ic_menu"
-                app:title="WhaleShell Managet" />
+                android:gravity="center_vertical"
+                android:minHeight="68dp"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="8dp">
 
-            <!-- 文件列表：占满剩余空间，半透明卡片，壁纸透出来 -->
-            <ListView
-                android:id="@+id/file_list"
+                <ImageButton
+                    android:id="@+id/btn_menu"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_glass_icon_button"
+                    android:contentDescription="打开菜单"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_menu"
+                    android:tint="@color/app_text_primary" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_header_title"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:singleLine="true"
+                            android:text="文件"
+                            android:textColor="@color/app_text_primary"
+                            android:textSize="21sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_header_count"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_soft_pill"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:paddingStart="8dp"
+                            android:paddingTop="3dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="3dp"
+                            android:singleLine="true"
+                            android:text="0 项"
+                            android:textColor="@color/app_accent"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_header_path"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="start"
+                        android:singleLine="true"
+                        android:text="/storage/emulated/0"
+                        android:textColor="@color/app_text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btn_search"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_glass_icon_button"
+                    android:contentDescription="搜索文件"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_search"
+                    android:tint="@color/app_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btn_more"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/bg_glass_icon_button"
+                    android:contentDescription="更多操作"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_more_vert"
+                    android:tint="@color/app_text_primary" />
+            </LinearLayout>
+
+            <!-- 文件列表 + 空状态：半透明毛玻璃大圆角卡片 -->
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_marginStart="12dp"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="8dp"
                 android:layout_marginEnd="12dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_glass_card"
-                android:clipToOutline="true"
-                android:divider="@color/app_list_divider"
-                android:dividerHeight="1dp"
-                android:padding="6dp" />
+                android:layout_weight="1">
+
+                <ListView
+                    android:id="@+id/file_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_glass_card"
+                    android:clipToOutline="true"
+                    android:divider="@drawable/divider_file_inset"
+                    android:dividerHeight="1dp"
+                    android:elevation="4dp"
+                    android:footerDividersEnabled="false"
+                    android:headerDividersEnabled="false"
+                    android:overScrollMode="never"
+                    android:paddingStart="4dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="6dp" />
+
+                <LinearLayout
+                    android:id="@+id/file_empty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingStart="24dp"
+                    android:paddingEnd="24dp"
+                    android:paddingTop="24dp"
+                    android:paddingBottom="24dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/bg_soft_pill"
+                        android:contentDescription="@null"
+                        android:padding="14dp"
+                        android:src="@drawable/ic_type_folder"
+                        android:tint="@color/app_accent" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="这个文件夹是空的"
+                        android:textColor="@color/app_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="3dp"
+                        android:text="点击右上角 ⋯ 可以新建文件或文件夹&#10;也可以把文件放进这个目录再刷新"
+                        android:textColor="@color/app_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </FrameLayout>
 
             <ProgressBar
                 style="?android:attr/progressBarStyleHorizontal"
                 android:id="@+id/progress_bar"
                 android:layout_width="match_parent"
                 android:layout_height="4dp"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="20dp"
                 android:layout_marginTop="4dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginEnd="20dp"
                 android:progress="30"
                 android:progressDrawable="@drawable/progress_glass"
                 android:visibility="gone" />
@@ -131,34 +282,36 @@
                     android:dividerHeight="0dp" />
             </LinearLayout>
 
-            <!-- 返回上级：固定在底部，不挡列表 -->
-            <Button
+            <!-- 返回上级：玻璃胶囊按钮 -->
+            <TextView
                 android:id="@+id/btn_parent"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginStart="12dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="14dp"
                 android:layout_marginTop="8dp"
-                android:layout_marginEnd="12dp"
-                android:layout_marginBottom="10dp"
+                android:layout_marginEnd="14dp"
+                android:layout_marginBottom="4dp"
                 android:background="@drawable/bg_glass_button"
-                android:text="↑ 返回上级"
-                android:textAllCaps="false"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:letterSpacing="0.03"
+                android:text="↑  返回上级"
                 android:textColor="@color/app_text_primary"
-                android:textSize="14sp" />
+                android:textSize="13.5sp" />
 
         </LinearLayout>
 
-        <!-- 底部导航：文件 / Whale / 终端 -->
-        <com.google.android.material.bottomnavigation.BottomNavigationView
+        <!-- 悬浮胶囊底部导航：文件 / Whale / 终端 -->
+        <include
             android:id="@+id/bottom_nav"
+            layout="@layout/view_bottom_nav"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_bottom_nav_glass"
-            android:elevation="0dp"
-            app:itemIconTint="@color/bottom_nav_item"
-            app:itemTextColor="@color/bottom_nav_item"
-            app:labelVisibilityMode="labeled"
-            app:menu="@menu/bottom_nav_menu" />
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="10dp" />
 
     </LinearLayout>
 
@@ -173,9 +326,14 @@
         app:headerLayout="@layout/nav_header"
         app:itemBackground="@drawable/bg_nav_item"
         app:itemIconTint="@color/nav_item_icon"
-        app:itemTextColor="@color/nav_item_icon"
-        app:itemHorizontalPadding="20dp"
+        app:itemTextColor="@color/nav_item_text"
+        app:itemHorizontalPadding="16dp"
         app:itemIconPadding="14dp"
+        app:itemShapeAppearanceOverlay="@style/ShapeAppearanceOverlay.WS.NavItem"
+        app:itemShapeFillColor="@color/nav_item_bg"
+        app:itemShapeInsetEnd="8dp"
+        app:itemShapeInsetStart="8dp"
+        app:itemTextAppearance="@style/WS.NavItemText"
         app:menu="@menu/drawer_menu" />
 
 </androidx.drawerlayout.widget.DrawerLayout>

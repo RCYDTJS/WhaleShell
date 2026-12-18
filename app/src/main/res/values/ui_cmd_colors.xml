@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.1.15.0 Ocean Glass 2.0：终端命令查询页专属配色。
+         本页始终为深色终端美学（固定深色，不随日间/夜间切换），故只保留 values 一份。 -->
+
+    <!-- 页面背景：深海蓝渐变 + 顶部青色微光 + 左下淡蓝微光 -->
+    <color name="ui_cmd_bg_top">#071422</color>
+    <color name="ui_cmd_bg_bottom">#0A1B2D</color>
+    <color name="ui_cmd_bg_glow_cyan">#3322CFEA</color>
+    <color name="ui_cmd_bg_glow_blue">#1F1687F8</color>
+
+    <!-- 顶部栏直接复用共享 @drawable/bg_term_header（与终端页同款深海蓝渐变 + 24dp 圆角 + 右上柔光），此处不再定义顶栏色。 -->
+
+    <!-- 命令卡片：深蓝玻璃渐变 + 1dp 描边 -->
+    <color name="ui_cmd_card_top">#12283F</color>
+    <color name="ui_cmd_card_bottom">#0C1C2F</color>
+    <color name="ui_cmd_card_stroke">#274763</color>
+    <color name="ui_cmd_card_pressed_top">#193A58</color>
+    <color name="ui_cmd_card_pressed_bottom">#112840</color>
+    <color name="ui_cmd_card_pressed_stroke">#4486AD</color>
+
+    <!-- 搜索框 / 图标底 / 提示卡 -->
+    <color name="ui_cmd_search_bg">#102238</color>
+    <color name="ui_cmd_search_bg_focused">#132A42</color>
+    <color name="ui_cmd_stroke">#2A4A66</color>
+    <color name="ui_cmd_stroke_soft">#21405A</color>
+    <color name="ui_cmd_stroke_focus">#5BDDF5</color>
+    <color name="ui_cmd_icon_tile_bg">#123449</color>
+    <color name="ui_cmd_icon_tile_stroke">#2A607C</color>
+    <color name="ui_cmd_hint_top">#0F263C</color>
+    <color name="ui_cmd_hint_bottom">#0B1D30</color>
+    <color name="ui_cmd_hint_stroke">#23425D</color>
+
+    <!-- 文字层级 -->
+    <color name="ui_cmd_text_primary">#E9F2FB</color>
+    <color name="ui_cmd_text_secondary">#B9CCDE</color>
+    <color name="ui_cmd_text_muted">#8FA9C0</color>
+    <color name="ui_cmd_text_title">#FFFFFF</color>
+    <color name="ui_cmd_text_header_sub">#B9D9F1</color>
+    <color name="ui_cmd_accent_cyan">#5CE1FF</color>
+    <color name="ui_cmd_accent_cyan_soft">#8FE3F5</color>
+    <color name="ui_cmd_prompt">#56E0F5</color>
+
+    <!-- 代码条：更深的终端底 + 青绿色命令文本 -->
+    <color name="ui_cmd_code_bg">#071522</color>
+    <color name="ui_cmd_code_stroke">#21425C</color>
+    <color name="ui_cmd_code_text">#A6D5E8</color>
+    <color name="ui_cmd_example_green">#8CF5C0</color>
+
+    <!-- 详情对话框：深蓝圆角面板 + 琥珀色提示框 -->
+    <color name="ui_cmd_dialog_top">#12283F</color>
+    <color name="ui_cmd_dialog_bottom">#0A1828</color>
+    <color name="ui_cmd_dialog_stroke">#2F5573</color>
+    <color name="ui_cmd_dialog_label">#8FC3DD</color>
+    <color name="ui_cmd_dialog_danger">#FF9FA8</color>
+    <color name="ui_cmd_note_bg">#211C11</color>
+    <color name="ui_cmd_note_stroke">#5A4821</color>
+    <color name="ui_cmd_note_text">#F2D79B</color>
+
+    <!-- 分类小标签（普通 / 危险） -->
+    <color name="ui_cmd_tag_bg">#0F3047</color>
+    <color name="ui_cmd_tag_stroke">#2A5F7E</color>
+    <color name="ui_cmd_tag_text">#8FD8FF</color>
+    <color name="ui_cmd_tag_danger_bg">#3E1921</color>
+    <color name="ui_cmd_tag_danger_stroke">#8C3645</color>
+    <color name="ui_cmd_tag_danger_text">#FFA3AB</color>
+
+    <!-- 分类胶囊 chips（选中：青蓝渐变 + 青色发光描边；未选中：深色玻璃） -->
+    <color name="ui_cmd_chip_on_start">#0E5F78</color>
+    <color name="ui_cmd_chip_on_end">#134A7C</color>
+    <color name="ui_cmd_chip_on_stroke">#5BDDF5</color>
+    <color name="ui_cmd_chip_on_pressed_start">#127B9E</color>
+    <color name="ui_cmd_chip_on_pressed_end">#1B5CA8</color>
+    <color name="ui_cmd_chip_on_pressed_stroke">#9AF2FF</color>
+    <color name="ui_cmd_chip_off_bg">#0F2236</color>
+    <color name="ui_cmd_chip_off_stroke">#284763</color>
+    <color name="ui_cmd_chip_off_pressed_bg">#17324B</color>
+    <color name="ui_cmd_chip_off_pressed_stroke">#3B6B8C</color>
+
+    <!-- 主操作按钮（对话框「填入终端」）：青蓝渐变 + 白字（对比度 >= 4.5） -->
+    <color name="ui_cmd_btn_primary_start">#0A79AE</color>
+    <color name="ui_cmd_btn_primary_end">#1C5FC9</color>
+    <color name="ui_cmd_btn_neutral">#63E3F7</color>
+    <color name="ui_cmd_btn_negative">#AFC4D8</color>
+</resources>

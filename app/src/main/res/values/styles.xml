@@ -11,6 +11,19 @@
         <item name="android:textColorSecondary">@color/app_text_secondary</item>
         <item name="android:statusBarColor">@color/app_header</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="alertDialogTheme">@style/WS.Dialog</item>
+        <item name="android:alertDialogTheme">@style/WS.Dialog</item>
+    </style>
+
+    <!-- 0.1.15 全站弹窗：大圆角、随 DayNight 换肤的玻璃卡片 -->
+    <style name="WS.Dialog" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="colorAccent">@color/app_accent</item>
+        <item name="colorPrimary">@color/app_accent</item>
+        <item name="android:textColorPrimary">@color/app_text_primary</item>
+        <item name="android:textColorSecondary">@color/app_text_secondary</item>
+        <item name="android:textColorAlertDialogListItem">@color/app_text_primary</item>
+        <item name="android:backgroundDimAmount">0.55</item>
     </style>
 
     <!-- 跨应用接收文件时的透明容器（只弹对话框，不显示页面） -->
@@ -25,16 +38,18 @@
     <!-- 设计系统根样式（供点号继承使用） -->
     <style name="WS" />
 
-    <!-- 主色按钮：渐变蓝、圆角、无阴影 -->
+    <!-- 主色按钮：深海蓝渐变、圆角、无阴影 -->
     <style name="WS.Button" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/bg_button_primary</item>
         <item name="android:textColor">#FFFFFF</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.02</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:minWidth">0dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
         <item name="android:stateListAnimator">@null</item>
         <item name="android:elevation">0dp</item>
     </style>
@@ -45,12 +60,23 @@
         <item name="android:textColor">@color/app_text_primary</item>
     </style>
 
-    <!-- 分组小标题 -->
+    <!-- 分组小标题：加大字距 + 柔和色 -->
     <style name="WS.SectionLabel">
         <item name="android:textColor">@color/app_text_secondary</item>
         <item name="android:textSize">12sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0.04</item>
+        <item name="android:letterSpacing">0.08</item>
+    </style>
+
+    <!-- 侧边抽屉：菜单项圆角背景与文字 -->
+    <style name="ShapeAppearanceOverlay.WS.NavItem" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="WS.NavItemText" parent="TextAppearance.AppCompat.Subhead">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
 </resources>

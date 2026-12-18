@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.1.15.0 Ocean Glass 2.0：命令查询页专属的深色圆角详情对话框主题。
+         仅由 CommandLookupActivity 的 AlertDialog.Builder(this, R.style.WS_CmdDialog) 使用，
+         不修改共享的 values/styles.xml。标题使用自定义标题视图、按钮颜色在代码中显式设置，
+         主题只负责深色圆角窗口背景、文字基色与遮罩，保证任何日/夜间模式下都是深海蓝玻璃观感。 -->
+    <style name="WS.CmdDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/ui_cmd_dialog_bg</item>
+        <item name="android:colorBackground">@color/ui_cmd_dialog_bottom</item>
+        <item name="android:colorBackgroundFloating">@color/ui_cmd_dialog_bottom</item>
+        <item name="android:textColorPrimary">@color/ui_cmd_text_primary</item>
+        <item name="android:textColorSecondary">@color/ui_cmd_text_secondary</item>
+        <item name="android:textColorTertiary">@color/ui_cmd_text_secondary</item>
+        <item name="android:textColorHint">@color/ui_cmd_text_muted</item>
+        <item name="colorAccent">@color/ui_cmd_accent_cyan</item>
+        <item name="colorPrimary">@color/ui_cmd_accent_cyan</item>
+        <item name="android:backgroundDimAmount">0.72</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+</resources>

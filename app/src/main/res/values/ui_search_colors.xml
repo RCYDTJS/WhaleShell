@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.15 Ocean Glass 2.0：文件搜索页专属颜色（浅色） -->
+<resources>
+    <!-- 顶栏副标题：深海蓝渐变上的浅冰蓝 -->
+    <color name="ui_search_header_sub">#C4DBF5</color>
+    <!-- 分段范围选择：选中态深海蓝渐变（配白色文字，保证对比度） -->
+    <color name="ui_search_chip_start">#1280F2</color>
+    <color name="ui_search_chip_end">#0B63E5</color>
+    <!-- 停止按钮：深珊瑚红渐变（配白色文字，浅色/深色都清晰） -->
+    <color name="ui_search_stop_start">#F2594E</color>
+    <color name="ui_search_stop_end">#D93636</color>
+    <!-- 搜索输入框：常态描边 / 聚焦柔光 -->
+    <color name="ui_search_field_stroke">#D8E6F6</color>
+    <color name="ui_search_focus_halo">#331687F8</color>
+    <!-- 状态徽标 / 空状态徽标的细描边 -->
+    <color name="ui_search_badge_ring">#331687F8</color>
+    <!-- 状态徽标渐变终点 -->
+    <color name="ui_search_status_badge_end">#D6E8FF</color>
+    <!-- 分段选择器轨道：比卡片略深/略亮的浅蓝底，保证浅色/深色都能分辨 -->
+    <color name="ui_search_track_bg">#EDF5FE</color>
+    <color name="ui_search_track_stroke">#DDEAF7</color>
+</resources>

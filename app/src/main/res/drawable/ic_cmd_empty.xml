@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 命令查询：空状态图标（放大镜里藏着终端提示符 >_） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M9,21 A12,12 0 1,1 33,21 A12,12 0 1,1 9,21"
+        android:strokeColor="#FF7FE4F7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M30,30 L40,40"
+        android:strokeColor="#FF7FE4F7"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M16,17.6 L20.6,21.4 L16,25.2"
+        android:strokeColor="#FFB8F2FC"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M23,25.6 H27.4"
+        android:strokeColor="#FFB8F2FC"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+</vector>

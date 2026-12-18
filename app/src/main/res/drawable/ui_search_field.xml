@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 搜索输入框：聚焦（Java 置 selected 或子控件焦点）时切换为冰蓝描边 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ui_search_field_focused" android:state_selected="true" />
+    <item android:drawable="@drawable/ui_search_field_focused" android:state_focused="true" />
+    <item android:drawable="@drawable/ui_search_field_normal" />
+</selector>

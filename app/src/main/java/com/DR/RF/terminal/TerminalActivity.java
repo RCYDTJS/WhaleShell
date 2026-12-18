@@ -14,7 +14,6 @@ import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
-import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -28,11 +27,11 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.DR.RF.R;
 import com.DR.RF.main.AppState;
 import com.DR.RF.main.BottomNavHelper;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -82,7 +81,7 @@ public class TerminalActivity extends AppCompatActivity {
     private TextView status;
     private ScrollView scroll;
     private TerminalInputView inputView;
-    private BottomNavigationView bottomNav;
+    private View bottomNav;
     private boolean keyboardVisible = false;
 
     private TerminalSession session;
@@ -135,7 +134,7 @@ public class TerminalActivity extends AppCompatActivity {
         inputView = findViewById(R.id.term_hidden_input);
 
         bottomNav = findViewById(R.id.bottom_nav);
-        BottomNavHelper.setup(this, bottomNav, R.id.Linux_container);
+        BottomNavHelper.setup(this, bottomNav, R.id.Linux_container, true);
 
         setupTapToKeyboard();
         setupQuickKeys();
@@ -264,7 +263,8 @@ public class TerminalActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (bottomNav != null) {
-            bottomNav.setSelectedItemId(R.id.Linux_container);
+            // 自绘悬浮导航：回到本页时重新套用选中态（替代旧的 setSelectedItemId）
+            BottomNavHelper.setup(this, bottomNav, R.id.Linux_container, true);
         }
     }
 
@@ -416,26 +416,27 @@ public class TerminalActivity extends AppCompatActivity {
         }
     }
 
-    /** Termux 风格按键：两行、等宽、无边框 */
+    /** Termux 风格按键：两行、等宽、深海玻璃圆角键（按下有青色水波） */
     private void addKey(LinearLayout row, String label, boolean function,
                         View.OnClickListener click, View.OnLongClickListener longClick) {
         TextView key = new TextView(this);
         key.setText(label);
-        key.setTextColor(function ? 0xFFE6EEF6 : 0xFFAFC2D3);
+        key.setTextColor(ContextCompat.getColor(this,
+                function ? R.color.ui_term_key_func_text : R.color.ui_term_key_symbol_text));
         key.setTextSize(function ? 12f : 14f);
         key.setTypeface(Typeface.MONOSPACE);
         key.setGravity(Gravity.CENTER);
         key.setSingleLine(true);
-        TypedValue background = new TypedValue();
-        if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true)) {
-            key.setBackgroundResource(background.resourceId);
-        }
+        key.setIncludeFontPadding(false);
+        key.setPadding(dp(2), 0, dp(2), 0);
+        key.setBackgroundResource(R.drawable.bg_term_key);
         key.setOnClickListener(click);
         if (longClick != null) {
             key.setOnLongClickListener(longClick);
         }
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        params.setMargins(dp(3), 0, dp(3), 0);
         row.addView(key, params);
     }
 
@@ -450,7 +451,7 @@ public class TerminalActivity extends AppCompatActivity {
     private void showSymbolPicker() {
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
-        grid.setPadding(dp(20), dp(12), dp(20), dp(12));
+        grid.setPadding(dp(16), dp(8), dp(16), dp(8));
 
         LinearLayout row = null;
         for (int i = 0; i < SYMBOL_KEYS.length; i++) {
@@ -462,22 +463,20 @@ public class TerminalActivity extends AppCompatActivity {
             final String symbol = SYMBOL_KEYS[i];
             TextView cell = new TextView(this);
             cell.setText(symbol);
-            cell.setTextColor(androidx.core.content.ContextCompat.getColor(
-                    this, R.color.app_text_primary));
+            cell.setTextColor(ContextCompat.getColor(this, R.color.app_accent));
             cell.setTextSize(16f);
             cell.setTypeface(Typeface.MONOSPACE);
             cell.setGravity(Gravity.CENTER);
-            TypedValue background = new TypedValue();
-            if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true)) {
-                cell.setBackgroundResource(background.resourceId);
-            }
+            cell.setBackgroundResource(R.drawable.ui_term_symbol_cell);
             cell.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     insertSymbol(symbol);
                 }
             });
-            row.addView(cell, new LinearLayout.LayoutParams(0, dp(44), 1f));
+            LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(0, dp(42), 1f);
+            cellParams.setMargins(dp(3), dp(3), dp(3), dp(3));
+            row.addView(cell, cellParams);
         }
 
         ScrollView scroll = new ScrollView(this);

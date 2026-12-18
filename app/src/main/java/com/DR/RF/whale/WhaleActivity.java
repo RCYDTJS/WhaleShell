@@ -8,6 +8,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +19,8 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
@@ -31,13 +35,13 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.DR.RF.R;
 import com.DR.RF.main.AppState;
 import com.DR.RF.main.BottomNavHelper;
 import com.DR.RF.page.DeepSeekClient;
 import com.DR.RF.terminal.AlpineExec;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -92,7 +96,8 @@ public class WhaleActivity extends AppCompatActivity {
     private Button btnSend;
     private Button btnLinux;
     private TextView tvLinuxStatus;
-    private BottomNavigationView bottomNav;
+    private View bottomNav;
+    private boolean keyboardVisible = false;
     private SharedPreferences prefs;
 
     private View imagePreviewBar;
@@ -134,8 +139,9 @@ public class WhaleActivity extends AppCompatActivity {
         chatStore = new ChatStore(this);
         chatStore.purgeOlderThan(System.currentTimeMillis() - ChatStore.RETENTION_MS);
 
-        BottomNavHelper.setup(this, (BottomNavigationView) findViewById(R.id.bottom_nav), R.id.DeepSeek_AI);
         bottomNav = findViewById(R.id.bottom_nav);
+        BottomNavHelper.setup(this, bottomNav, R.id.DeepSeek_AI, false);
+        setupKeyboardWatcher();
 
         findViewById(R.id.btn_api_key).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -519,6 +525,12 @@ public class WhaleActivity extends AppCompatActivity {
         }
         final ListView listView = new ListView(this);
         listView.setAdapter(new ConversationAdapter(items));
+        // 仅视觉：透明分隔线 + 8dp 间距 + 两侧留白，让每段历史成为独立的圆角玻璃小卡
+        listView.setDivider(new ColorDrawable(android.graphics.Color.TRANSPARENT));
+        listView.setDividerHeight(dp(8));
+        listView.setSelector(new ColorDrawable(android.graphics.Color.TRANSPARENT));
+        listView.setPadding(dp(12), dp(8), dp(12), dp(4));
+        listView.setClipToPadding(false);
         final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("近期对话（保留 30 天）")
                 .setView(listView)
@@ -621,7 +633,8 @@ public class WhaleActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (bottomNav != null) {
-            bottomNav.setSelectedItemId(R.id.DeepSeek_AI);
+            // 自绘悬浮导航：回到本页时重新套用选中态（替代旧的 setSelectedItemId）
+            BottomNavHelper.setup(this, bottomNav, R.id.DeepSeek_AI, false);
         }
         updateLinuxUi();
     }
@@ -650,7 +663,10 @@ public class WhaleActivity extends AppCompatActivity {
     private void updateLinuxUi() {
         boolean enabled = isLinuxEnabled();
         btnLinux.setText(enabled ? "Linux: 开" : "Linux: 关");
-        btnLinux.setTextColor(enabled ? 0xFF7CFFB2 : 0xFFB0B0B0);
+        // 开 = 薄荷绿玻璃胶囊；关 = 灰白玻璃胶囊（仅呈现，不改变开关逻辑）
+        btnLinux.setTextColor(enabled ? 0xFFA6FFD0 : 0xFFD6E0EA);
+        btnLinux.setBackgroundResource(enabled
+                ? R.drawable.ui_whale_linux_on : R.drawable.ui_whale_linux_off);
         if (!enabled) {
             tvLinuxStatus.setText("内置 Linux：已关闭，AI 只能聊天（在文件页仍可手动使用终端）");
         } else if (isForceSystemShell()) {
@@ -942,7 +958,7 @@ public class WhaleActivity extends AppCompatActivity {
                     if (!isFinishing()) {
                         if (withTools) {
                             // 用过工具时，最终回答放到最下面，状态气泡移除
-                            chatContainer.removeView(thinking);
+                            removeBubbleView(thinking);
                             appendBubble(answer, false);
                         } else {
                             thinking.setText(answer);
@@ -1272,33 +1288,117 @@ public class WhaleActivity extends AppCompatActivity {
             display = display.substring(0, TOOL_BUBBLE_LIMIT)
                     + "\n…（界面显示已截断，完整结果已交给 AI）";
         }
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int maxWidth = (int) (screenWidth * 0.84f);
         TextView tv = new TextView(this);
         tv.setText(display);
         tv.setTextSize(monospace ? 12 : 15);
-        tv.setLineSpacing(dp(3), 1.12f);
-        if (monospace) {
-            tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.app_text_secondary));
-        } else {
-            tv.setTextColor(user
-                    ? android.graphics.Color.WHITE
-                    : androidx.core.content.ContextCompat.getColor(this, R.color.app_text_primary));
-        }
-        tv.setPadding(dp(16), dp(12), dp(16), dp(12));
+        tv.setLineSpacing(dp(monospace ? 2 : 4), 1.12f);
         tv.setBackgroundResource(monospace ? R.drawable.bg_bubble_tool
                 : (user ? R.drawable.bubble_user : R.drawable.bubble_ai));
-        tv.setElevation(dp(1));
-        int maxWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.84f);
-        tv.setMaxWidth(maxWidth);
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(8);
-        lp.gravity = user ? Gravity.END : Gravity.START;
-        chatContainer.addView(tv, lp);
+        if (monospace) {
+            // 工具执行记录：等宽深蓝玻璃小卡，缩进到与 AI 气泡左缘对齐（不配头像）
+            tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+            tv.setTextColor(ContextCompat.getColor(this, R.color.ui_whale_tool_text));
+            tv.setPadding(dp(14), dp(10), dp(14), dp(10));
+            tv.setMaxWidth(maxWidth - dp(38));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(7);
+            lp.leftMargin = dp(38);
+            lp.gravity = Gravity.START;
+            chatContainer.addView(tv, lp);
+        } else if (user) {
+            // 用户消息：右对齐的深海蓝渐变大圆角气泡，白字
+            tv.setTextColor(android.graphics.Color.WHITE);
+            tv.setPadding(dp(16), dp(11), dp(16), dp(11));
+            tv.setElevation(dp(2));
+            tv.setMaxWidth(maxWidth);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(12);
+            lp.gravity = Gravity.END;
+            chatContainer.addView(tv, lp);
+        } else {
+            // AI 消息：小鲸鱼星芒圆章 + 白色 / 深色卡片气泡（宽屏下占比与用户气泡一致）
+            tv.setTextColor(ContextCompat.getColor(this, R.color.app_text_primary));
+            tv.setPadding(dp(15), dp(12), dp(15), dp(12));
+            tv.setElevation(dp(2));
+            tv.setMaxWidth(maxWidth - dp(38));
+            LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            tvLp.leftMargin = dp(8);
+            tvLp.gravity = Gravity.TOP;
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.TOP);
+
+            ImageView avatar = new ImageView(this);
+            avatar.setImageResource(R.drawable.ic_whale_spark);
+            avatar.setBackgroundResource(R.drawable.ui_whale_avatar_bg);
+            avatar.setPadding(dp(6), dp(6), dp(6), dp(6));
+            avatar.setContentDescription("Whale");
+            row.addView(avatar, new LinearLayout.LayoutParams(dp(30), dp(30)));
+            row.addView(tv, tvLp);
+
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            rowLp.topMargin = dp(12);
+            chatContainer.addView(row, rowLp);
+        }
         scrollToBottom();
         return tv;
+    }
+
+    /**
+     * 键盘弹出时暂时隐藏悬浮底部导航，把高度让给聊天记录和输入卡；收起后恢复。
+     * 仅界面呈现，不改变聊天 / 输入逻辑。
+     */
+    private void setupKeyboardWatcher() {
+        final View root = findViewById(R.id.whale_root);
+        if (root == null) {
+            return;
+        }
+        root.getViewTreeObserver().addOnGlobalLayoutListener(
+                new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() {
+                        if (isFinishing()) {
+                            return;
+                        }
+                        Rect visibleFrame = new Rect();
+                        root.getWindowVisibleDisplayFrame(visibleFrame);
+                        int screenHeight = root.getRootView().getHeight();
+                        int hiddenHeight = screenHeight - visibleFrame.bottom;
+                        boolean visible = hiddenHeight > screenHeight * 0.15;
+                        if (visible == keyboardVisible) {
+                            return;
+                        }
+                        keyboardVisible = visible;
+                        if (bottomNav != null) {
+                            bottomNav.setVisibility(visible ? View.GONE : View.VISIBLE);
+                        }
+                    }
+                });
+    }
+
+    /** 移除一个聊天气泡：AI 气泡在「头像 + 气泡」行容器内，需要连同外层行一起移除 */
+    private void removeBubbleView(View bubble) {
+        if (bubble == null) {
+            return;
+        }
+        ViewParent parent = bubble.getParent();
+        if (parent instanceof View && ((View) parent).getParent() == chatContainer) {
+            chatContainer.removeView((View) parent);
+        } else {
+            chatContainer.removeView(bubble);
+        }
     }
 
     private int dp(int value) {

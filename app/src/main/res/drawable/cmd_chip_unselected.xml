@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 命令查询：分类 chip 未选中态（深色胶囊 + 细描边） -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#111B27" />
-    <corners android:radius="18dp" />
-    <stroke
-        android:width="1dp"
-        android:color="#263A4C" />
-</shape>
+<!-- 命令查询：分类胶囊未选中态（深色玻璃胶囊 + 冰蓝细描边；按下时提亮） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/ui_cmd_chip_off_pressed_bg" />
+            <corners android:radius="999dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/ui_cmd_chip_off_pressed_stroke" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/ui_cmd_chip_off_bg" />
+            <corners android:radius="999dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/ui_cmd_chip_off_stroke" />
+        </shape>
+    </item>
+</selector>

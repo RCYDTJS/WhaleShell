@@ -5,14 +5,17 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.KeyEvent;
@@ -82,6 +85,9 @@ public class FileSearchActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private Button actionButton;
     private ListView listView;
+    private ImageView clearButton;
+    private View searchBox;
+    private View emptyStateContainer;
 
     // 线程 / 状态（主线程读写；工作线程只读 cancelFlag）
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -115,6 +121,9 @@ public class FileSearchActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.pb_search);
         actionButton = findViewById(R.id.btn_search_action);
         listView = findViewById(R.id.lv_search_results);
+        clearButton = findViewById(R.id.btn_search_clear);
+        searchBox = findViewById(R.id.search_box);
+        emptyStateContainer = findViewById(R.id.search_empty_state);
 
         accentColor = ContextCompat.getColor(this, R.color.app_accent);
         primaryTextColor = ContextCompat.getColor(this, R.color.app_text_primary);
@@ -173,6 +182,38 @@ public class FileSearchActivity extends AppCompatActivity {
             }
         });
 
+        // 清空按钮（仅呈现层）：有输入时显示，点击清空输入框，不改变搜索状态
+        clearButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                searchInput.setText("");
+                searchInput.requestFocus();
+            }
+        });
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                updateClearButton();
+            }
+        });
+        // 聚焦时给玻璃搜索框加冰蓝描边（通过 selected 状态切换 ui_search_field）
+        searchInput.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                searchBox.setSelected(hasFocus);
+            }
+        });
+        searchBox.setSelected(searchInput.hasFocus());
+        updateClearButton();
+
         // 输入法搜索键 / 实体回车键：开始搜索
         searchInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override
@@ -197,6 +238,15 @@ public class FileSearchActivity extends AppCompatActivity {
         statusView.setText(STATUS_INITIAL);
         emptyView.setText(EMPTY_INITIAL);
         updateScopeUi();
+    }
+
+    /** 清空按钮仅在有输入时显示（纯呈现层，不影响搜索状态） */
+    private void updateClearButton() {
+        if (clearButton == null || searchInput == null) {
+            return;
+        }
+        CharSequence text = searchInput.getText();
+        clearButton.setVisibility(text != null && text.length() > 0 ? View.VISIBLE : View.GONE);
     }
 
     // ===================== 根目录 / 范围 =====================
@@ -318,6 +368,7 @@ public class FileSearchActivity extends AppCompatActivity {
         results.clear();
         adapter.notifyDataSetChanged();
         listView.setVisibility(View.GONE);
+        emptyStateContainer.setVisibility(View.VISIBLE);
         emptyView.setVisibility(View.VISIBLE);
         emptyView.setText(EMPTY_SEARCHING);
 
@@ -422,6 +473,7 @@ public class FileSearchActivity extends AppCompatActivity {
             results.clear();
             adapter.notifyDataSetChanged();
             listView.setVisibility(View.GONE);
+            emptyStateContainer.setVisibility(View.VISIBLE);
             emptyView.setVisibility(View.VISIBLE);
             emptyView.setText("搜索出错，请重试" + (error == null || error.isEmpty() ? "" : "\n" + error));
             statusView.setText("搜索出错，请重试" + (error == null || error.isEmpty() ? "" : "：" + error));
@@ -456,12 +508,14 @@ public class FileSearchActivity extends AppCompatActivity {
 
         if (found > 0) {
             listView.setVisibility(View.VISIBLE);
+            emptyStateContainer.setVisibility(View.GONE);
             emptyView.setVisibility(View.GONE);
             if (listView.getFirstVisiblePosition() != 0) {
                 listView.setSelection(0);
             }
         } else {
             listView.setVisibility(View.GONE);
+            emptyStateContainer.setVisibility(View.VISIBLE);
             emptyView.setVisibility(View.VISIBLE);
         }
     }
@@ -700,7 +754,6 @@ public class FileSearchActivity extends AppCompatActivity {
             } catch (SecurityException e) {
                 isDir = false;
             }
-            iconView.setImageResource(isDir ? R.drawable.ic_folder_round : R.drawable.ic_file_round);
 
             String name;
             try {
@@ -711,6 +764,7 @@ public class FileSearchActivity extends AppCompatActivity {
             if (name == null || name.isEmpty()) {
                 name = file.getAbsolutePath();
             }
+            bindResultIcon(iconView, isDir, name);
             nameView.setText(highlightName(name, activeQuery));
 
             String dirPath;
@@ -741,6 +795,81 @@ public class FileSearchActivity extends AppCompatActivity {
                 metaView.setText(formatSize(size) + " · 修改时间 " + timeText);
             }
             return convertView;
+        }
+
+        /** 结果图标：按文件夹 / 扩展名映射到 bg_type_* 彩色圆角方块 + ic_type_* 图标（纯呈现） */
+        private void bindResultIcon(ImageView iconView, boolean isDir, String name) {
+            int bgRes;
+            int iconRes;
+            int tintRes;
+            if (isDir) {
+                bgRes = R.drawable.bg_type_folder;
+                iconRes = R.drawable.ic_type_folder;
+                tintRes = R.color.type_folder_icon;
+            } else {
+                String ext = extensionOf(name);
+                if (isOneOf(ext, "jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "heic", "heif",
+                        "ico", "tif", "tiff", "raw")) {
+                    bgRes = R.drawable.bg_type_image;
+                    iconRes = R.drawable.ic_type_image;
+                    tintRes = R.color.type_image_icon;
+                } else if (isOneOf(ext, "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "amr",
+                        "mid", "midi", "opus")) {
+                    bgRes = R.drawable.bg_type_audio;
+                    iconRes = R.drawable.ic_type_audio;
+                    tintRes = R.color.type_audio_icon;
+                } else if (isOneOf(ext, "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "3gp",
+                        "m4v", "mpg", "mpeg", "ts")) {
+                    bgRes = R.drawable.bg_type_video;
+                    iconRes = R.drawable.ic_type_video;
+                    tintRes = R.color.type_video_icon;
+                } else if (isOneOf(ext, "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz",
+                        "txz", "iso", "jar", "lz4", "zst")) {
+                    bgRes = R.drawable.bg_type_archive;
+                    iconRes = R.drawable.ic_type_archive;
+                    tintRes = R.color.type_archive_icon;
+                } else if (isOneOf(ext, "apk", "xapk", "apks", "aab")) {
+                    bgRes = R.drawable.bg_type_apk;
+                    iconRes = R.drawable.ic_type_apk;
+                    tintRes = R.color.type_apk_icon;
+                } else if (isOneOf(ext, "txt", "md", "markdown", "pdf", "doc", "docx", "xls",
+                        "xlsx", "ppt", "pptx", "csv", "rtf", "json", "xml", "html", "htm", "log",
+                        "yaml", "yml", "ini", "conf", "properties", "java", "kt", "js", "ts", "py",
+                        "c", "cpp", "h", "hpp", "sh", "css", "sql")) {
+                    bgRes = R.drawable.bg_type_doc;
+                    iconRes = R.drawable.ic_type_doc;
+                    tintRes = R.color.type_doc_icon;
+                } else {
+                    bgRes = R.drawable.bg_type_other;
+                    iconRes = R.drawable.ic_type_other;
+                    tintRes = R.color.type_other_icon;
+                }
+            }
+            iconView.setBackgroundResource(bgRes);
+            iconView.setImageResource(iconRes);
+            iconView.setImageTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(FileSearchActivity.this, tintRes)));
+        }
+
+        /** 取小写扩展名；隐藏文件（无扩展名）返回空串 */
+        private String extensionOf(String name) {
+            if (name == null) {
+                return "";
+            }
+            int dot = name.lastIndexOf('.');
+            if (dot <= 0 || dot >= name.length() - 1) {
+                return "";
+            }
+            return name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        }
+
+        private boolean isOneOf(String value, String... candidates) {
+            for (String candidate : candidates) {
+                if (candidate.equals(value)) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

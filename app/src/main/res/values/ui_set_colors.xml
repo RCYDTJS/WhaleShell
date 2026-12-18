@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.1.15 Ocean Glass 2.0 · settings-ui：设置 / 关于 / 检查更新 专属语义色（浅色） -->
+    <color name="ui_set_header_subtitle">#C4DDF8</color>
+    <color name="ui_set_header_icon">#E8F3FF</color>
+    <color name="ui_set_icon_teal">#0C9DAE</color>
+    <color name="ui_set_hero_glow">#401687F8</color>
+    <color name="ui_set_hero_stroke">#DDEBFA</color>
+    <color name="ui_set_pill_fill_start">#EAF5FF</color>
+    <color name="ui_set_pill_fill_end">#DDF1FF</color>
+    <color name="ui_set_pill_stroke">#99C9FB</color>
+    <color name="ui_set_pill_text">#0B63E5</color>
+    <color name="ui_set_footer_fill">#F2FFFFFF</color>
+    <color name="ui_set_footer_stroke">#E3EDF9</color>
+    <color name="ui_set_link_fill">#E6F3FF</color>
+    <color name="ui_set_link_stroke">#B9DCFF</color>
+    <color name="ui_set_halo">#661687F8</color>
+    <color name="ui_set_progress_track">#E3EDF8</color>
+</resources>

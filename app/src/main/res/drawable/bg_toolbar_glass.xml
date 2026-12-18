@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 顶栏：从浅色雾面渐变到全透明，路径文字仍然清楚 -->
+<!-- 主文件页顶栏：雾面玻璃向下淡出，底部圆角 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient
         android:angle="270"
-        android:endColor="#00FFFFFF"
-        android:startColor="#CCFFFFFF" />
+        android:endColor="#99FFFFFF"
+        android:startColor="#F7FFFFFF" />
+    <corners
+        android:bottomLeftRadius="26dp"
+        android:bottomRightRadius="26dp" />
 </shape>

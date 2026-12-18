@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- settings-ui：关于页品牌图标背后的柔和径向光晕 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="56dp"
+        android:startColor="@color/ui_set_halo"
+        android:endColor="#00000000" />
+</shape>

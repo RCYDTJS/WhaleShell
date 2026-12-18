@@ -1,41 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="app_background">#121212</color>
-    <color name="app_surface">#1E1E1E</color>
-    <color name="app_surface_alt">#262626</color>
-    <color name="app_header">#0F1419</color>
+    <!-- 0.1.15.0 Ocean Glass 2.0：深色模式 -->
+    <color name="app_background">#07101C</color>
+    <color name="app_surface">#0F1D30</color>
+    <color name="app_surface_alt">#15283E</color>
+    <color name="app_header">#081727</color>
     <color name="app_header_text">#FFFFFF</color>
-    <color name="app_text_primary">#E6E6E6</color>
-    <color name="app_text_secondary">#A8A8A8</color>
-    <color name="app_divider">#333333</color>
-    <color name="app_list_divider">#33FFFFFF</color>
-    <color name="app_status_bg">#263238</color>
-    <color name="app_status_text">#B0BEC5</color>
-    <color name="app_note_bg">#3A2F1A</color>
-    <color name="app_note_text">#E0C07A</color>
-    <color name="app_badge_bg">#2A3440</color>
-    <color name="app_badge_text">#B0BEC5</color>
-    <color name="app_accent">#29B6F6</color>
-    <color name="app_accent_deep">#1E88E5</color>
-    <color name="app_accent_soft">#3329B6F6</color>
+    <color name="app_text_primary">#ECF3FC</color>
+    <color name="app_text_secondary">#97AEC8</color>
+    <color name="app_text_muted">#6F859F</color>
+    <color name="app_divider">#1C2F47</color>
+    <color name="app_list_divider">#1FFFFFFF</color>
+    <color name="app_status_bg">#132840</color>
+    <color name="app_status_text">#9DC8F5</color>
+    <color name="app_note_bg">#332A1B</color>
+    <color name="app_note_text">#F0D08C</color>
+    <color name="app_badge_bg">#182D46</color>
+    <color name="app_badge_text">#A9C7E8</color>
+    <color name="app_accent">#49B6FF</color>
+    <color name="app_accent_deep">#268FEF</color>
+    <color name="app_accent_soft">#2949B6FF</color>
+    <color name="app_accent_cyan">#3AD7E4</color>
 
-    <color name="app_screen_top">#151515</color>
-    <color name="app_screen_bottom">#0C0C0C</color>
-    <color name="app_card_stroke">#2A2A2A</color>
-    <color name="app_search_bg">#242424</color>
-    <color name="app_ripple">#3329B6F6</color>
-    <color name="app_success">#4ADE80</color>
-    <color name="app_warning">#FBBF24</color>
-    <color name="app_danger">#F87171</color>
+    <color name="app_screen_top">#0B1829</color>
+    <color name="app_screen_bottom">#07101C</color>
+    <color name="app_screen_glow">#3349B6FF</color>
+    <color name="app_card_stroke">#1C3049</color>
+    <color name="app_card_top">#11243A</color>
+    <color name="app_card_bottom">#0D1B2C</color>
+    <color name="app_search_bg">#12243A</color>
+    <color name="app_ripple">#3349B6FF</color>
+    <color name="app_success">#4ADE9B</color>
+    <color name="app_warning">#FBBF4B</color>
+    <color name="app_danger">#FF7B72</color>
 
-    <color name="term_bg">#080C11</color>
-    <color name="term_header_top">#101A26</color>
-    <color name="term_header_bottom">#080C11</color>
-    <color name="term_key_bg">#151F29</color>
-    <color name="term_key_stroke">#243444</color>
+    <color name="app_header_start">#081A30</color>
+    <color name="app_header_end">#0C335B</color>
+    <color name="app_header_glow">#2E49B6FF</color>
 
-    <color name="bubble_ai_bg">#1F1F1F</color>
-    <color name="bubble_user_bg">#1F3A2A</color>
-    <color name="drawer_bg">#F21E1E1E</color>
-    <color name="drawer_bg2">#001E1E1E</color>
+    <color name="app_tile_blue">#17314F</color>
+    <color name="app_tile_violet">#2A2450</color>
+    <color name="app_tile_teal">#113B40</color>
+    <color name="app_tile_amber">#3C2E16</color>
+    <color name="app_tile_pink">#3D2132</color>
+    <color name="app_tile_green">#12382C</color>
+
+    <color name="type_folder_bg">#3C2E16</color>
+    <color name="type_folder_icon">#FBBF4B</color>
+    <color name="type_doc_bg">#17314F</color>
+    <color name="type_doc_icon">#6DB7FF</color>
+    <color name="type_image_bg">#2A2450</color>
+    <color name="type_image_icon">#B3A4FF</color>
+    <color name="type_archive_bg">#3B2818</color>
+    <color name="type_archive_icon">#FFA45C</color>
+    <color name="type_apk_bg">#12382C</color>
+    <color name="type_apk_icon">#4ADE9B</color>
+    <color name="type_audio_bg">#3D2132</color>
+    <color name="type_audio_icon">#FF8CB6</color>
+    <color name="type_video_bg">#1C2B4C</color>
+    <color name="type_video_icon">#8BA7FF</color>
+    <color name="type_other_bg">#1C2C40</color>
+    <color name="type_other_icon">#9BB2CA</color>
+
+    <color name="nav_tab_accent">#49B6FF</color>
+    <color name="nav_tab_muted">#8CA3BD</color>
+    <color name="nav_tab_bg">#2949B6FF</color>
+    <color name="nav_glass_top">#FA13243A</color>
+    <color name="nav_glass_bottom">#F20D1B2C</color>
+    <color name="nav_glass_stroke">#2B4563</color>
+
+    <color name="glass_btn_bg">#CC1A2C42</color>
+    <color name="glass_btn_stroke">#33FFFFFF</color>
+    <color name="glass_sheet_top">#F213263D</color>
+    <color name="glass_sheet_bottom">#D90B1A2C</color>
+    <color name="glass_sheet_stroke">#2EFFFFFF</color>
+
+    <color name="term_bg">#07101C</color>
+    <color name="term_header_top">#0E2238</color>
+    <color name="term_header_bottom">#081524</color>
+    <color name="term_key_bg">#13263B</color>
+    <color name="term_key_stroke">#223C56</color>
+
+    <color name="bubble_ai_bg">#11243A</color>
+    <color name="bubble_user_bg">#173A33</color>
+    <color name="drawer_bg">#F70F1D30</color>
+    <color name="drawer_bg2">#000F1D30</color>
 </resources>

@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="270"
-        android:endColor="@color/app_screen_bottom"
-        android:startColor="@color/app_screen_top" />
-</shape>
+<!-- 0.1.15 Ocean Glass：柔和海蓝渐变 + 右上角微光 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/app_screen_bottom"
+                android:startColor="@color/app_screen_top" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="300dp"
+                android:centerX="0.92"
+                android:centerY="0.03"
+                android:startColor="@color/app_screen_glow"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.15 Whale 历史对话条目：浅蓝 / 深蓝圆角小卡 + 水波反馈 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/app_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/ui_whale_conv_bottom"
+                android:startColor="@color/ui_whale_conv_top" />
+            <corners android:radius="16dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/ui_whale_conv_stroke" />
+        </shape>
+    </item>
+</ripple>

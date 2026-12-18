@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- settings-ui：版本 / 更新状态胶囊（冰蓝渐变底 + 细描边 + 999dp 圆角） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:startColor="@color/ui_set_pill_fill_start"
+        android:endColor="@color/ui_set_pill_fill_end" />
+    <corners android:radius="999dp" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/ui_set_pill_stroke" />
+</shape>

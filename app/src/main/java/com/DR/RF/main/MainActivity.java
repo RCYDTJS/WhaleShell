@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.Manifest;
+import android.graphics.PorterDuff;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Build;
@@ -36,7 +37,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -61,7 +62,6 @@ import com.DR.RF.page.UpdateChecker;
 import com.DR.RF.terminal.TerminalActivity;
 import com.DR.RF.whale.WhaleActivity;
 import com.DR.RF.whale.WhaleTools;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationView;
 
 import org.json.JSONArray;
@@ -110,7 +110,7 @@ public class MainActivity extends AppCompatActivity {
     private FileScanner scanner;
     private Map<String, FileInfo> previousState;
     private ProgressBar scanProgressBar;
-    private BottomNavigationView bottomNav;
+    private View bottomNav;
 
     // SAF 授权
     private static final int REQUEST_CODE_SAF_TREE = 1000;
@@ -178,7 +178,7 @@ protected void onCreate(Bundle savedInstanceState) {
 
     private void setupBottomNav() {
         bottomNav = findViewById(R.id.bottom_nav);
-        BottomNavHelper.setup(this, bottomNav, R.id.file_scan);
+        BottomNavHelper.setup(this, bottomNav, R.id.file_scan, false);
     }
 
     private void initAfterAgreement() {
@@ -223,6 +223,7 @@ protected void onCreate(Bundle savedInstanceState) {
 fileListView = findViewById(R.id.file_list);
 if (fileListView != null) {
     fileAdapter = new FileAdapter(this, fileList, currentDir);
+    fileListView.setEmptyView(findViewById(R.id.file_empty));
     fileListView.setAdapter(fileAdapter);
 
     fileListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -255,7 +256,7 @@ if (fileListView != null) {
 }
 
     // 返回上级按钮
-    Button btnParent = findViewById(R.id.btn_parent);
+    View btnParent = findViewById(R.id.btn_parent);
     if (btnParent != null) {
         btnParent.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -410,21 +411,44 @@ if (fileListView != null) {
         final DrawerLayout drawerLayout = findViewById(R.id.drawer_layout);
         NavigationView navView = findViewById(R.id.nav_view);
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        TextView drawerVersion = navView.findViewById(R.id.tv_drawer_version);
+        // 注意：NavigationView 的 header 是懒加载的，要经 getHeaderView(0) 才能拿到里面的控件
+        TextView drawerVersion = navView.getHeaderView(0).findViewById(R.id.tv_drawer_version);
         if (drawerVersion != null) {
             try {
                 String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-                drawerVersion.setText("v" + version + " · 文件 / AI / Linux 终端");
+                drawerVersion.setText("v" + version);
             } catch (Exception ignored) {
             }
         }
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setHomeAsUpIndicator(R.drawable.ic_menu);
+        // 0.1.15 自绘玻璃顶栏：菜单 / 搜索 / 更多按钮
+        View btnMenu = findViewById(R.id.btn_menu);
+        if (btnMenu != null) {
+            btnMenu.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    drawerLayout.openDrawer(GravityCompat.START);
+                }
+            });
         }
-        // setSupportActionBar 之后会重置标题，这里再按当前目录刷新一次
+        View btnSearch = findViewById(R.id.btn_search);
+        if (btnSearch != null) {
+            btnSearch.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openFileSearch();
+                }
+            });
+        }
+        View btnMore = findViewById(R.id.btn_more);
+        if (btnMore != null) {
+            btnMore.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showMainMoreMenu(v);
+                }
+            });
+        }
+        // 按当前目录刷新两行标题 / 路径 / 项目数
         updateToolbarTitle();
 
         navView.setNavigationItemSelectedListener(new NavigationView.OnNavigationItemSelectedListener() {
@@ -490,6 +514,19 @@ if (fileListView != null) {
         return super.onOptionsItemSelected(item);
     }
 
+    /** 右上角「⋯」菜单：新建文件、新建文件夹、Android/data（β）、刷新 */
+    private void showMainMoreMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        popup.inflate(R.menu.main_more);
+        popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem item) {
+                return onOptionsItemSelected(item);
+            }
+        });
+        popup.show();
+    }
+
     // ===================== 文件浏览器方法 =====================
 
     /** 目录是否可读（listFiles 返回 null 说明被系统权限限制） */
@@ -542,24 +579,29 @@ private void loadDirectory(File dir) {
     updateToolbarTitle();
 }
 
-    /** 标题栏显示当前目录，并支持左右滑动查看完整路径（路径很长时可拖动） */
+    /** 顶栏两行标题：大标题=当前目录名（内部存储/文件夹名），小字=完整路径，右侧=项目数 */
     private void updateToolbarTitle() {
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar == null || currentDir == null) {
+        if (currentDir == null) {
             return;
         }
-        toolbar.setTitle(currentDir.getAbsolutePath());
-        for (int i = 0; i < toolbar.getChildCount(); i++) {
-            View child = toolbar.getChildAt(i);
-            if (child instanceof TextView) {
-                TextView title = (TextView) child;
-                title.setSingleLine(true);
-                title.setHorizontallyScrolling(true);
-                title.setEllipsize(null);
-                title.setMovementMethod(android.text.method.ScrollingMovementMethod.getInstance());
-                title.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
-                break;
-            }
+        String abs = currentDir.getAbsolutePath();
+        String name = currentDir.getName();
+        if (name == null || name.trim().isEmpty()) {
+            name = "存储根目录";
+        } else if ("0".equals(name) && "/storage/emulated/0".equals(abs)) {
+            name = "内部存储";
+        }
+        TextView title = findViewById(R.id.tv_header_title);
+        TextView path = findViewById(R.id.tv_header_path);
+        TextView count = findViewById(R.id.tv_header_count);
+        if (title != null) {
+            title.setText(name);
+        }
+        if (path != null) {
+            path.setText(abs);
+        }
+        if (count != null) {
+            count.setText(fileList.size() + " 项");
         }
     }
 
@@ -759,12 +801,6 @@ private void loadDirectory(File dir) {
         }
         
     // ===================== 文件编辑 / 新建 / 重命名 / 删除 =====================
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.main_menu, menu);
-        return true;
-    }
 
     /**
      * 点击文件：按设置里的「点击文件的打开方式」打开（默认直接打开）。
@@ -1934,13 +1970,17 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     AlertDialog.Builder builder = new AlertDialog.Builder(this);
     builder.setTitle("📖 使用教程");
 
-    // 教程内容（0.1.14.0 更新：打开方式 / 文件搜索 / 压缩解压 / 命令查询；完整版见仓库《使用教程.md》）
+    // 教程内容（0.1.15.0：界面焕新说明 + 0.1.14.0 新功能；完整版见仓库《使用教程.md》）
     String tutorial =
+        "【零、界面焕新（0.1.15.0）】\n" +
+        "· 全站升级为深海蓝 + 冰蓝玻璃风格：圆角渐变顶栏、大圆角卡片、彩色文件图标、悬浮胶囊底部导航；搜索、命令查询、终端、Whale、设置、关于、更新和设备页面同步换新；弹窗改为圆角并跟随深浅色。\n" +
+        "· 只改外观，原有功能位置和用法不变；完整说明见仓库《使用教程.md》。\n\n" +
+
         "【一、文件页基础】\n" +
         "· 点击文件夹进入；底部「↑ 返回上级」回到上一层。\n" +
-        "· 标题栏显示当前路径，路径长时可左右滑动。\n" +
+        "· 顶栏第一行是文件夹名 +「N 项」胶囊，第二行是完整路径（太长时中间省略）。\n" +
         "· 点击文件：按「点击文件的打开方式」打开，默认是直接打开。\n" +
-        "· 右上角放大镜：搜索文件；⋮：新建文件、新建文件夹、Android/data（β）、刷新目录。\n\n" +
+        "· 顶栏右侧圆形放大镜：搜索文件；圆形 ⋮：新建文件、新建文件夹、Android/data（β）、刷新目录。\n\n" +
 
         "【二、打开方式（新）】\n" +
         "长按文件 →「打开方式…」，三选一：\n" +
@@ -2011,10 +2051,6 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         @Override
 protected void onResume() {
     super.onResume();
-    // 从其它底部导航页面切回来时，恢复本页的选中状态
-    if (bottomNav != null) {
-        bottomNav.setSelectedItemId(R.id.file_scan);
-    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         if (Environment.isExternalStorageManager()) {
             // 权限已授予，如果当前目录为空，重新加载
@@ -2085,6 +2121,91 @@ protected void onResume() {
             return size + " · " + time;
         }
 
+        /** 文件类型：0 文件夹 / 1 文档 / 2 图片 / 3 压缩包 / 4 安装包 / 5 音频 / 6 视频 / 7 其它 */
+        private int fileKind(File file) {
+            if (file.isDirectory()) {
+                return 0;
+            }
+            String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+            int dot = lower.lastIndexOf('.');
+            String ext = dot >= 0 ? lower.substring(dot + 1) : "";
+            switch (ext) {
+                case "txt": case "md": case "log": case "json": case "xml":
+                case "csv": case "yml": case "yaml": case "ini": case "conf":
+                case "java": case "kt": case "py": case "js": case "ts":
+                case "html": case "css": case "sh": case "c": case "cpp": case "h":
+                    return 1;
+                case "png": case "jpg": case "jpeg": case "gif": case "webp":
+                case "bmp": case "svg": case "heic": case "ico":
+                    return 2;
+                case "zip": case "rar": case "7z": case "tar": case "gz":
+                case "bz2": case "xz": case "tgz": case "tbz2": case "jar":
+                    return 3;
+                case "apk": case "apks": case "xapk": case "aab":
+                    return 4;
+                case "mp3": case "wav": case "flac": case "aac": case "ogg":
+                case "m4a": case "amr": case "wma":
+                    return 5;
+                case "mp4": case "mkv": case "avi": case "mov": case "webm":
+                case "3gp": case "flv": case "m4v":
+                    return 6;
+                default:
+                    return 7;
+            }
+        }
+
+        /** 给文件图标上色：彩色圆角方块底 + 同色系图标 */
+        private void applyFileIcon(ImageView iconView, int kind) {
+            int bgRes;
+            int iconRes;
+            int colorRes;
+            switch (kind) {
+                case 0:
+                    bgRes = R.drawable.bg_type_folder;
+                    iconRes = R.drawable.ic_type_folder;
+                    colorRes = R.color.type_folder_icon;
+                    break;
+                case 1:
+                    bgRes = R.drawable.bg_type_doc;
+                    iconRes = R.drawable.ic_type_doc;
+                    colorRes = R.color.type_doc_icon;
+                    break;
+                case 2:
+                    bgRes = R.drawable.bg_type_image;
+                    iconRes = R.drawable.ic_type_image;
+                    colorRes = R.color.type_image_icon;
+                    break;
+                case 3:
+                    bgRes = R.drawable.bg_type_archive;
+                    iconRes = R.drawable.ic_type_archive;
+                    colorRes = R.color.type_archive_icon;
+                    break;
+                case 4:
+                    bgRes = R.drawable.bg_type_apk;
+                    iconRes = R.drawable.ic_type_apk;
+                    colorRes = R.color.type_apk_icon;
+                    break;
+                case 5:
+                    bgRes = R.drawable.bg_type_audio;
+                    iconRes = R.drawable.ic_type_audio;
+                    colorRes = R.color.type_audio_icon;
+                    break;
+                case 6:
+                    bgRes = R.drawable.bg_type_video;
+                    iconRes = R.drawable.ic_type_video;
+                    colorRes = R.color.type_video_icon;
+                    break;
+                default:
+                    bgRes = R.drawable.bg_type_other;
+                    iconRes = R.drawable.ic_type_other;
+                    colorRes = R.color.type_other_icon;
+                    break;
+            }
+            iconView.setBackgroundResource(bgRes);
+            iconView.setImageResource(iconRes);
+            iconView.setColorFilter(ContextCompat.getColor(context, colorRes), PorterDuff.Mode.SRC_IN);
+        }
+
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             if (convertView == null) {
@@ -2103,17 +2224,13 @@ protected void onResume() {
                 metaView.setText(describeFile(file));
             }
 
-            if (file.isDirectory()) {
-                iconView.setImageResource(R.drawable.ic_folder_round);
-            } else {
-                iconView.setImageResource(R.drawable.ic_file_round);
-            }
+            applyFileIcon(iconView, fileKind(file));
 
 // 检查是否受保护
 SharedPreferences prefs = context.getSharedPreferences("file_status", MODE_PRIVATE);
 Set<String> protectedSet = prefs.getStringSet("protected_files", new HashSet<>());
 String fullPath = file.getAbsolutePath();
-boolean isProtected = protectedSet.contains(fullPath);
+boolean isProtected = protectedSet != null && protectedSet.contains(fullPath);
 
 textView.setText(fileName + (isProtected ? " 🔒" : ""));
             return convertView;

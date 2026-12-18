@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.15 终端状态指示点：薄荷绿小圆点 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/ui_term_dot" />
+    <size
+        android:width="7dp"
+        android:height="7dp" />
+</shape>

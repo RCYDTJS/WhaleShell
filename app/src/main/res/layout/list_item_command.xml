@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 命令查询列表项：命令名（等宽加粗强调色）+ 分类小标签 + 中文说明 + 示例 -->
+<!-- 命令查询列表项：20dp 深海蓝玻璃卡片
+     终端小图标 + 等宽青色命令名 + 分类胶囊 + 中文说明 + 深色代码条示例
+     id 保留：tv_cmd_name / tv_cmd_category / tv_cmd_summary / tv_cmd_example；新增 iv_cmd_icon 用于危险分类着色 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/cmd_card_bg"
     android:orientation="vertical"
-    android:paddingStart="14dp"
-    android:paddingTop="11dp"
-    android:paddingEnd="14dp"
-    android:paddingBottom="12dp">
+    android:paddingStart="15dp"
+    android:paddingTop="13dp"
+    android:paddingEnd="15dp"
+    android:paddingBottom="13dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,16 +18,26 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <ImageView
+            android:id="@+id/iv_cmd_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/ui_cmd_icon_bg"
+            android:contentDescription="@null"
+            android:padding="5dp"
+            android:src="@drawable/ic_cmd_terminal" />
+
         <TextView
             android:id="@+id/tv_cmd_name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="9dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:fontFamily="monospace"
             android:singleLine="true"
-            android:textColor="#00E5FF"
-            android:textSize="15sp"
+            android:textColor="@color/ui_cmd_accent_cyan"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
@@ -34,34 +46,42 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:background="@drawable/cmd_tag_bg"
-            android:paddingStart="8dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="2dp"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.02"
+            android:paddingStart="9dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="3dp"
             android:singleLine="true"
-            android:textColor="#66A0FF"
-            android:textSize="10sp" />
+            android:textColor="@color/ui_cmd_tag_text"
+            android:textSize="10.5sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/tv_cmd_summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
-        android:lineSpacingExtra="1dp"
+        android:lineSpacingExtra="2dp"
         android:maxLines="2"
-        android:textColor="#E6EEF6"
-        android:textSize="12.5sp" />
+        android:textColor="@color/ui_cmd_text_primary"
+        android:textSize="13sp" />
 
+    <!-- 示例代码条：更深终端底 + 12dp 圆角 + 1dp 描边；Java 用 Spannable 把「$ 」提示符染成亮青色 -->
     <TextView
         android:id="@+id/tv_cmd_example"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/cmd_example_bg"
         android:ellipsize="end"
         android:fontFamily="monospace"
+        android:paddingStart="10dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="7dp"
         android:singleLine="true"
-        android:textColor="#8FA3B5"
+        android:textColor="@color/ui_cmd_code_text"
         android:textSize="11.5sp" />
 </LinearLayout>

@@ -7,7 +7,7 @@
                 android:angle="0"
                 android:endColor="@color/app_accent_deep"
                 android:startColor="@color/app_accent" />
-            <corners android:radius="14dp" />
+            <corners android:radius="16dp" />
         </shape>
     </item>
 </ripple>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主文件页顶栏圆按钮：雾面玻璃圆 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#26000000">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/glass_btn_bg" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/glass_btn_stroke" />
+        </shape>
+    </item>
+</ripple>

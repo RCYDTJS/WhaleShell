@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- settings-ui：深色更新页 hero 圆图标底 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="30dp"
+        android:startColor="@color/ui_set_pill_fill_start"
+        android:endColor="@color/ui_set_pill_fill_end" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/ui_set_pill_stroke" />
+</shape>
