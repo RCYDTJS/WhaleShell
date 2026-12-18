@@ -244,7 +244,15 @@ public class UpdateActivity extends AppCompatActivity {
                         public void run() {
                             state = STATE_ERROR;
                             applyState();
-                            tvStatus.setText("检查失败：" + e.getMessage());
+                            // UpdateChecker 的失败文案已自带「更新检查失败… / GitCode 接口限流…」，不要重复加前缀
+                            String message = e.getMessage();
+                            if (message == null || message.trim().isEmpty()) {
+                                message = "未知错误";
+                            }
+                            if (!message.startsWith("更新检查失败") && !message.startsWith("GitCode")) {
+                                message = "检查失败：" + message;
+                            }
+                            tvStatus.setText(message);
                             tvLatestVersion.setText("最新版本：—");
                         }
                     });
