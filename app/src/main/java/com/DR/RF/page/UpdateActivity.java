@@ -219,6 +219,8 @@ public class UpdateActivity extends AppCompatActivity {
         }
         state = STATE_CHECKING;
         applyState();
+        // 新一轮检查：清掉上一次结果，出错时「浏览器打开发布页」才不会沿用旧版本链接
+        info = null;
         tvStatus.setText("正在检查更新…");
         tvLatestVersion.setText("最新版本：—");
         tvReleaseNotes.setText("—");
@@ -262,17 +264,19 @@ public class UpdateActivity extends AppCompatActivity {
         tvReleaseNotes.setText(fetched.notes == null || fetched.notes.trim().isEmpty()
                 ? "（该版本没有填写更新说明）" : fetched.notes);
 
+        // 主 API 被限流（429）时会自动改走备用清单；在状态里如实标出，避免用户以为没生效
+        String via = fetched.fallback ? "（备用通道）" : "";
         if (UpdateChecker.compareVersions(fetched.tag, current) > 0) {
             if (fetched.apkUrl != null) {
                 state = STATE_UPDATE_AVAILABLE;
-                tvStatus.setText("发现新版本 " + fetched.tag);
+                tvStatus.setText("发现新版本 " + fetched.tag + via);
             } else {
                 state = STATE_NO_APK;
-                tvStatus.setText("发现新版本，但该版本没有 APK 附件");
+                tvStatus.setText("发现新版本，但该版本没有 APK 附件" + via);
             }
         } else {
             state = STATE_UP_TO_DATE;
-            tvStatus.setText("已是最新版本");
+            tvStatus.setText("已是最新版本" + via);
             tvReleaseNotes.setText("当前已是最新版本，无需更新。");
         }
         applyState();
@@ -284,8 +288,17 @@ public class UpdateActivity extends AppCompatActivity {
         btnAction.setVisibility(state == STATE_UPDATE_AVAILABLE || state == STATE_NO_APK
                 || state == STATE_READY || state == STATE_DOWNLOADING || state == STATE_ERROR
                 ? View.VISIBLE : View.GONE);
+        // 0.1.15.1：检查失败（如 429 且备用通道也不可用）时也给一个浏览器打开发布页的出口
+        boolean errorState = state == STATE_ERROR;
         tvBrowserDownload.setVisibility(state == STATE_UPDATE_AVAILABLE || state == STATE_DOWNLOADING
-                ? View.VISIBLE : View.GONE);
+                || errorState ? View.VISIBLE : View.GONE);
+        if (errorState) {
+            tvBrowserDownload.setText(info != null && info.apkUrl != null
+                    ? "应用内下载失败？改用浏览器下载 APK"
+                    : "打不开发布页？改用浏览器打开 Release 页");
+        } else {
+            tvBrowserDownload.setText("应用内下载太慢？改用浏览器下载");
+        }
         progressBox.setVisibility(downloading || state == STATE_READY
                 ? View.VISIBLE : View.GONE);
 

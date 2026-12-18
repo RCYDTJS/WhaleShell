@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.15.0（versionCode 41）**
+> 当前版本：**0.1.15.1（versionCode 42）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 > 用户手册：**[使用教程.md](使用教程.md)**（从安装到每个功能的完整操作步骤）
 
@@ -34,7 +34,8 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 - **终端（Alpine Linux）**：内置 proot + Alpine 3.20 运行环境（arm64-v8a / x86_64），也可切换系统 Shell。
 
 界面采用底部导航：**文件 / Whale / 终端**。0.1.14.0 加入文件搜索、压缩 / 解压、
-文件打开方式与终端命令查询，并重写了使用教程；0.1.15.0 进行全站界面美化（Ocean Glass 2.0）。
+文件打开方式与终端命令查询，并重写了使用教程；0.1.15.0 进行全站界面美化（Ocean Glass 2.0）；
+0.1.15.1 修复「检查更新」在 GitCode 公共 API 限流（HTTP 429）时直接失败的问题。
 
 > 完整的功能清单（用户视角）见 **[功能总结.md](功能总结.md)**；
 > 从安装到每个功能的操作步骤见 **[使用教程.md](使用教程.md)**。
@@ -234,9 +235,9 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   tar.bz2 / gz 的压缩与解压；该库使用 `java.nio.file`，因此压缩 / 解压功能需 **Android 8.0（API 26）及以上**，
   低于 8.0 时点「压缩…」/「解压到…」会在入口直接提示「当前系统版本过低」，`ArchiveManager` 另有
   `LinkageError` 兜底（不会崩溃）；
-- 单元测试：共 **13 个测试类、130 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
-  `CommandCatalogTest` 24、`OpenWithHelperTest` 8；其余 49 个为终端路径解析 / 命令脚本 / proot 参数生成 /
-  危险命令识别 / AI 命令工具 / 文本编码等原有测试）。其中 `FileSearchEngineTest` 的 1 个符号链接成环用例
+- 单元测试：共 **14 个测试类、135 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
+  `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 5；其余 49 个为终端路径解析 /
+  命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令工具 / 文本编码等原有测试）。其中 `FileSearchEngineTest` 的 1 个符号链接成环用例
   在无法创建符号链接的环境会自动跳过；数量与结果以实际运行和 `app/build/test-results/testDebugUnitTest/` 为准：
 
   ```bash
@@ -244,6 +245,9 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   ```
 
 - 终端资源说明见 `terminal-assets-notes.md`（proot 依赖库补丁、rootfs 来源与校验值）。
+- **发版清单 `update.json`**：仓库根目录的 `update.json` 是「检查更新」的静态备用通道（raw.gitcode.com）。
+  GitCode 公共 API 匿名请求被限流（HTTP 429）时，App 自动改读它；每次发版后必须同步更新其中的
+  `tag`、`notes`、`apkUrl`、`pageUrl`，并确认原始文件地址可访问，否则限流期间备用检查会停留在旧版本。
 
 ## 目录结构
 
@@ -270,6 +274,16 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 
 ## 更新日志
 
+- **0.1.15.1**：修复「检查更新」遇到 GitCode 公共 API 限流（HTTP 429）就失败的问题：
+  - 实测不带 token 请求 `releases/latest` 会返回 429；改为**双通道**：先查官方 API，失败（429 / 超时 / 5xx 等）
+    时自动改读仓库 main 分支的静态清单 `update.json`（raw.gitcode.com CDN，不受 API 匿名限流影响），
+    仍能拿到最新版本号、更新说明、APK 下载地址与 Release 页；
+  - 备用通道成功时更新页状态标注「（备用通道）」；下载仍走 Release APK 附件；
+  - 两条通道都失败时显示用户能看懂的提示（说明「GitCode 接口限流（HTTP 429），备用通道也不可用…」），
+    并在错误状态提供「改用浏览器打开 Release 页」入口；下载失败也可改用浏览器下载 APK；
+  - 启动静默检查、手动检查、新版本弹窗共用这套双通道逻辑；新增 `UpdateFallbackTest`（5 用例）；
+  - 发版流程新增约定：每次发布同步更新根目录 `update.json`。
+
 - **0.1.15.0**：**全站界面美化「Ocean Glass 2.0」**（只改视觉与呈现，不改功能逻辑）：
   - 深海蓝 + 冰蓝玻璃设计系统：统一渐变圆角顶栏、22dp 卡片、柔和描边、按钮/输入框/胶囊与 28dp 圆角弹窗
     （弹窗随浅色/深色切换）；新增一套线性/彩色矢量图标，替换抽屉与底栏旧 PNG；
@@ -282,7 +296,7 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
     用户渐变气泡与 AI 卡片气泡（含工具记录）、浮起输入卡、键盘弹出时收起悬浮底栏；
   - 设置 / 关于 / 检查更新重做：彩色图标卡、分组标签、品牌 hero、版本 hero、状态胶囊与渐变进度条；
   - 进程 / 已安装应用 / 文件编辑 / SAF 浏览等页面同步换新顶栏与卡片；修复较旧版本标题栏依赖滚动路径的问题；
-  - 功能与 130 个单元测试保持不变；模拟器逐页验收浅色/深色、搜索/命令查询/终端/Whale/设置/关于/更新/弹窗。
+  - 功能与单元测试保持不变；模拟器逐页验收浅色/深色、搜索/命令查询/终端/Whale/设置/关于/更新/弹窗。
 
 - **0.1.14.0**：五项更新（使用教程、命令查询、文件搜索、压缩/解压、打开方式）：
   - **使用教程更新**：侧边栏「使用教程」对话框重写，覆盖打开方式（三种 + 默认设置）、
