@@ -49,6 +49,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.DR.RF.R;
 import com.DR.RF.filelogic.ArchiveManager;
 import com.DR.RF.filelogic.ChangeEntry;
+import com.DR.RF.filelogic.DirAccess;
 import com.DR.RF.filelogic.DirectoryMonitorService;
 import com.DR.RF.filelogic.FileInfo;
 import com.DR.RF.filelogic.FileScanner;
@@ -237,13 +238,16 @@ if (fileListView != null) {
         public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
             String fileName = fileList.get(position);
             File selected = new File(currentDir, fileName);
-            if (selected.isDirectory()) {
-                if (!canReadDir(selected)) {
-                    Toast.makeText(MainActivity.this, "无法访问该目录（系统权限限制）", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                currentDir = selected;
-                loadDirectory(currentDir);
+            boolean zeroWidth = getSharedPreferences("settings", MODE_PRIVATE)
+                    .getBoolean("zero_width_enabled", false);
+            // 0.1.16.1：部分系统只允许用零宽字符写法读 Android/data 子目录。
+            // 点文件夹时与输入路径一样同时尝试普通 / 零宽写法，不再出现「输路径能进、点文件夹进不去」。
+            File readableDir = DirAccess.resolveReadableDirectory(selected, zeroWidth);
+            if (readableDir != null) {
+                loadDirectory(readableDir);
+            } else if (selected.isDirectory()
+                    || (zeroWidth && DirAccess.withZeroWidth(selected).isDirectory())) {
+                Toast.makeText(MainActivity.this, "无法访问该目录（系统权限限制）", Toast.LENGTH_SHORT).show();
             } else {
                 openFile(selected);
             }
@@ -276,14 +280,24 @@ if (fileListView != null) {
                     Toast.makeText(MainActivity.this, "已是根目录", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                // /storage/emulated/0 这类系统受限目录，再往上（/storage/emulated、/storage）
-                // 普通应用读不到，listFiles() 返回 null。此时保持当前列表，不要跳到一个空目录。
-                if (!canReadDir(parent)) {
+                boolean zeroWidth = getSharedPreferences("settings", MODE_PRIVATE)
+                        .getBoolean("zero_width_enabled", false);
+                // 0.1.16.1：上一级也可能受系统限制（例如从 Android/data/包名 返回时，
+                // 中间那层 /Android/data 用普通写法读不到）。一层层往上找最近的「可读」目录，
+                // 跳过受限的那几层，而不是把用户困在私目录里（只能靠重新输入路径才能出去）。
+                File target = DirAccess.nearestReadableAncestor(parent, zeroWidth,
+                        Environment.getExternalStorageDirectory());
+                if (target == null) {
                     Toast.makeText(MainActivity.this, "已是可访问的最上层目录（更上层受系统权限限制）", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                currentDir = parent;
-                loadDirectory(currentDir);
+                boolean skipped = !DirAccess.samePath(target, parent);
+                loadDirectory(target);
+                if (skipped && currentDir != null && DirAccess.samePath(currentDir, target)) {
+                    Toast.makeText(MainActivity.this,
+                            "上一级目录受系统限制，已返回到最近可访问的上级：" + DirAccess.logicalPath(target),
+                            Toast.LENGTH_LONG).show();
+                }
             }
         });
     }
@@ -556,40 +570,29 @@ if (fileListView != null) {
 
     // ===================== 文件浏览器方法 =====================
 
-    /** 目录是否可读（listFiles 返回 null 说明被系统权限限制） */
-    private boolean canReadDir(File dir) {
-        if (dir == null || !dir.isDirectory()) {
-            return false;
-        }
-        return dir.listFiles() != null;
-    }
-
 private void loadDirectory(File dir) {
-
     boolean zeroWidthEnabled = getSharedPreferences("settings", MODE_PRIVATE)
             .getBoolean("zero_width_enabled", false);
-
-    if (dir != null) {
-        String path = dir.getAbsolutePath();
-        if (zeroWidthEnabled && path.contains("Android/data")) {
-            path = path.replace("Android/data", "Android/\u200Bdata");
-        } else if (zeroWidthEnabled && path.contains("Android/obb")) {
-            path = path.replace("Android/obb", "Android/\u200Bobb");
+    // 0.1.16.1：统一解析「实际可读」的写法（普通 → 去零宽 → 零宽 α），并把 currentDir 同步成
+    // 这个有效路径。之后点击子项、返回上级、新建 / 重命名 / 删除 / 下载保存目录都基于同一写法，
+    // 不会再出现「列表来自零宽目录、点击却用普通路径」的错位。
+    File effective = DirAccess.resolveReadableDirectory(dir, zeroWidthEnabled);
+    if (effective == null) {
+        if (dir == null || !dir.exists() || !dir.isDirectory()) {
+            Toast.makeText(this, "无法访问该目录", Toast.LENGTH_SHORT).show();
+        } else {
+            // 权限受限目录（例如 /storage/emulated、/storage）：不要清空当前列表
+            Toast.makeText(this, "无法读取该目录（系统权限限制）", Toast.LENGTH_SHORT).show();
         }
-        dir = new File(path);
-    }
-
-    if (dir == null || !dir.exists() || !dir.isDirectory()) {
-        Toast.makeText(this, "无法访问该目录", Toast.LENGTH_SHORT).show();
         return;
     }
 
-    File[] files = dir.listFiles();
+    File[] files = effective.listFiles();
     if (files == null) {
-        // 权限受限目录（例如 /storage/emulated、/storage）：不要清空当前列表
         Toast.makeText(this, "无法读取该目录（系统权限限制）", Toast.LENGTH_SHORT).show();
         return;
     }
+    currentDir = effective;
 
     fileList.clear();
     for (File file : files) {
@@ -598,7 +601,7 @@ private void loadDirectory(File dir) {
 
     if (fileAdapter != null) {
         if (fileAdapter instanceof FileAdapter) { // 如果你以后用别的 Adapter，这里可能需要泛型
-            ((FileAdapter) fileAdapter).updateCurrentDir(dir);
+            ((FileAdapter) fileAdapter).updateCurrentDir(effective);
         }
         fileAdapter.notifyDataSetChanged();
     }
@@ -611,8 +614,9 @@ private void loadDirectory(File dir) {
         if (currentDir == null) {
             return;
         }
-        String abs = currentDir.getAbsolutePath();
-        String name = currentDir.getName();
+        // 展示 / 复制时去掉零宽字符，用户看到的是普通路径（如 /storage/emulated/0/Android/data）
+        String abs = DirAccess.logicalPath(currentDir);
+        String name = new File(abs).getName();
         if (name == null || name.trim().isEmpty()) {
             name = "存储根目录";
         } else if ("0".equals(name) && "/storage/emulated/0".equals(abs)) {
@@ -941,7 +945,7 @@ private void loadDirectory(File dir) {
                 } else if (id == R.id.tv_path_quick_download) {
                     input.setText("~/Download");
                 } else {
-                    input.setText(currentDir.getAbsolutePath());
+                    input.setText(DirAccess.logicalPath(currentDir));
                 }
                 input.setSelection(input.getText().length());
                 error.setVisibility(View.GONE);
@@ -958,7 +962,7 @@ private void loadDirectory(File dir) {
             quickCurrent.setOnClickListener(chipClick);
         }
 
-        input.setText(currentDir.getAbsolutePath());
+        input.setText(DirAccess.logicalPath(currentDir));
         input.setSelection(input.getText().length());
         input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override
@@ -994,7 +998,7 @@ private void loadDirectory(File dir) {
                             try {
                                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                                 if (cm != null) {
-                                    cm.setPrimaryClip(ClipData.newPlainText("当前路径", currentDir.getAbsolutePath()));
+                                    cm.setPrimaryClip(ClipData.newPlainText("当前路径", DirAccess.logicalPath(currentDir)));
                                     Toast.makeText(MainActivity.this, "已复制当前路径", Toast.LENGTH_SHORT).show();
                                 }
                             } catch (Exception e) {
@@ -1619,21 +1623,34 @@ private void loadDirectory(File dir) {
             return;
         }
         File target = new File(path.trim());
-        File dir;
-        if (target.isDirectory()) {
-            dir = target;
-        } else if (target.isFile()) {
-            dir = target.getParentFile();
-        } else {
+        boolean zeroWidth = getSharedPreferences("settings", MODE_PRIVATE)
+                .getBoolean("zero_width_enabled", false);
+        // 0.1.16.1：搜索页 / 快捷方式 / 其它页面传来的路径也可能是普通写法，
+        // 实际只能通过零宽写法访问；这里同样做一次兼容解析。
+        if (zeroWidth) {
+            if (!target.exists()) {
+                File zw = DirAccess.withZeroWidth(target);
+                if (zw.isDirectory() || zw.isFile()) {
+                    target = zw;
+                }
+            } else if (!target.isFile() && !DirAccess.isReadableDirectory(target)) {
+                File zw = DirAccess.withZeroWidth(target);
+                if (zw.isDirectory() || zw.isFile()) {
+                    target = zw;
+                }
+            }
+        }
+        if (!target.isDirectory() && !target.isFile()) {
             Toast.makeText(this, "文件或文件夹已不存在：" + path, Toast.LENGTH_SHORT).show();
             return;
         }
-        if (dir == null || !canReadDir(dir)) {
+        File dir = target.isFile() ? target.getParentFile() : target;
+        File readableDir = DirAccess.resolveReadableDirectory(dir, zeroWidth);
+        if (readableDir == null) {
             Toast.makeText(this, "无法打开该位置（系统权限限制）", Toast.LENGTH_SHORT).show();
             return;
         }
-        currentDir = dir;
-        loadDirectory(dir);
+        loadDirectory(readableDir);
         if (target.isFile()) {
             Toast.makeText(this, "已定位到 " + target.getName(), Toast.LENGTH_SHORT).show();
         }
@@ -1660,7 +1677,7 @@ private void loadDirectory(File dir) {
         input.setHint(isFile ? "例如 note.txt" : "例如 新文件夹");
         new AlertDialog.Builder(this)
                 .setTitle(isFile ? "新建文件" : "新建文件夹")
-                .setMessage("位置：" + currentDir.getAbsolutePath())
+                .setMessage("位置：" + DirAccess.logicalPath(currentDir))
                 .setView(input)
                 .setPositiveButton("创建", new DialogInterface.OnClickListener() {
                     @Override

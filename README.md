@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.16.0（versionCode 43）**
+> 当前版本：**0.1.16.1（versionCode 44）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 > 用户手册：**[使用教程.md](使用教程.md)**（从安装到每个功能的完整操作步骤）
 
@@ -36,7 +36,8 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 界面采用底部导航：**文件 / Whale / 终端**。0.1.14.0 加入文件搜索、压缩 / 解压、
 文件打开方式与终端命令查询，并重写了使用教程；0.1.15.0 进行全站界面美化（Ocean Glass 2.0）；
 0.1.15.1 修复「检查更新」在 GitCode 公共 API 限流（HTTP 429）时直接失败的问题；
-0.1.16.0 新增「点击路径输入路径访问文件夹」与「多线程文件下载（可保存到指定文件夹、后台继续、可取消）」。
+0.1.16.0 新增「点击路径输入路径访问文件夹」与「多线程文件下载（可保存到指定文件夹、后台继续、可取消）」；
+0.1.16.1 修复 0.1.16.0 在 Android/data 等受限目录里「点文件夹进不去、进得去出不来」的导航 bug。
 
 > 完整的功能清单（用户视角）见 **[功能总结.md](功能总结.md)**；
 > 从安装到每个功能的操作步骤见 **[使用教程.md](使用教程.md)**。
@@ -66,6 +67,11 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   `~`（内部存储根目录）、`~/Download`、相对当前目录的路径、`/sdcard` 等别名与 `file://` 地址；
   粘贴文件路径会自动定位到它所在的文件夹；输入不存在 / 是文件 / 无权限时在弹窗里说明原因、不离开当前目录；
   弹窗带「~ 内部存储 / ~/Download / 当前目录」快捷按钮与「复制当前路径」；
+- **Android/data 导航修复（0.1.16.1）**：开启「零宽字符 α」时，**点击文件夹、输入路径、返回上级、搜索 / 快捷方式定位**
+  都统一尝试「普通写法 / 去零宽写法 / 零宽写法」并记住实际可读的那个路径；不再出现「输入路径能进、
+  点文件夹进不去」。**返回上级会自动跳过当前不可读的受限目录**，一路找到最近的可读上级
+  （例如从 `/Android/data/包名` 返回 `/Android/data`；若它也不可读则回到 `/storage/emulated/0`），
+  不会再把用户困在私目录里只能重新输入路径；路径栏与复制出的路径会去掉不可见零宽字符，显示正常路径；
 - **文件下载（0.1.16.0）**：文件页右上角 `⋮` →「下载文件…」，或侧边栏 →「文件下载」进入下载页：
   粘贴 / 输入 http(s) 文件直链，选保存文件夹（默认当前目录，可输入路径或点「选择」用应用内文件夹选择器；
   不存在会自动创建），选 1 / 2 / 4 / 8 线程（默认 4），点「开始下载」；实时显示文件名、百分比、
@@ -251,10 +257,12 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   tar.bz2 / gz 的压缩与解压；该库使用 `java.nio.file`，因此压缩 / 解压功能需 **Android 8.0（API 26）及以上**，
   低于 8.0 时点「压缩…」/「解压到…」会在入口直接提示「当前系统版本过低」，`ArchiveManager` 另有
   `LinkageError` 兜底（不会崩溃）；
-- 单元测试：共 **17 个测试类、181 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
+- 单元测试：共 **18 个测试类、191 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
   `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 11；0.1.16.0 新增
   `PathInputTest` 12、`DownloadUtilsTest` 18、`MultiThreadDownloaderTest` 10（本机 HTTP 服务实测分段并行、回退、
-  跳转+Cookie、503 重试、断线续传、取消、HTML 拒绝、404、同名不覆盖、chunked 等）；其余 49 个为终端路径解析 /
+  跳转+Cookie、503 重试、断线续传、取消、HTML 拒绝、404、同名不覆盖、chunked 等）；0.1.16.1 新增 `DirAccessTest` 10
+  （用真实 U+200B 零宽目录模拟 Android/data，覆盖点击子目录、零宽路径返回普通上级、跳过缺失/受限层、路径归一）；
+  其余 49 个为终端路径解析 /
   命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令工具 / 文本编码等原有测试）。其中 `FileSearchEngineTest` 的 1 个符号链接成环用例
   在无法创建符号链接的环境会自动跳过；数量与结果以实际运行和 `app/build/test-results/testDebugUnitTest/` 为准：
 
@@ -281,7 +289,8 @@ app/src/main/java/com/DR/RF/
 ├─ whale/       Whale 页面、AI 工具集、子智能体、附件、跨应用接收
 ├─ filelogic/   文件扫描与变化监控、文本编码工具；
 │               打开方式（OpenWithHelper）、压缩/解压（ArchiveManager）、
-│               文件搜索（FileSearchEngine）、输入路径解析（PathInput）
+│               文件搜索（FileSearchEngine）、输入路径解析（PathInput）、
+│               Android/data 目录兼容（DirAccess）
 └─ terminal/    终端：AlpineRuntime / TerminalSession / AlpineExec
                 / TerminalActivity / TerminalDiagnostics / TerminalInputView
                 / DangerGuard / CommandCatalog / CommandLookupActivity
@@ -296,6 +305,25 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 ```
 
 ## 更新日志
+
+- **0.1.16.1**：修复 0.1.16.0 在 Android/data 等受限目录里「点文件夹进不去、进得去出不来」的导航 bug：
+  - 原因：`loadDirectory` 开启「零宽字符 α」时只把局部变量换成 `/Android/​data` 写法来列目录，
+    但 `currentDir` 仍是普通路径；于是点击子项 / 查看父级仍用普通路径——部分系统上普通 `/Android/data`
+    可列出、普通子目录却不可读（只有零宽写法可读），造成「输入路径能进、点文件夹进不去」；
+    而进入零宽写法的 `/Android/​data/包名` 后，上一级零宽 `/Android/​data` 不可读，旧逻辑就提示
+    「已是可访问的最上层目录」，只能重新输入路径才能出去；
+  - 修复：新增 `DirAccess`，统一 `普通 → 去零宽 → 零宽 α` 三种写法的可读性解析；`loadDirectory` 把
+    `currentDir` 同步为实际可读的有效路径；点击文件夹 / 输入路径 / 返回上级 / 搜索与快捷方式定位都用它；
+  - 返回上级改为**逐层向上找最近可读目录**：先试父级（含两种写法），不可读就继续向上，到内部存储根目录为止；
+    从 `/Android/data/包名` 返回可回到 `/Android/data`（若它也不可读则回到 `/storage/emulated/0` 等可读上级），
+    不再被困；跳过受限层时会 Toast 说明；
+  - 路径栏、标题、路径输入框与「复制当前路径」都去掉不可见零宽字符，显示 / 复制普通路径；
+  - 新增 `DirAccessTest` 10（真实 U+200B 目录模拟：点击子目录解析到零宽写法、从零宽子目录返回普通上级、
+    跳过缺失/受限层、边界、去零宽归一、文件/不存在处理）；测试合计 18 类 / 191 用例，0 失败 0 错误（1 跳过）；
+    模拟器（API 37）用「权限模拟目录」端到端复现并验证：普通 `/data` 可列出但子目录不可读、仅零宽子目录可读时，
+    点击 `com.own` 能进入；再点 `files` 能继续深入；连续两次「返回上级」能从零宽 `/​data/com.own`
+    回到普通 `/data`（旧逻辑在此会报「已是可访问的最上层目录」）；`/storage/emulated/0/Download/.../Android/data/...`
+    的零宽目录同样可输入、点击深入、返回；
 
 - **0.1.16.0**：新增两个功能——**点击路径输入路径访问文件夹**、**多线程文件下载**：
   - 输入路径：点顶栏路径 /「✎ 输入路径」→ 支持绝对路径、`~`、`~/Download`、相对当前目录、`/sdcard` 别名、
