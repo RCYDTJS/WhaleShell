@@ -1,6 +1,8 @@
 package com.DR.RF.main;
 
 import android.app.ActivityManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -22,6 +24,8 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -49,8 +53,10 @@ import com.DR.RF.filelogic.DirectoryMonitorService;
 import com.DR.RF.filelogic.FileInfo;
 import com.DR.RF.filelogic.FileScanner;
 import com.DR.RF.filelogic.OpenWithHelper;
+import com.DR.RF.filelogic.PathInput;
 import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.page.AboutActivity;
+import com.DR.RF.page.DownloadActivity;
 import com.DR.RF.page.FileEditorActivity;
 import com.DR.RF.page.FileSearchActivity;
 import com.DR.RF.page.InstalledAppsActivity;
@@ -448,6 +454,21 @@ if (fileListView != null) {
                 }
             });
         }
+        // 0.1.16.0：点路径或「✎ 输入路径」打开路径输入弹窗
+        View pathView = findViewById(R.id.tv_header_path);
+        View pathHint = findViewById(R.id.tv_header_path_hint);
+        View.OnClickListener pathClickListener = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showPathInputDialog();
+            }
+        };
+        if (pathView != null) {
+            pathView.setOnClickListener(pathClickListener);
+        }
+        if (pathHint != null) {
+            pathHint.setOnClickListener(pathClickListener);
+        }
         // 按当前目录刷新两行标题 / 路径 / 项目数
         updateToolbarTitle();
 
@@ -459,6 +480,8 @@ if (fileListView != null) {
                     performScan(true);
                 } else if (id == R.id.nav_authorize) {
                     requestSafPermission();
+                } else if (id == R.id.nav_download) {
+                    openDownloadActivity();
                 } else if (id == R.id.nav_update) {
                     startActivity(new Intent(MainActivity.this, UpdateActivity.class));
                 } else if (id == R.id.nav_process) {
@@ -491,6 +514,10 @@ if (fileListView != null) {
         }
         if (id == R.id.menu_search) {
             openFileSearch();
+            return true;
+        }
+        if (id == R.id.menu_download) {
+            openDownloadActivity();
             return true;
         }
         if (id == R.id.menu_new_file) {
@@ -829,6 +856,175 @@ private void loadDirectory(File dir) {
         // 从搜索页回来 / 定位后刷新目录
         pendingReload = true;
         startActivity(intent);
+    }
+
+    // ===================== 输入路径访问 / 文件下载（0.1.16.0） =====================
+
+    /** 打开文件下载页，默认保存到当前目录 */
+    private void openDownloadActivity() {
+        Intent intent = new Intent(this, DownloadActivity.class);
+        if (currentDir != null) {
+            intent.putExtra(DownloadActivity.EXTRA_DIR, currentDir.getAbsolutePath());
+        }
+        // 回到文件页时刷新；如果下载到当前目录，返回即可看到新文件
+        pendingReload = true;
+        startActivity(intent);
+    }
+
+    /**
+     * 点击顶栏路径 /「✎ 输入路径」→ 输入路径访问文件夹。
+     * 支持绝对路径、~、相对当前目录、/sdcard 别名、file://；粘贴文件路径会定位到所在文件夹。
+     * 输入有误时保留弹窗并在输入框下方显示原因，不改变当前目录。
+     */
+    private void showPathInputDialog() {
+        if (currentDir == null) {
+            Toast.makeText(this, "目录还没准备好，请稍后再试", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final File base = currentDir;
+        final File home = Environment.getExternalStorageDirectory();
+        final boolean zeroWidth = getSharedPreferences("settings", MODE_PRIVATE)
+                .getBoolean("zero_width_enabled", false);
+
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_path_input, null);
+        final EditText input = view.findViewById(R.id.et_path_input);
+        final TextView error = view.findViewById(R.id.tv_path_error);
+        TextView quickHome = view.findViewById(R.id.tv_path_quick_home);
+        TextView quickDownload = view.findViewById(R.id.tv_path_quick_download);
+        TextView quickCurrent = view.findViewById(R.id.tv_path_quick_current);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("输入路径访问文件夹")
+                .setView(view)
+                .setPositiveButton("前往", null)
+                .setNeutralButton("复制当前路径", null)
+                .setNegativeButton("取消", null)
+                .create();
+
+        final Runnable go = new Runnable() {
+            @Override
+            public void run() {
+                String raw = input.getText() == null ? "" : input.getText().toString();
+                PathInput.BrowseResult result = PathInput.resolveForBrowse(raw, base, home);
+                // Android/data、Android/obb 在部分系统上需启用零宽字符访问（与文件页既有逻辑一致）
+                if (!result.isOk() && zeroWidth && raw.indexOf('\u200B') < 0) {
+                    String trick = applyZeroWidthPath(raw);
+                    if (!trick.equals(raw)) {
+                        PathInput.BrowseResult retry = PathInput.resolveForBrowse(trick, base, home);
+                        if (retry.isOk()) {
+                            result = retry;
+                        }
+                    }
+                }
+                if (!result.isOk()) {
+                    error.setText(result.message == null ? "路径不可用，请检查后重试" : result.message);
+                    error.setVisibility(View.VISIBLE);
+                    input.requestFocus();
+                    return;
+                }
+                dialog.dismiss();
+                currentDir = result.directory;
+                loadDirectory(currentDir);
+                if (result.isFileTarget()) {
+                    Toast.makeText(MainActivity.this,
+                            "已定位到文件所在文件夹：" + result.target.getName(), Toast.LENGTH_SHORT).show();
+                }
+            }
+        };
+
+        View.OnClickListener chipClick = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int id = v.getId();
+                if (id == R.id.tv_path_quick_home) {
+                    input.setText("~");
+                } else if (id == R.id.tv_path_quick_download) {
+                    input.setText("~/Download");
+                } else {
+                    input.setText(currentDir.getAbsolutePath());
+                }
+                input.setSelection(input.getText().length());
+                error.setVisibility(View.GONE);
+                input.requestFocus();
+            }
+        };
+        if (quickHome != null) {
+            quickHome.setOnClickListener(chipClick);
+        }
+        if (quickDownload != null) {
+            quickDownload.setOnClickListener(chipClick);
+        }
+        if (quickCurrent != null) {
+            quickCurrent.setOnClickListener(chipClick);
+        }
+
+        input.setText(currentDir.getAbsolutePath());
+        input.setSelection(input.getText().length());
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE
+                        || actionId == EditorInfo.IME_ACTION_SEND
+                        || (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER
+                        && event.getAction() == android.view.KeyEvent.ACTION_DOWN)) {
+                    go.run();
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                if (positive != null) {
+                    positive.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            go.run();
+                        }
+                    });
+                }
+                Button neutral = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+                if (neutral != null) {
+                    neutral.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            try {
+                                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                                if (cm != null) {
+                                    cm.setPrimaryClip(ClipData.newPlainText("当前路径", currentDir.getAbsolutePath()));
+                                    Toast.makeText(MainActivity.this, "已复制当前路径", Toast.LENGTH_SHORT).show();
+                                }
+                            } catch (Exception e) {
+                                Toast.makeText(MainActivity.this, "复制失败，请手动选择路径复制", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    });
+                }
+                input.requestFocus();
+                try {
+                    if (dialog.getWindow() != null) {
+                        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        });
+        dialog.show();
+    }
+
+    /** 把路径里的 Android/data、Android/obb 换成带零宽字符的写法（设置开启时用于部分系统限制） */
+    private static String applyZeroWidthPath(String raw) {
+        String value = raw == null ? "" : raw.trim().replace('\\', '/');
+        if (value.contains("Android/data")) {
+            return value.replace("Android/data", "Android/\u200Bdata");
+        }
+        if (value.contains("Android/obb")) {
+            return value.replace("Android/obb", "Android/\u200Bobb");
+        }
+        return value;
     }
 
     private void openEditor(File target) {
@@ -1972,13 +2168,20 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 
     // 教程内容（0.1.15.0：界面焕新说明 + 0.1.14.0 新功能；完整版见仓库《使用教程.md》）
     String tutorial =
+        "【0.1.16.0 新功能：输入路径 & 文件下载】\n" +
+        "· 输入路径：点顶栏第二行路径（或右侧「✎ 输入路径」）→ 输入绝对路径、~（内部存储根目录）、~/Download 或相对当前目录的路径 → 前往；也可粘贴文件路径，会定位到它所在的文件夹。~ 代表 /storage/emulated/0，/sdcard、/sdcard/xxx 会自动映射；输错会在弹窗里提示原因，不会离开当前目录。\n" +
+        "· 文件下载：文件页右上角 ⋮ →「下载文件…」，或侧边栏 →「文件下载」。粘贴/输入 http(s) 文件直链 → 选保存文件夹（默认当前目录，可点「选择」或直接改路径；不存在会自动创建）→ 选线程数（1/2/4/8，默认 4）→ 开始下载。\n" +
+        "· 多线程：文件 ≥ 1MB 且服务器支持 Range 时按所选线程数分段并行；否则自动单线程；分段中断会从已写入位置续传，失败自动重试最多 3 次。支持 302 等跳转、Content-Disposition 文件名、chunked 未知大小；同名不覆盖，自动改成「name (1).ext」。\n" +
+        "· 后台：下载在通知栏显示进度、可取消；退出下载页不会中断，完成后通知点开可定位到文件；下载页「打开所在文件夹」也会回到文件页并刷新。\n" +
+        "· 仅支持可直接下载的 http/https 文件直链；返回 HTML 的分享页（多数网盘分享页）会提示改用浏览器复制真正直链；个别校验来源的链接可在「高级选项」填 Referer / Cookie / User-Agent（仅本次、保存在内存）。暂不支持需要登录/验证码/提取码的网页、暂停与跨进程续传。\n\n" +
+
         "【零、界面焕新（0.1.15.0）】\n" +
         "· 全站升级为深海蓝 + 冰蓝玻璃风格：圆角渐变顶栏、大圆角卡片、彩色文件图标、悬浮胶囊底部导航；搜索、命令查询、终端、Whale、设置、关于、更新和设备页面同步换新；弹窗改为圆角并跟随深浅色。\n" +
         "· 只改外观，原有功能位置和用法不变；完整说明见仓库《使用教程.md》。\n\n" +
 
         "【一、文件页基础】\n" +
         "· 点击文件夹进入；底部「↑ 返回上级」回到上一层。\n" +
-        "· 顶栏第一行是文件夹名 +「N 项」胶囊，第二行是完整路径（太长时中间省略）。\n" +
+        "· 顶栏第一行是文件夹名 +「N 项」胶囊，第二行是完整路径；点路径或右侧「✎ 输入路径」可直接输入路径访问文件夹（见顶部 0.1.16.0 新功能）。\n" +
         "· 点击文件：按「点击文件的打开方式」打开，默认是直接打开。\n" +
         "· 顶栏右侧圆形放大镜：搜索文件；圆形 ⋮：新建文件、新建文件夹、Android/data（β）、刷新目录。\n\n" +
 

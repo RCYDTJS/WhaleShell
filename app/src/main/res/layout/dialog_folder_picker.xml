@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.16.0 下载保存位置：应用内文件夹选择器 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="18dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="2dp">
+
+    <TextView
+        android:id="@+id/tv_picker_path"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_search_field"
+        android:ellipsize="start"
+        android:fontFamily="sans-serif-medium"
+        android:lineSpacingExtra="2dp"
+        android:paddingStart="12dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="9dp"
+        android:singleLine="true"
+        android:text="/storage/emulated/0"
+        android:textColor="@color/app_text_primary"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_picker_up"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="↑ 上一级"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="11sp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="9dp"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:text="点文件夹进入，再点「选择此文件夹」"
+            android:textColor="@color/app_text_secondary"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="280dp"
+        android:layout_marginTop="8dp">
+
+        <ListView
+            android:id="@+id/lv_picker_folders"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
+            android:clipToPadding="false"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="2dp"
+            android:listSelector="@android:color/transparent"
+            android:overScrollMode="never"
+            android:paddingTop="1dp"
+            android:paddingBottom="1dp"
+            android:scrollbars="none" />
+
+        <TextView
+            android:id="@+id/tv_picker_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:padding="18dp"
+            android:text="这个文件夹里没有子文件夹&#10;可以直接点下方「选择此文件夹」保存到这里，或点「上一级」换一个位置"
+            android:textColor="@color/app_text_secondary"
+            android:textSize="12.5sp"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

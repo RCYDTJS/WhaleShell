@@ -110,16 +110,51 @@
                             android:textSize="10sp" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/tv_header_path"
+                    <!-- 0.1.16.0：点路径（或右侧小胶囊）打开「输入路径访问文件夹」弹窗 -->
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:ellipsize="start"
-                        android:singleLine="true"
-                        android:text="/storage/emulated/0"
-                        android:textColor="@color/app_text_secondary"
-                        android:textSize="11sp" />
+                        android:layout_marginTop="1dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_header_path"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:contentDescription="当前路径，点击输入路径访问文件夹"
+                            android:ellipsize="start"
+                            android:focusable="true"
+                            android:paddingTop="5dp"
+                            android:paddingBottom="5dp"
+                            android:singleLine="true"
+                            android:text="/storage/emulated/0"
+                            android:textColor="@color/app_text_secondary"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/tv_header_path_hint"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:background="@drawable/bg_soft_pill"
+                            android:clickable="true"
+                            android:contentDescription="输入路径访问文件夹"
+                            android:focusable="true"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:paddingStart="8dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="4dp"
+                            android:singleLine="true"
+                            android:text="✎ 输入路径"
+                            android:textColor="@color/app_accent"
+                            android:textSize="10sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <ImageButton

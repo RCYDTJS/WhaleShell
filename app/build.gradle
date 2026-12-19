@@ -13,8 +13,8 @@ android {
         // material 1.9.0 要求 minSdk >= 19，这里取 21
         minSdk 21
         targetSdk 28
-        versionCode 42
-        versionName "0.1.15.1"
+        versionCode 43
+        versionName "0.1.16.0"
     }
 
     buildTypes {

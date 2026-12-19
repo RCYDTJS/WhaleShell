@@ -68,6 +68,12 @@
             android:enabled="true"
             android:exported="false"/>
 
+        <!-- 0.1.16.0 文件下载：前台服务显示进度/结果通知，退出下载页后继续 -->
+        <service
+            android:name=".download.DownloadService"
+            android:enabled="true"
+            android:exported="false"/>
+
         <!-- configChanges：旋转/分屏不重建页面，压缩/解压后台任务不被中断（0.1.14.0） -->
         <activity
             android:name=".main.MainActivity"
@@ -175,6 +181,15 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="false"
             android:label="搜索文件"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 文件下载（多线程、自选保存文件夹、后台继续，0.1.16.0） -->
+        <activity
+            android:name=".page.DownloadActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:label="文件下载"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- 文本文件编辑器 -->

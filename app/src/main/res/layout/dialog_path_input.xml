@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.16.0 点击路径 → 输入路径访问文件夹 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="22dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="22dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:lineSpacingExtra="3dp"
+        android:text="输入文件夹路径后点「前往」。也可以粘贴文件路径，会自动定位到它所在的文件夹。"
+        android:textColor="@color/app_text_primary"
+        android:textSize="13sp" />
+
+    <EditText
+        android:id="@+id/et_path_input"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_search_field"
+        android:hint="例如 /storage/emulated/0/Download 或 ~/Download"
+        android:imeOptions="actionGo"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp"
+        android:selectAllOnFocus="true"
+        android:singleLine="true"
+        android:textColor="@color/app_text_primary"
+        android:textColorHint="@color/app_text_secondary"
+        android:textSize="13.5sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_path_quick_home"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="~ 内部存储"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_download"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="~/Download"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_current"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="当前目录"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tv_path_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:lineSpacingExtra="2dp"
+        android:textColor="@color/app_danger"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:lineSpacingExtra="2dp"
+        android:text="· ~ 代表手机内部存储根目录（/storage/emulated/0）&#10;· 相对路径（如 Download/子目录、../Pictures）按当前目录解析&#10;· /sdcard、/mnt/sdcard、/storage/self/primary 会自动映射到内部存储&#10;· 点「复制当前路径」可复制当前目录，再粘贴修改"
+        android:textColor="@color/app_text_secondary"
+        android:textSize="11sp" />
+</LinearLayout>

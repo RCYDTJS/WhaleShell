@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.15.1（versionCode 42）**
+> 当前版本：**0.1.16.0（versionCode 43）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 > 用户手册：**[使用教程.md](使用教程.md)**（从安装到每个功能的完整操作步骤）
 
@@ -35,7 +35,8 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 
 界面采用底部导航：**文件 / Whale / 终端**。0.1.14.0 加入文件搜索、压缩 / 解压、
 文件打开方式与终端命令查询，并重写了使用教程；0.1.15.0 进行全站界面美化（Ocean Glass 2.0）；
-0.1.15.1 修复「检查更新」在 GitCode 公共 API 限流（HTTP 429）时直接失败的问题。
+0.1.15.1 修复「检查更新」在 GitCode 公共 API 限流（HTTP 429）时直接失败的问题；
+0.1.16.0 新增「点击路径输入路径访问文件夹」与「多线程文件下载（可保存到指定文件夹、后台继续、可取消）」。
 
 > 完整的功能清单（用户视角）见 **[功能总结.md](功能总结.md)**；
 > 从安装到每个功能的操作步骤见 **[使用教程.md](使用教程.md)**。
@@ -61,6 +62,21 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 ### 文件
 
 - 浏览目录：顶栏两行显示「文件夹名 + 完整路径 + 项目数」，路径过长时中间省略；
+- **点击路径输入访问（0.1.16.0）**：点顶栏第二行的路径（或右侧「✎ 输入路径」）弹出输入框，支持绝对路径、
+  `~`（内部存储根目录）、`~/Download`、相对当前目录的路径、`/sdcard` 等别名与 `file://` 地址；
+  粘贴文件路径会自动定位到它所在的文件夹；输入不存在 / 是文件 / 无权限时在弹窗里说明原因、不离开当前目录；
+  弹窗带「~ 内部存储 / ~/Download / 当前目录」快捷按钮与「复制当前路径」；
+- **文件下载（0.1.16.0）**：文件页右上角 `⋮` →「下载文件…」，或侧边栏 →「文件下载」进入下载页：
+  粘贴 / 输入 http(s) 文件直链，选保存文件夹（默认当前目录，可输入路径或点「选择」用应用内文件夹选择器；
+  不存在会自动创建），选 1 / 2 / 4 / 8 线程（默认 4），点「开始下载」；实时显示文件名、百分比、
+  已下载 / 总大小、速度、剩余时间；**文件 ≥ 1MB 且服务器支持 Range 时按所选线程数分段并行**，
+  否则自动单线程，分段失败也会自动回退单线程；每条分段中断后从已写入位置续传（最多 3 次尝试）；
+  支持 301/302/303/307/308 跳转与跳转链 Cookie、`Content-Disposition`（`filename*` UTF-8）文件名、
+  chunked 未知大小、按 MIME 补扩展名；同名文件不覆盖，自动改为 `name (1).ext`（进度与通知显示最终名）；
+  先写同目录隐藏 `.part` 临时文件，成功后改名，取消 / 失败自动清理；通知栏显示进度、可取消，
+  **退出下载页 / 按 Home 不中断**，完成后通知点开直接定位到下载的文件；返回下载页可恢复进度 / 结果；
+  返回 HTML 的网页分享链接会明确提示改用浏览器复制真正直链（不保存成 HTML）；403 等错误给出中文原因；
+  「高级选项」可填 Referer / Cookie / User-Agent（仅本次下载、保存在内存，不写入设置）；
 - **打开方式（0.1.14.0）**：点击文件时可选择三种方式——
   - **直接打开（默认）**：文本（≤2MB）进内置编辑器；其它文件（或超过 2MB 的文本）显示文件信息，
     信息框里还能再选「用其它应用打开」「Whale 打开」；
@@ -235,8 +251,10 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   tar.bz2 / gz 的压缩与解压；该库使用 `java.nio.file`，因此压缩 / 解压功能需 **Android 8.0（API 26）及以上**，
   低于 8.0 时点「压缩…」/「解压到…」会在入口直接提示「当前系统版本过低」，`ArchiveManager` 另有
   `LinkageError` 兜底（不会崩溃）；
-- 单元测试：共 **14 个测试类、141 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
-  `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 11；其余 49 个为终端路径解析 /
+- 单元测试：共 **17 个测试类、181 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
+  `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 11；0.1.16.0 新增
+  `PathInputTest` 12、`DownloadUtilsTest` 18、`MultiThreadDownloaderTest` 10（本机 HTTP 服务实测分段并行、回退、
+  跳转+Cookie、503 重试、断线续传、取消、HTML 拒绝、404、同名不覆盖、chunked 等）；其余 49 个为终端路径解析 /
   命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令工具 / 文本编码等原有测试）。其中 `FileSearchEngineTest` 的 1 个符号链接成环用例
   在无法创建符号链接的环境会自动跳过；数量与结果以实际运行和 `app/build/test-results/testDebugUnitTest/` 为准：
 
@@ -257,17 +275,20 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 app/src/main/java/com/DR/RF/
 ├─ main/        文件页、底部导航、桌面快捷方式
 ├─ page/        DeepSeek 客户端、文件编辑器、文件搜索（FileSearchActivity）、
-│               设置、已安装应用、进程管理、检查更新、关于页
+│               设置、已安装应用、进程管理、检查更新、关于页、文件下载页（DownloadActivity）
+├─ download/    文件下载：MultiThreadDownloader（纯 Java 分段引擎）、DownloadUtils（文件名/格式化）、
+│               DownloadCenter（进程内状态中心）、DownloadService（前台服务/通知）
 ├─ whale/       Whale 页面、AI 工具集、子智能体、附件、跨应用接收
 ├─ filelogic/   文件扫描与变化监控、文本编码工具；
 │               打开方式（OpenWithHelper）、压缩/解压（ArchiveManager）、
-│               文件搜索（FileSearchEngine）
+│               文件搜索（FileSearchEngine）、输入路径解析（PathInput）
 └─ terminal/    终端：AlpineRuntime / TerminalSession / AlpineExec
                 / TerminalActivity / TerminalDiagnostics / TerminalInputView
                 / DangerGuard / CommandCatalog / CommandLookupActivity
 app/src/main/res/layout/  新增 activity_file_search、list_item_search_result、
                 activity_command_lookup、list_item_command、dialog_extract、
-                dialog_archive_progress 等
+                dialog_archive_progress、activity_download、dialog_path_input、
+                dialog_folder_picker、list_item_folder_picker 等
 app/src/main/assets/alpine/{arm64-v8a,x86_64}/rootfs.tar.gz
 app/src/main/jniLibs/{arm64-v8a,x86_64}/libproot.so 等
 app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工具与编码等单元测试
@@ -275,6 +296,25 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 ```
 
 ## 更新日志
+
+- **0.1.16.0**：新增两个功能——**点击路径输入路径访问文件夹**、**多线程文件下载**：
+  - 输入路径：点顶栏路径 /「✎ 输入路径」→ 支持绝对路径、`~`、`~/Download`、相对当前目录、`/sdcard` 别名、
+    `file://`；粘贴文件路径定位到所在文件夹；错误在弹窗内说明（不存在 / 是文件 / 无权限）；带快捷按钮与复制当前路径；
+    `PathInput` 纯逻辑 + `PathInputTest`（12 用例）；
+  - 文件下载：新增 `DownloadActivity`（Ocean Glass 下载页：链接 / 保存到文件夹 + 应用内文件夹选择器 / 线程 1–8 /
+    可选文件名 / 高级选项 Referer、Cookie、UA）、`MultiThreadDownloader`（Range 分段并行、单线程回退、
+    分段断线续传与重试、手动跳转+Cookie、Content-Disposition、chunked、同名自动 `(1)`、`.part` 临时文件、取消清理、
+    拒绝 HTML 分享页）、`DownloadCenter`（状态中心）+ `DownloadService`（前台服务：进度/完成/失败通知、通知栏取消、
+    退出页面或按 Home 后台继续）；入口：文件页 `⋮` →「下载文件…」、侧边栏 →「文件下载」；
+  - 新增 `DownloadUtilsTest`（18）与 `MultiThreadDownloaderTest`（10，本机 HTTP 服务端到端）；测试合计
+    17 类 / 181 用例，0 失败 0 错误（1 个符号链接用例在 Windows 跳过）；模拟器（API 37）实测：
+    路径输入与错误提示、选择器选目录、4 线程分段下载 8MB（`10.0.2.2` 本机服务）、`/go` 302 + Cookie +
+    `filename*=UTF-8''` 中文名、后台继续并发出完成通知、取消后 4 条连接断开且无 `.part` 残留、
+    同名自动 `(1)` 且旧文件与 SHA-256 一致；
+  - 通知按 700ms 节流、完成通知错开入队限额（修复进度通知过密时系统丢弃完成通知的问题）；
+  - 已知限制：仅支持可直接下载的 http(s) 直链；需要登录 / 验证码 / 提取码的网盘分享页、HTML 网页不会自动解析，
+    会提示用浏览器复制真正直链；暂不支持暂停 / 跨进程续传（同一次任务内断线续传支持）；进程被系统杀掉会中止下载；
+    个别网站校验来源时可在高级选项填 Referer / Cookie / User-Agent（仅本次、内存中）；
 
 - **0.1.15.1**：修复「检查更新」遇到 GitCode 公共 API 限流（HTTP 429）就失败的问题：
 - 实测不带 token 请求 `releases/latest` 会返回 429；改为**双通道**：先查官方 API，失败（429 / 超时 / 5xx 等）
@@ -474,3 +514,9 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
    系统 Shell 里可直接访问 `/sdcard`；命令是否可用取决于环境与是否 `apk add`；
 10. 侧边栏「扫描变化」的结果只列**新增 / 删除**的文件，文件被修改不会列出；要盯具体文件的修改，
     请用长按菜单里的「标记」或「保护」。
+11. 文件下载：只支持可直接下载的 http / https 文件直链（会自动跟随 302 等跳转）。**网盘 / 网站的分享网页
+    （返回 HTML、需要登录、验证码或提取码）不能直接下载**，会提示改用浏览器打开并复制真正的下载直链；
+    个别校验来源 / 登录状态的直链可在「高级选项」填 Referer / Cookie / User-Agent（仅本次下载、保存在内存，
+    不写入设置、不上传）；下载在通知栏显示进度、退出下载页或按 Home 会继续，但**强行关闭或系统清理 WhaleShell
+    会中止本次下载**；暂不支持暂停与跨进程续传（同一次任务内每条连接断线后会从断点重试，单连接回退则从头重试）；
+    同名文件不覆盖，自动改为 `name (1).ext`；网页分享页不会保存成 HTML 文件。

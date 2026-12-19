@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 文件夹选择器的行：小文件夹图标 + 名称 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/text1"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
+    android:drawableStart="@drawable/ic_type_folder"
+    android:drawablePadding="10dp"
+    android:drawableTint="@color/app_accent"
+    android:ellipsize="middle"
+    android:fontFamily="sans-serif"
+    android:gravity="center_vertical"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp"
+    android:singleLine="true"
+    android:textColor="@color/app_text_primary"
+    android:textSize="14sp" />
