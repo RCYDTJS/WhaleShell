@@ -88,7 +88,7 @@
                 android:paddingTop="4dp"
                 android:paddingEnd="9dp"
                 android:paddingBottom="4dp"
-                android:text="v0.1.16.1"
+                android:text="v0.1.17.0"
                 android:textColor="#D9EBFF"
                 android:textSize="10sp" />
         </LinearLayout>

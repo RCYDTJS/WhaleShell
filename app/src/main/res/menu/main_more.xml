@@ -11,6 +11,12 @@
         android:id="@+id/menu_new_folder"
         android:title="新建文件夹" />
     <item
+        android:id="@+id/menu_view_options"
+        android:title="排序与显示…" />
+    <item
+        android:id="@+id/menu_trash"
+        android:title="回收站" />
+    <item
         android:id="@+id/menu_android_data"
         android:title="Android/data（β）" />
     <item

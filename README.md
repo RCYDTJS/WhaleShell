@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.16.1（versionCode 44）**
+> 当前版本：**0.1.17.0（versionCode 45）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 > 用户手册：**[使用教程.md](使用教程.md)**（从安装到每个功能的完整操作步骤）
 
@@ -37,7 +37,9 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 文件打开方式与终端命令查询，并重写了使用教程；0.1.15.0 进行全站界面美化（Ocean Glass 2.0）；
 0.1.15.1 修复「检查更新」在 GitCode 公共 API 限流（HTTP 429）时直接失败的问题；
 0.1.16.0 新增「点击路径输入路径访问文件夹」与「多线程文件下载（可保存到指定文件夹、后台继续、可取消）」；
-0.1.16.1 修复 0.1.16.0 在 Android/data 等受限目录里「点文件夹进不去、进得去出不来」的导航 bug。
+0.1.16.1 修复 0.1.16.0 在 Android/data 等受限目录里「点文件夹进不去、进得去出不来」的导航 bug；
+0.1.17.0 新增 **文件排序 / 隐藏文件、文件详情与 SHA-256、回收站、重复文件查找、存储空间分析** 五个功能，
+AI 工具从 17 个增加到 23 个。
 
 > 完整的功能清单（用户视角）见 **[功能总结.md](功能总结.md)**；
 > 从安装到每个功能的操作步骤见 **[使用教程.md](使用教程.md)**。
@@ -72,6 +74,21 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   点文件夹进不去」。**返回上级会自动跳过当前不可读的受限目录**，一路找到最近的可读上级
   （例如从 `/Android/data/包名` 返回 `/Android/data`；若它也不可读则回到 `/storage/emulated/0`），
   不会再把用户困在私目录里只能重新输入路径；路径栏与复制出的路径会去掉不可见零宽字符，显示正常路径；
+- **排序与隐藏文件（0.1.17.0）**：右上角 `⋮` →「排序与显示…」：可按名称 / 大小 / 修改时间 / 类型排序，升序或降序
+  （文件夹始终在前）；可显示以 `.` 开头的隐藏文件 / 文件夹；设置保存在 `file_view`，下次打开继续生效；
+- **文件详情与 SHA-256（0.1.17.0）**：长按 →「详情 / SHA-256」：文件显示类型、大小、修改时间与 SHA-256
+  （可一键复制）；文件夹递归统计文件数、子文件夹数与总大小（最多 10 万项，超出 / 无权限会注明）；
+- **回收站（0.1.17.0）**：长按 →「移入回收站」（文件夹连同内容），侧边栏 / 更多菜单 →「回收站」可查看、恢复、
+  彻底删除或清空；恢复时若原位置已有同名文件会自动改名 `name (已恢复).ext`，不覆盖；回收站位于
+  `Android/data/com.DR.RF/files/trash`（与共享存储同一文件系统，移入通常瞬时完成）；原「删除」改名为
+  「彻底删除」（永久删除，不可恢复，仍有确认框）；卸载 / 清除应用数据会清空回收站；
+- **重复文件查找（0.1.17.0）**：侧边栏 →「重复文件查找」：默认扫描当前目录（可改路径 / `~`），先按大小分组再对候选算
+  SHA-256，列出重复组、每组副本与可释放空间；默认每组保留第一个、其余副本勾选，也可自行调整，然后一次性
+  「移到回收站」（可恢复）；**超大重复组（>30 个副本）为安全起见默认不勾选，且每组最多列出前 30 个**；
+  扫描只读、可停止（最多 3 万文件 / 25 秒）；清理后自动重新扫描；
+- **存储空间分析（0.1.17.0）**：侧边栏 →「存储空间分析」：只读扫描目录（默认内部存储根目录，可改路径），显示
+  总大小 / 文件与文件夹数 / 所在存储容量与可用空间、按类型占用（图片 / 视频 / 音频 / 文档 / 压缩包 / 安装包 / 其他）、
+  最大文件 Top 20 与最大一级子目录 Top 20；点击条目可跳到所在文件夹；可停止，达到 12 万项 / 25 秒会注明为部分结果；
 - **文件下载（0.1.16.0）**：文件页右上角 `⋮` →「下载文件…」，或侧边栏 →「文件下载」进入下载页：
   粘贴 / 输入 http(s) 文件直链，选保存文件夹（默认当前目录，可输入路径或点「选择」用应用内文件夹选择器；
   不存在会自动创建），选 1 / 2 / 4 / 8 线程（默认 4），点「开始下载」；实时显示文件名、百分比、
@@ -257,11 +274,14 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
   tar.bz2 / gz 的压缩与解压；该库使用 `java.nio.file`，因此压缩 / 解压功能需 **Android 8.0（API 26）及以上**，
   低于 8.0 时点「压缩…」/「解压到…」会在入口直接提示「当前系统版本过低」，`ArchiveManager` 另有
   `LinkageError` 兜底（不会崩溃）；
-- 单元测试：共 **18 个测试类、191 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
+- 单元测试：共 **24 个测试类、247 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
   `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 11；0.1.16.0 新增
   `PathInputTest` 12、`DownloadUtilsTest` 18、`MultiThreadDownloaderTest` 10（本机 HTTP 服务实测分段并行、回退、
   跳转+Cookie、503 重试、断线续传、取消、HTML 拒绝、404、同名不覆盖、chunked 等）；0.1.16.1 新增 `DirAccessTest` 10
   （用真实 U+200B 零宽目录模拟 Android/data，覆盖点击子目录、零宽路径返回普通上级、跳过缺失/受限层、路径归一）；
+  0.1.17.0 新增 `FileSortTest` 6、`FileInspectorTest` 6、`TrashManagerTest` 10、`StorageAnalyzerTest` 14、
+  `DuplicateFinderTest` 17、`WhaleToolDefinitionsTest` 3（借助 `testImplementation org.json:json:20231013` 在 JVM 校验
+  AI 工具定义：主智能体 23 个 / 子智能体 22 个、`list_dir` 新增参数）；`org.json` 仅测试依赖，不进 APK；
   其余 49 个为终端路径解析 /
   命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令工具 / 文本编码等原有测试）。其中 `FileSearchEngineTest` 的 1 个符号链接成环用例
   在无法创建符号链接的环境会自动跳过；数量与结果以实际运行和 `app/build/test-results/testDebugUnitTest/` 为准：
@@ -283,21 +303,28 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 app/src/main/java/com/DR/RF/
 ├─ main/        文件页、底部导航、桌面快捷方式
 ├─ page/        DeepSeek 客户端、文件编辑器、文件搜索（FileSearchActivity）、
-│               设置、已安装应用、进程管理、检查更新、关于页、文件下载页（DownloadActivity）
+│               设置、已安装应用、进程管理、检查更新、关于页、文件下载页（DownloadActivity）、
+│               回收站（TrashActivity）、重复文件查找（DuplicateFilesActivity）、
+│               存储空间分析（StorageAnalysisActivity）
 ├─ download/    文件下载：MultiThreadDownloader（纯 Java 分段引擎）、DownloadUtils（文件名/格式化）、
 │               DownloadCenter（进程内状态中心）、DownloadService（前台服务/通知）
 ├─ whale/       Whale 页面、AI 工具集、子智能体、附件、跨应用接收
 ├─ filelogic/   文件扫描与变化监控、文本编码工具；
 │               打开方式（OpenWithHelper）、压缩/解压（ArchiveManager）、
 │               文件搜索（FileSearchEngine）、输入路径解析（PathInput）、
-│               Android/data 目录兼容（DirAccess）
+│               Android/data 目录兼容（DirAccess）、文件排序（FileSort）、
+│               文件详情 / SHA-256（FileInspector）、回收站（TrashManager / TrashRoots）、
+│               存储分析（StorageAnalyzer / ScanListener）、重复文件（DuplicateFinder）
 └─ terminal/    终端：AlpineRuntime / TerminalSession / AlpineExec
                 / TerminalActivity / TerminalDiagnostics / TerminalInputView
                 / DangerGuard / CommandCatalog / CommandLookupActivity
 app/src/main/res/layout/  新增 activity_file_search、list_item_search_result、
                 activity_command_lookup、list_item_command、dialog_extract、
                 dialog_archive_progress、activity_download、dialog_path_input、
-                dialog_folder_picker、list_item_folder_picker 等
+                dialog_folder_picker、list_item_folder_picker、activity_trash、
+                list_item_trash、activity_storage_analysis、item_storage_category、
+                item_storage_entry、activity_duplicate_files、item_dup_group、
+                item_dup_file、dialog_file_view 等
 app/src/main/assets/alpine/{arm64-v8a,x86_64}/rootfs.tar.gz
 app/src/main/jniLibs/{arm64-v8a,x86_64}/libproot.so 等
 app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工具与编码等单元测试
@@ -305,6 +332,27 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 ```
 
 ## 更新日志
+
+- **0.1.17.0**：新增 5 个文件管理功能 + 6 个 AI 工具：
+  - **文件排序 / 隐藏文件**：`⋮` →「排序与显示…」，按名称 / 大小 / 修改时间 / 类型升序或降序（文件夹在前），
+    可显示 `.` 开头的隐藏项；保存到 `file_view` 偏好；`FileSort` + `FileSortTest` 6；
+  - **文件详情 / SHA-256**：长按 →「详情 / SHA-256」；文件显示大小、时间、类型分类、SHA-256（可复制）；
+    文件夹递归统计文件数 / 子文件夹数 / 总大小（10 万项上限）；`FileInspector` + `FileInspectorTest` 6；
+  - **回收站**：长按 →「移入回收站」、侧边栏 / 更多菜单 →「回收站」；可恢复（同名自动 `(已恢复)`）、彻底删除、
+    清空；原「删除」改为「彻底删除」；`TrashManager` / `TrashRoots` / `TrashActivity` + `TrashManagerTest` 10；
+  - **重复文件查找**：按大小 + SHA-256 分组（SHA-256 内容相同才算），默认每组保留第一个、其余勾选后批量移到回收站；
+    超大组（>30 副本）默认不勾选且每组只列前 30 个，避免误移几千文件；扫描上限 3 万文件 / 25 秒、可停止；
+    `DuplicateFinder` + `DuplicateFinderTest` 17；模拟器实测 5049 个文件（含 5000 个 2B 重复）扫描、默认只选中
+    19 个小副本、清理后保留每组第一份、自动重扫；
+  - **存储空间分析**：只读统计总大小、文件 / 文件夹数、类型占用、最大文件与一级子文件夹；点击跳转；
+    `StorageAnalyzer` + `StorageAnalyzerTest` 14；模拟器 12.8 MB / 5185 文件，0.8 秒完成；
+  - **AI 工具 17 → 23**：`get_file_info`（可选 SHA-256）、`storage_summary`、`find_duplicate_files`、
+    `trash_file`、`list_trash`、`restore_trash`；`list_dir` 支持 `sort_by` / `order` / `show_hidden`；
+    系统提示词同步更新（强调永久删除 delete_file 与可恢复 trash_file 的区别、清理重复前先确认）；
+    `WhaleToolDefinitionsTest` 3（新增测试依赖 `org.json:json:20231013`，仅 JVM 测试用）校验 23 / 22 个工具名；
+  - 测试合计 **24 个测试类 / 247 个用例，0 失败 0 错误**（1 个符号链接用例在 Windows 跳过）；模拟器（API 37）
+    逐项验证：默认排序与隐藏过滤、大小降序 + 显示隐藏、详情 SHA-256、移入回收站 → 恢复、重复扫描 → 移入回收站 →
+    自动重扫、清空回收站、存储分析结果与跳转；README / 功能总结 / 使用教程同步更新。
 
 - **0.1.16.1**：修复 0.1.16.0 在 Android/data 等受限目录里「点文件夹进不去、进得去出不来」的导航 bug：
   - 原因：`loadDirectory` 开启「零宽字符 α」时只把局部变量换成 `/Android/​data` 写法来列目录，
@@ -548,3 +596,16 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
     不写入设置、不上传）；下载在通知栏显示进度、退出下载页或按 Home 会继续，但**强行关闭或系统清理 WhaleShell
     会中止本次下载**；暂不支持暂停与跨进程续传（同一次任务内每条连接断线后会从断点重试，单连接回退则从头重试）；
     同名文件不覆盖，自动改为 `name (1).ext`；网页分享页不会保存成 HTML 文件。
+12. 回收站 / 删除（0.1.17.0）：长按「移入回收站」的内容放在 App 专属目录
+    `Android/data/com.DR.RF/files/trash`（卸载 App 或清除应用数据会一起删除，请及时恢复 / 另存）；
+    恢复时原位置已有同名文件会自动改名为 `name (已恢复).ext`，不覆盖现有文件；「彻底删除」与「清空回收站」
+    不可恢复；受保护文件移入回收站时会同时清除其保护 / 标记状态（避免监控服务自动恢复它）；
+    移入操作在后台线程执行，大文件夹可能稍慢；跨文件系统（如 App 私有目录与共享存储之间）会自动复制后删除。
+13. 重复文件查找（0.1.17.0）：只比较**内容完全相同**的普通文件（先按大小分组，再算 SHA-256；空文件不计入）；
+    不扫描无权限目录；单次最多检查 3 万个文件 / 25 秒，超出会提示结果可能不完整；默认只按路径排序取每组第一个保留，
+    勾选的是要移到回收站的副本；**超过 30 个副本的超大重复组默认不勾选、只显示前 30 个**（防止一次误移几千个文件；
+    可逐个勾选或让 AI 用 `find_duplicate_files` 查看）；清理只是「移到回收站」，可在回收站恢复。
+14. 存储空间分析（0.1.17.0）：只读扫描，不删除文件；统计含隐藏文件、跳过无权限目录；最大文件不含 0 字节文件；
+    「最大的文件夹」只列所选目录的**一级子目录**；单次最多 12 万项 / 25 秒，超出会提示为部分结果；
+    不同文件系统 / 磁盘块占用与文件逻辑大小可能不同（这里统计的是文件 length 之和）；
+    分享 / 链接 / 硬链接可能被重复计数；类型按扩展名粗分。

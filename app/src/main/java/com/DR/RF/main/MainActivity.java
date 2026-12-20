@@ -35,6 +35,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -51,19 +52,26 @@ import com.DR.RF.filelogic.ArchiveManager;
 import com.DR.RF.filelogic.ChangeEntry;
 import com.DR.RF.filelogic.DirAccess;
 import com.DR.RF.filelogic.DirectoryMonitorService;
+import com.DR.RF.filelogic.FileInspector;
 import com.DR.RF.filelogic.FileInfo;
 import com.DR.RF.filelogic.FileScanner;
+import com.DR.RF.filelogic.FileSort;
 import com.DR.RF.filelogic.OpenWithHelper;
 import com.DR.RF.filelogic.PathInput;
 import com.DR.RF.filelogic.TextFile;
+import com.DR.RF.filelogic.TrashManager;
+import com.DR.RF.filelogic.TrashRoots;
 import com.DR.RF.page.AboutActivity;
 import com.DR.RF.page.DownloadActivity;
+import com.DR.RF.page.DuplicateFilesActivity;
 import com.DR.RF.page.FileEditorActivity;
 import com.DR.RF.page.FileSearchActivity;
 import com.DR.RF.page.InstalledAppsActivity;
 import com.DR.RF.page.ProcessActivity;
 import com.DR.RF.page.SafBrowserActivity;
 import com.DR.RF.page.SettingsActivity;
+import com.DR.RF.page.StorageAnalysisActivity;
+import com.DR.RF.page.TrashActivity;
 import com.DR.RF.page.UpdateActivity;
 import com.DR.RF.page.UpdateChecker;
 import com.DR.RF.terminal.TerminalActivity;
@@ -107,6 +115,11 @@ public class MainActivity extends AppCompatActivity {
     private boolean pendingReload = false;
     /** 桌面快捷方式带来的目标路径，等存储权限就绪后再跳转 */
     private String pendingStartPath;
+
+    // 0.1.17.0 文件列表排序 / 隐藏文件显示（保存在 SharedPreferences: file_view）
+    private String fileSortKey = FileSort.BY_NAME;
+    private boolean fileSortAscending = true;
+    private boolean showHiddenFiles = false;
 
     // 变化检测
     private ListView changeListView;
@@ -191,6 +204,12 @@ protected void onCreate(Bundle savedInstanceState) {
     private void initAfterAgreement() {
     // 加载背景图
     loadBackgroundImage();
+
+    // 读取文件列表的排序 / 隐藏文件设置（0.1.17.0）
+    SharedPreferences viewPrefs = getSharedPreferences("file_view", MODE_PRIVATE);
+    fileSortKey = FileSort.normalizeKey(viewPrefs.getString("sort_key", FileSort.BY_NAME));
+    fileSortAscending = viewPrefs.getBoolean("sort_asc", true);
+    showHiddenFiles = viewPrefs.getBoolean("show_hidden", false);
 
     // 检查更新（自动检查不提示“已是最新”）
     checkForUpdates(false);
@@ -496,6 +515,12 @@ if (fileListView != null) {
                     requestSafPermission();
                 } else if (id == R.id.nav_download) {
                     openDownloadActivity();
+                } else if (id == R.id.nav_trash) {
+                    openTrash();
+                } else if (id == R.id.nav_duplicates) {
+                    openDuplicateFinder();
+                } else if (id == R.id.nav_storage) {
+                    openStorageAnalysis();
                 } else if (id == R.id.nav_update) {
                     startActivity(new Intent(MainActivity.this, UpdateActivity.class));
                 } else if (id == R.id.nav_process) {
@@ -540,6 +565,14 @@ if (fileListView != null) {
         }
         if (id == R.id.menu_new_folder) {
             showCreateDialog(false);
+            return true;
+        }
+        if (id == R.id.menu_view_options) {
+            showFileViewDialog();
+            return true;
+        }
+        if (id == R.id.menu_trash) {
+            openTrash();
             return true;
         }
         if (id == R.id.menu_android_data) {
@@ -594,8 +627,17 @@ private void loadDirectory(File dir) {
     }
     currentDir = effective;
 
-    fileList.clear();
+    // 0.1.17.0：按「排序与显示」设置过滤隐藏文件并排序（文件夹在前）
+    List<File> entries = new ArrayList<File>();
     for (File file : files) {
+        entries.add(file);
+    }
+    if (!showHiddenFiles) {
+        entries = FileSort.filterHidden(entries, false);
+    }
+    entries = FileSort.sorted(entries, fileSortKey, fileSortAscending);
+    fileList.clear();
+    for (File file : entries) {
         fileList.add(file.getName());
     }
 
@@ -750,6 +792,12 @@ private void loadDirectory(File dir) {
 } else if (id == R.id.menu_rename) {
     showRenameDialog(file);
     return true;
+} else if (id == R.id.menu_info) {
+    showFileInfoDialog(file);
+    return true;
+} else if (id == R.id.menu_trash) {
+    confirmMoveToTrash(file);
+    return true;
 } else if (id == R.id.menu_delete) {
     confirmDelete(file);
     return true;
@@ -815,6 +863,8 @@ private void loadDirectory(File dir) {
                 menu.findItem(R.id.menu_open_terminal).setVisible(true);
                 menu.findItem(R.id.menu_create_shortcut).setVisible(true);
                 menu.findItem(R.id.menu_rename).setVisible(true);
+                menu.findItem(R.id.menu_info).setVisible(true);
+                menu.findItem(R.id.menu_trash).setVisible(true);
                 menu.findItem(R.id.menu_delete).setVisible(true);
 
                 popup.show();
@@ -1029,6 +1079,215 @@ private void loadDirectory(File dir) {
             return value.replace("Android/obb", "Android/\u200Bobb");
         }
         return value;
+    }
+
+    // ===================== 排序与显示 / 详情与 SHA-256 / 回收站 / 存储工具（0.1.17.0） =====================
+
+    /** 排序与显示弹窗：排序字段（名称/大小/时间/类型）、升序/降序、显示隐藏文件；保存后立即刷新。 */
+    private void showFileViewDialog() {
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_file_view, null);
+        final RadioGroup rgKey = view.findViewById(R.id.rg_sort_key);
+        final RadioGroup rgOrder = view.findViewById(R.id.rg_sort_order);
+        final CheckBox cbHidden = view.findViewById(R.id.cb_show_hidden);
+        if (FileSort.BY_SIZE.equals(fileSortKey)) {
+            rgKey.check(R.id.rb_sort_size);
+        } else if (FileSort.BY_TIME.equals(fileSortKey)) {
+            rgKey.check(R.id.rb_sort_time);
+        } else if (FileSort.BY_TYPE.equals(fileSortKey)) {
+            rgKey.check(R.id.rb_sort_type);
+        } else {
+            rgKey.check(R.id.rb_sort_name);
+        }
+        rgOrder.check(fileSortAscending ? R.id.rb_sort_asc : R.id.rb_sort_desc);
+        cbHidden.setChecked(showHiddenFiles);
+
+        new AlertDialog.Builder(this)
+                .setTitle("排序与显示")
+                .setView(view)
+                .setPositiveButton("应用", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        int keyId = rgKey.getCheckedRadioButtonId();
+                        if (keyId == R.id.rb_sort_size) {
+                            fileSortKey = FileSort.BY_SIZE;
+                        } else if (keyId == R.id.rb_sort_time) {
+                            fileSortKey = FileSort.BY_TIME;
+                        } else if (keyId == R.id.rb_sort_type) {
+                            fileSortKey = FileSort.BY_TYPE;
+                        } else {
+                            fileSortKey = FileSort.BY_NAME;
+                        }
+                        fileSortAscending = rgOrder.getCheckedRadioButtonId() != R.id.rb_sort_desc;
+                        showHiddenFiles = cbHidden.isChecked();
+                        getSharedPreferences("file_view", MODE_PRIVATE).edit()
+                                .putString("sort_key", fileSortKey)
+                                .putBoolean("sort_asc", fileSortAscending)
+                                .putBoolean("show_hidden", showHiddenFiles)
+                                .apply();
+                        if (currentDir != null) {
+                            loadDirectory(currentDir);
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 长按 →「详情 / SHA-256」：后台计算文件哈希 / 文件夹递归统计，完成后更新弹窗。 */
+    private void showFileInfoDialog(final File file) {
+        if (file == null || !file.exists()) {
+            Toast.makeText(this, "文件不存在或已删除", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final boolean isFile = file.isFile();
+        final String[] hashHolder = new String[1];
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(isFile ? "文件详情" : "文件夹详情")
+                .setMessage(isFile ? "正在读取详情并计算 SHA-256…" : "正在统计文件夹大小…")
+                .setPositiveButton("关闭", null)
+                .setNeutralButton("复制 SHA-256", null)
+                .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                Button copy = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+                if (copy != null) {
+                    copy.setVisibility(View.GONE);
+                    copy.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            String hash = hashHolder[0];
+                            if (hash == null || hash.isEmpty()) {
+                                return;
+                            }
+                            try {
+                                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                                if (cm != null) {
+                                    cm.setPrimaryClip(ClipData.newPlainText("SHA-256", hash));
+                                    Toast.makeText(MainActivity.this, "已复制 SHA-256", Toast.LENGTH_SHORT).show();
+                                }
+                            } catch (Exception e) {
+                                Toast.makeText(MainActivity.this, "复制失败，请长按文本手动复制", Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    });
+                }
+            }
+        });
+        dialog.show();
+        final Context appContext = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final FileInspector.Info info = FileInspector.inspect(file, isFile);
+                final String text = FileInspector.describe(info);
+                final String hash = info == null ? null : info.sha256;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        hashHolder[0] = hash;
+                        if (dialog.isShowing()) {
+                            dialog.setMessage(text);
+                            Button copy = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+                            if (copy != null) {
+                                copy.setVisibility(hash == null || hash.isEmpty() ? View.GONE : View.VISIBLE);
+                            }
+                        }
+                    }
+                });
+            }
+        }, "ws-file-info").start();
+    }
+
+    /** 长按 →「移入回收站」：后台移动（同文件系统瞬时 rename），可在侧边栏「回收站」恢复。 */
+    private void confirmMoveToTrash(final File file) {
+        if (file == null || !file.exists()) {
+            Toast.makeText(this, "文件不存在或已删除", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean isProtected = getSharedPreferences("file_status", MODE_PRIVATE)
+                .getStringSet("protected_files", new HashSet<String>())
+                .contains(file.getAbsolutePath());
+        StringBuilder message = new StringBuilder();
+        message.append("将「").append(file.getName()).append("」移入回收站？");
+        if (file.isDirectory()) {
+            message.append("\n文件夹里的所有内容会一起移入。");
+        }
+        message.append("\n移入后可在侧边栏「回收站」恢复或彻底删除。");
+        if (isProtected) {
+            message.append("\n\n注意：该文件受保护，移入回收站时会同时清除它的保护 / 标记状态，避免监控服务自动恢复它。");
+        }
+        final boolean protectedFile = isProtected;
+        new AlertDialog.Builder(this)
+                .setTitle("移入回收站")
+                .setMessage(message.toString())
+                .setPositiveButton("移入回收站", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (protectedFile) {
+                            clearFileStatus(file.getAbsolutePath());
+                        }
+                        final File trashRoot = TrashRoots.get(MainActivity.this);
+                        Toast.makeText(MainActivity.this, "正在移入回收站…", Toast.LENGTH_SHORT).show();
+                        new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    TrashManager.Item item = TrashManager.moveToTrash(file, trashRoot);
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (isFinishing() || isDestroyed()) {
+                                                return;
+                                            }
+                                            Toast.makeText(MainActivity.this,
+                                                    "已移入回收站：" + item.name + "（可在「回收站」恢复）",
+                                                    Toast.LENGTH_LONG).show();
+                                            if (currentDir != null) {
+                                                loadDirectory(currentDir);
+                                            }
+                                        }
+                                    });
+                                } catch (final Exception e) {
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            Toast.makeText(MainActivity.this,
+                                                    "移入回收站失败：" + (e.getMessage() == null ? "未知错误" : e.getMessage()),
+                                                    Toast.LENGTH_LONG).show();
+                                        }
+                                    });
+                                }
+                            }
+                        }, "ws-trash-move").start();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 打开回收站；返回时刷新当前目录（可能恢复了文件）。 */
+    private void openTrash() {
+        pendingReload = true;
+        startActivity(new Intent(this, TrashActivity.class));
+    }
+
+    /** 打开存储空间分析（默认分析内部存储根目录）。 */
+    private void openStorageAnalysis() {
+        startActivity(new Intent(this, StorageAnalysisActivity.class));
+    }
+
+    /** 打开重复文件查找，默认扫描当前目录。 */
+    private void openDuplicateFinder() {
+        Intent intent = new Intent(this, DuplicateFilesActivity.class);
+        if (currentDir != null) {
+            intent.putExtra(DuplicateFilesActivity.EXTRA_DIR, DirAccess.logicalPath(currentDir));
+        }
+        pendingReload = true;
+        startActivity(intent);
     }
 
     private void openEditor(File target) {
@@ -1758,22 +2017,22 @@ private void loadDirectory(File dir) {
         boolean isProtected = getSharedPreferences("file_status", MODE_PRIVATE)
                 .getStringSet("protected_files", new HashSet<String>())
                 .contains(file.getAbsolutePath());
-        String message = "确定要删除「" + file.getName() + "」吗？";
+        String message = "确定要彻底删除「" + file.getName() + "」吗？\n此操作不可恢复，不会进入回收站。";
         if (file.isDirectory()) {
-            message += "\n该文件夹里的所有内容都会被一并删除。";
+            message += "\n该文件夹里的所有内容都会被一并永久删除。";
         }
         if (isProtected) {
             message += "\n\n注意：该文件受保护，删除后监控服务可能会尝试恢复它。";
         }
         new AlertDialog.Builder(this)
-                .setTitle("删除")
+                .setTitle("彻底删除")
                 .setMessage(message)
-                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                .setPositiveButton("彻底删除", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (deleteRecursively(file)) {
                             clearFileStatus(file.getAbsolutePath());
-                            Toast.makeText(MainActivity.this, "已删除：" + file.getName(), Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this, "已彻底删除：" + file.getName(), Toast.LENGTH_SHORT).show();
                             loadDirectory(currentDir);
                         } else {
                             Toast.makeText(MainActivity.this,

@@ -12,7 +12,14 @@ import android.webkit.MimeTypeMap;
 import androidx.core.content.FileProvider;
 
 import com.DR.RF.filelogic.AppInventory;
+import com.DR.RF.filelogic.DuplicateFinder;
+import com.DR.RF.filelogic.FileInspector;
+import com.DR.RF.filelogic.FileSort;
+import com.DR.RF.filelogic.ScanListener;
+import com.DR.RF.filelogic.StorageAnalyzer;
 import com.DR.RF.filelogic.TextFile;
+import com.DR.RF.filelogic.TrashManager;
+import com.DR.RF.filelogic.TrashRoots;
 import com.DR.RF.terminal.AlpineExec;
 import com.DR.RF.terminal.AlpineRuntime;
 import com.DR.RF.terminal.DangerGuard;
@@ -60,6 +67,13 @@ public final class WhaleTools {
     public static final String TOOL_RENAME_FILE = "rename_file";
     public static final String TOOL_SET_WALLPAPER = "set_wallpaper";
     public static final String TOOL_RUN_SUBAGENT = "run_subagent";
+    // 0.1.17.0 新增：详情与校验 / 存储分析 / 重复文件 / 回收站
+    public static final String TOOL_GET_FILE_INFO = "get_file_info";
+    public static final String TOOL_STORAGE_SUMMARY = "storage_summary";
+    public static final String TOOL_FIND_DUPLICATES = "find_duplicate_files";
+    public static final String TOOL_TRASH_FILE = "trash_file";
+    public static final String TOOL_LIST_TRASH = "list_trash";
+    public static final String TOOL_RESTORE_TRASH = "restore_trash";
 
     /** 子智能体最多几轮“思考 + 工具调用” */
     private static final int MAX_SUBAGENT_ROUNDS = 6;
@@ -127,11 +141,15 @@ public final class WhaleTools {
 
         JSONObject listParams = schemaObject();
         putObject(listParams, "properties", object(
-                "path", stringProperty("要列出的目录。绝对路径，或 ~/xxx（~ 表示手机存储 /sdcard）。不填默认手机存储根目录。")
+                "path", stringProperty("要列出的目录。绝对路径，或 ~/xxx（~ 表示手机存储 /sdcard）。不填默认手机存储根目录。"),
+                "sort_by", stringProperty("可选排序字段：name（名称，默认）/ size（大小）/ time（修改时间）/ type（扩展名）。文件夹始终排在文件前面。"),
+                "order", stringProperty("可选排序方向：asc（升序，默认）/ desc（降序）。"),
+                "show_hidden", booleanProperty("是否包含以 . 开头的隐藏文件，默认 true（保持旧行为）；只想看普通文件时可设 false。")
         ));
         putArray(listParams, "required", arrayOf());
         tools.put(tool(TOOL_LIST_DIR,
-                "列出手机目录里的文件和子目录（名称、类型、大小、修改时间）。用于了解文件结构后再读写文件。",
+                "列出手机目录里的文件和子目录（名称、类型、大小、修改时间）。用于了解文件结构后再读写文件。"
+                        + "可按名称 / 大小 / 时间 / 类型排序、升序或降序，并选择是否显示隐藏文件。",
                 listParams));
 
         JSONObject readParams = schemaObject();
@@ -274,6 +292,68 @@ public final class WhaleTools {
                 "把一张图片设置为手机桌面壁纸（会立即生效，执行前先向用户确认）。",
                 wallpaperParams));
 
+        JSONObject infoParams = schemaObject();
+        putObject(infoParams, "properties", object(
+                "path", stringProperty("要查看的文件或文件夹路径（绝对路径，或 ~/xxx）。"),
+                "sha256", booleanProperty("对文件是否计算 SHA-256（默认 false；需要校验文件完整性 / 对比是否相同文件时设 true）。文件夹会递归统计大小与数量。")
+        ));
+        putArray(infoParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_GET_FILE_INFO,
+                "查看文件 / 文件夹详情：大小、修改时间、类型分类；文件可计算 SHA-256（用于校验下载 / 判断两个文件是否内容相同），"
+                        + "文件夹会递归统计文件数、子文件夹数和总大小。",
+                infoParams));
+
+        JSONObject storageParams = schemaObject();
+        putObject(storageParams, "properties", object(
+                "path", stringProperty("要分析的目录，默认 ~（手机内部存储根目录）。"),
+                "top_n", integerProperty("返回最大的文件 / 文件夹各多少项，默认 10，最大 30。")
+        ));
+        putArray(storageParams, "required", arrayOf());
+        tools.put(tool(TOOL_STORAGE_SUMMARY,
+                "分析一个目录的存储占用：总大小、文件 / 文件夹数量、按类型（图片/视频/音频/文档/压缩包/安装包/其他）占用、"
+                        + "最大的文件与一级子文件夹。适合回答「手机空间被什么占了」「哪里有大文件」。只读扫描，不会删除任何文件；"
+                        + "目录很大时最多扫描 12 万项 / 25 秒（宁可不完整也不卡死），结果会注明。",
+                storageParams));
+
+        JSONObject dupParams = schemaObject();
+        putObject(dupParams, "properties", object(
+                "path", stringProperty("要扫描的目录，默认 ~（手机内部存储根目录）。"),
+                "min_size", integerProperty("只考虑不小于该字节数的文件，默认 1024（1KB）；传 0 表示包含所有非空文件。"),
+                "max_groups", integerProperty("最多返回多少组重复文件，默认 20，最大 50。")
+        ));
+        putArray(dupParams, "required", arrayOf());
+        tools.put(tool(TOOL_FIND_DUPLICATES,
+                "查找目录中内容完全相同的重复文件：先按大小分组，再对候选计算 SHA-256，返回重复组（每组文件路径、大小、可释放空间）。"
+                        + "只读，不会删除文件；结果多时只返回可释放空间最大的前 N 组（total_groups / duplicate_bytes 为总数）。"
+                        + "清理前先向用户展示并确认；确认后可用 trash_file 把多余副本移入回收站（可恢复）。",
+                dupParams));
+
+        JSONObject trashParams = schemaObject();
+        putObject(trashParams, "properties", object(
+                "path", stringProperty("要移入回收站的文件或文件夹路径（绝对路径，或 ~/xxx）。")
+        ));
+        putArray(trashParams, "required", arrayOf("path"));
+        tools.put(tool(TOOL_TRASH_FILE,
+                "把文件或文件夹移入 WhaleShell 回收站（不是永久删除；可在侧边栏「回收站」或 restore_trash 恢复）。"
+                        + "执行前先向用户说明要移入什么；永久删除用 delete_file（危险，需用户确认）。",
+                trashParams));
+
+        JSONObject listTrashParams = schemaObject();
+        putObject(listTrashParams, "properties", new JSONObject());
+        putArray(listTrashParams, "required", arrayOf());
+        tools.put(tool(TOOL_LIST_TRASH,
+                "列出 WhaleShell 回收站里的项目：id、原文件名、原位置、删除时间、大小、是否文件夹。",
+                listTrashParams));
+
+        JSONObject restoreTrashParams = schemaObject();
+        putObject(restoreTrashParams, "properties", object(
+                "id", stringProperty("要恢复的回收站项目 id（来自 list_trash；如果回收站只有一项也可以留空）。")
+        ));
+        putArray(restoreTrashParams, "required", arrayOf());
+        tools.put(tool(TOOL_RESTORE_TRASH,
+                "把回收站里的一项恢复到原位置。若原位置已有同名文件，会自动改名为「name (已恢复).ext」，不会覆盖现有文件。",
+                restoreTrashParams));
+
         if (includeSubAgent) {
             JSONObject subParams = schemaObject();
             putObject(subParams, "properties", object(
@@ -359,6 +439,24 @@ public final class WhaleTools {
             }
             if (TOOL_SET_WALLPAPER.equals(name)) {
                 return setWallpaper(arguments);
+            }
+            if (TOOL_GET_FILE_INFO.equals(name)) {
+                return getFileInfo(arguments);
+            }
+            if (TOOL_STORAGE_SUMMARY.equals(name)) {
+                return storageSummary(arguments);
+            }
+            if (TOOL_FIND_DUPLICATES.equals(name)) {
+                return findDuplicates(arguments);
+            }
+            if (TOOL_TRASH_FILE.equals(name)) {
+                return trashFile(arguments);
+            }
+            if (TOOL_LIST_TRASH.equals(name)) {
+                return listTrash(arguments);
+            }
+            if (TOOL_RESTORE_TRASH.equals(name)) {
+                return restoreTrash(arguments);
             }
             if (TOOL_RUN_SUBAGENT.equals(name)) {
                 return runSubAgent(arguments);
@@ -1033,19 +1131,18 @@ public final class WhaleTools {
             return "没有权限读取该目录：" + dir.getAbsolutePath();
         }
         List<File> entries = new ArrayList<>(Arrays.asList(children));
-        Collections.sort(entries, new Comparator<File>() {
-            @Override
-            public int compare(File a, File b) {
-                if (a.isDirectory() != b.isDirectory()) {
-                    return a.isDirectory() ? -1 : 1;
-                }
-                return a.getName().toLowerCase(Locale.ROOT)
-                        .compareTo(b.getName().toLowerCase(Locale.ROOT));
-            }
-        });
+        if (!args.optBoolean("show_hidden", true)) {
+            entries = FileSort.filterHidden(entries, false);
+        }
+        String sortBy = args.optString("sort_by", FileSort.BY_NAME);
+        boolean ascending = !"desc".equalsIgnoreCase(args.optString("order", "asc").trim());
+        entries = FileSort.sorted(entries, sortBy, ascending);
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
         StringBuilder sb = new StringBuilder();
-        sb.append("目录：").append(dir.getAbsolutePath()).append('\n');
+        sb.append("目录：").append(dir.getAbsolutePath())
+                .append("（排序：").append(FileSort.normalizeKey(sortBy))
+                .append(" ").append(ascending ? "升序" : "降序")
+                .append(args.optBoolean("show_hidden", true) ? "" : "，不含隐藏文件").append("）\n");
         int shown = 0;
         for (File child : entries) {
             if (shown >= MAX_LIST_ENTRIES) {
@@ -1066,6 +1163,244 @@ public final class WhaleTools {
             sb.append("（空目录）\n");
         }
         return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    // ==================== 详情 / 存储分析 / 重复文件 / 回收站（0.1.17.0） ====================
+
+    private File trashRoot() {
+        return TrashRoots.get(context);
+    }
+
+    private String getFileInfo(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File file = new File(absolute);
+        if (!file.exists()) {
+            return "文件不存在：" + absolute;
+        }
+        boolean wantHash = args.optBoolean("sha256", false);
+        FileInspector.Info info = FileInspector.inspect(file, wantHash && file.isFile());
+        if (info == null) {
+            return "无法读取：" + absolute;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(FileInspector.describe(info));
+        if (file.isFile() && info.sha256 == null) {
+            sb.append("\n提示：本次未计算 SHA-256；需要校验文件完整性 / 判断是否与其它文件内容相同时，请把 sha256 设为 true 再调用。");
+        }
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String storageSummary(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        File dir = absolute.isEmpty() ? AlpineExec.externalRoot() : new File(absolute);
+        if (!dir.exists()) {
+            return "目录不存在：" + dir.getAbsolutePath();
+        }
+        if (!dir.isDirectory()) {
+            return "不是目录：" + dir.getAbsolutePath() + "（查看单个文件请用 get_file_info）";
+        }
+        int topN = args.optInt("top_n", 10);
+        topN = Math.max(1, Math.min(30, topN));
+        StorageAnalyzer.Result r = StorageAnalyzer.analyze(dir, topN, trashRoot(), null);
+        if (r == null) {
+            return "无法读取该目录：" + dir.getAbsolutePath();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("目录：").append(r.root.getAbsolutePath()).append('\n');
+        sb.append("已统计：").append(StorageAnalyzer.humanSize(r.totalBytes))
+                .append("（").append(r.totalBytes).append(" 字节）· 文件 ").append(r.fileCount)
+                .append(" 个 · 文件夹 ").append(r.dirCount).append(" 个\n");
+        try {
+            long total = r.root.getTotalSpace();
+            long free = r.root.getUsableSpace();
+            if (total > 0) {
+                sb.append("所在存储：总容量 ").append(StorageAnalyzer.humanSize(total))
+                        .append(" · 可用 ").append(StorageAnalyzer.humanSize(free)).append('\n');
+            }
+        } catch (Exception ignored) {
+        }
+        if (r.truncated) {
+            sb.append("注意：目录很大，扫描达到上限（12 万项 / 25 秒），以下为部分统计。\n");
+        }
+        sb.append("\n按类型占用：\n");
+        boolean anyCat = false;
+        if (r.categoryBytes != null) {
+            for (String cat : FileInspector.CATEGORIES) {
+                Long bytes = r.categoryBytes.get(cat);
+                if (bytes == null || bytes <= 0) {
+                    continue;
+                }
+                anyCat = true;
+                double pct = r.totalBytes <= 0 ? 0 : bytes * 100.0 / r.totalBytes;
+                sb.append("- ").append(cat).append("：").append(StorageAnalyzer.humanSize(bytes))
+                        .append("（").append(String.format(Locale.ROOT, "%.1f", pct)).append("%）\n");
+            }
+        }
+        if (!anyCat) {
+            sb.append("（没有文件）\n");
+        }
+        sb.append("\n最大的文件（Top ").append(topN).append("）：\n");
+        if (r.largestFiles == null || r.largestFiles.isEmpty()) {
+            sb.append("（无文件）\n");
+        } else {
+            for (int i = 0; i < r.largestFiles.size(); i++) {
+                File f = r.largestFiles.get(i);
+                sb.append(i + 1).append(". ").append(f.getAbsolutePath())
+                        .append(" | ").append(StorageAnalyzer.humanSize(f.length())).append('\n');
+            }
+        }
+        sb.append("\n最大的文件夹（一级子目录）：\n");
+        if (r.largestDirectories == null || r.largestDirectories.isEmpty()) {
+            sb.append("（没有子文件夹）\n");
+        } else {
+            for (int i = 0; i < r.largestDirectories.size(); i++) {
+                StorageAnalyzer.DirSize d = r.largestDirectories.get(i);
+                sb.append(i + 1).append(". ").append(d.dir.getAbsolutePath())
+                        .append(" | ").append(StorageAnalyzer.humanSize(d.bytes))
+                        .append(" | ").append(d.fileCount).append(" 个文件\n");
+            }
+        }
+        sb.append("\n提示：本次只读扫描，未删除任何文件。想清理可先用 find_duplicate_files 找重复文件，");
+        sb.append("或请用户在文件页长按把文件「移入回收站」。");
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String findDuplicates(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        File dir = absolute.isEmpty() ? AlpineExec.externalRoot() : new File(absolute);
+        if (!dir.exists()) {
+            return "目录不存在：" + dir.getAbsolutePath();
+        }
+        if (!dir.isDirectory()) {
+            return "不是目录：" + dir.getAbsolutePath();
+        }
+        long minSize = args.optLong("min_size", 1024L);
+        if (minSize < 0) {
+            minSize = 0;
+        }
+        int maxGroups = args.optInt("max_groups", 20);
+        maxGroups = Math.max(1, Math.min(50, maxGroups));
+        DuplicateFinder.Result r = DuplicateFinder.find(dir, minSize, maxGroups, trashRoot(), null);
+        if (r == null) {
+            return "无法读取该目录：" + dir.getAbsolutePath();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("扫描目录：").append(dir.getAbsolutePath()).append('\n');
+        sb.append("过滤：只考虑 ≥ ").append(StorageAnalyzer.humanSize(minSize))
+                .append(" 的非空文件；已检查 ").append(r.scannedFiles).append(" 个文件，实际校验 ")
+                .append(r.hashedFiles).append(" 个候选。\n");
+        if (r.truncated) {
+            sb.append("注意：文件很多，扫描达到上限（3 万个文件 / 25 秒），结果可能不完整。\n");
+        }
+        if (r.totalGroups <= 0) {
+            sb.append("没有发现内容相同的重复文件。\n");
+            if (minSize > 0) {
+                sb.append("提示：默认忽略小于 1KB 的文件；如需检查小文件可传 min_size=0。\n");
+            }
+            return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+        }
+        sb.append("共找到 ").append(r.totalGroups).append(" 组重复文件，理论上可释放 ")
+                .append(StorageAnalyzer.humanSize(r.duplicateBytes)).append("（只读扫描，未删除任何文件）。\n");
+        if (r.groups.size() < r.totalGroups) {
+            sb.append("下面只列出可释放空间最大的前 ").append(r.groups.size())
+                    .append(" 组；调大 max_groups 可看更多。\n");
+        }
+        for (int gi = 0; gi < r.groups.size(); gi++) {
+            DuplicateFinder.Group g = r.groups.get(gi);
+            sb.append("\n重复组 ").append(gi + 1).append("：每个 ").append(StorageAnalyzer.humanSize(g.size))
+                    .append(" · ").append(g.files.size()).append(" 个副本 · 可释放 ")
+                    .append(StorageAnalyzer.humanSize(g.wastedBytes())).append('\n');
+            for (File f : g.files) {
+                sb.append("  - ").append(f.getAbsolutePath()).append('\n');
+            }
+        }
+        sb.append("\n清理建议：先把上面的重复组给用户看并确认保留哪一份；确认后可用 trash_file 把多余的副本移入回收站")
+                .append("（可恢复、不是永久删除）。不要未经确认就删除。");
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String trashFile(JSONObject args) {
+        String absolute = resolvePath(args.optString("path", ""));
+        if (absolute.isEmpty()) {
+            return "缺少 path 参数。";
+        }
+        File source = new File(absolute);
+        if (!source.exists()) {
+            return "文件不存在：" + absolute;
+        }
+        try {
+            TrashManager.Item item = TrashManager.moveToTrash(source, trashRoot());
+            return "已移入回收站：" + item.name
+                    + "\n原位置：" + item.originalPath
+                    + "\n类型：" + (item.directory ? "文件夹" : "文件")
+                    + " · 大小：" + StorageAnalyzer.humanSize(item.size)
+                    + "\n回收站 id：" + item.id
+                    + "\n可在侧边栏「回收站」恢复 / 彻底删除，或调用 restore_trash（id=" + item.id + "）恢复。";
+        } catch (Exception e) {
+            return "移入回收站失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
+    private String listTrash(JSONObject args) {
+        List<TrashManager.Item> items = TrashManager.list(trashRoot());
+        if (items.isEmpty()) {
+            return "回收站是空的。";
+        }
+        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
+        StringBuilder sb = new StringBuilder();
+        sb.append("回收站（").append(items.size()).append(" 项）：\n");
+        for (TrashManager.Item item : items) {
+            sb.append("- id=").append(item.id).append(" | ").append(item.name)
+                    .append(" | ").append(item.directory ? "文件夹" : "文件")
+                    .append(" | ").append(StorageAnalyzer.humanSize(item.size))
+                    .append(" | 删除于 ").append(fmt.format(new Date(item.deletedAt))).append('\n');
+            sb.append("  原位置：").append(item.originalPath).append('\n');
+        }
+        sb.append("提示：restore_trash 可恢复；彻底删除请让用户在「回收站」页面手动操作。");
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String restoreTrash(JSONObject args) {
+        String id = args.optString("id", "").trim();
+        List<TrashManager.Item> items = TrashManager.list(trashRoot());
+        if (items.isEmpty()) {
+            return "回收站是空的，没有可恢复的项目。";
+        }
+        TrashManager.Item target = null;
+        if (id.isEmpty()) {
+            if (items.size() == 1) {
+                target = items.get(0);
+            } else {
+                StringBuilder ids = new StringBuilder();
+                for (TrashManager.Item item : items) {
+                    if (ids.length() > 0) {
+                        ids.append("、");
+                    }
+                    ids.append(item.id).append("（").append(item.name).append("）");
+                }
+                return "请提供 id 参数；当前回收站有 " + items.size() + " 项：" + ids;
+            }
+        } else {
+            for (TrashManager.Item item : items) {
+                if (id.equals(item.id)) {
+                    target = item;
+                    break;
+                }
+            }
+            if (target == null) {
+                return "找不到 id=" + id + " 的回收站项目；可先用 list_trash 查看现有 id。";
+            }
+        }
+        try {
+            File restored = TrashManager.restore(target);
+            return "已恢复：" + target.name + "\n恢复位置：" + restored.getAbsolutePath()
+                    + (restored.getAbsolutePath().equals(target.originalPath) ? "" : "\n（原位置已有同名文件，已自动改名，未覆盖现有文件）");
+        } catch (Exception e) {
+            return "恢复失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
+        }
     }
 
     // ==================== 应用相关工具 ====================
@@ -1259,6 +1594,15 @@ public final class WhaleTools {
                                      String key3, JSONObject value3) {
         JSONObject result = object(key1, value1, key2, value2);
         put(result, key3, value3);
+        return result;
+    }
+
+    private static JSONObject object(String key1, JSONObject value1,
+                                     String key2, JSONObject value2,
+                                     String key3, JSONObject value3,
+                                     String key4, JSONObject value4) {
+        JSONObject result = object(key1, value1, key2, value2, key3, value3);
+        put(result, key4, value4);
         return result;
     }
 

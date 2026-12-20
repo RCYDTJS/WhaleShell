@@ -13,8 +13,8 @@ android {
         // material 1.9.0 要求 minSdk >= 19，这里取 21
         minSdk 21
         targetSdk 28
-        versionCode 44
-        versionName "0.1.16.1"
+        versionCode 45
+        versionName "0.1.17.0"
     }
 
     buildTypes {
@@ -37,6 +37,8 @@ android {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // 仅单元测试：JVM 上验证 WhaleTools 的工具定义 JSON（Android 的 org.json 在 JVM 单测里是桩）
+    testImplementation 'org.json:json:20231013'
     implementation 'androidx.appcompat:appcompat:1.0.0'
     implementation 'androidx.drawerlayout:drawerlayout:1.2.0'
     implementation 'androidx.documentfile:documentfile:1.0.0'
