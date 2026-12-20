@@ -29,6 +29,9 @@
     <!-- 安装应用内下载的更新 APK -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
+    <!-- 0.1.18.0：AI / 已安装应用页发起「卸载应用」时，允许系统弹出卸载确认页（普通权限，不静默卸载） -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+
     <!-- 进程管理：读取最近使用过的其他应用（需用户在设置中授权） -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
 

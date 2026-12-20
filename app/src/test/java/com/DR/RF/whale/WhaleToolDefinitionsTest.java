@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * 工具定义的 JVM 检查（借助 testImplementation org.json，避免 Android 桩）：0.1.17.0 新增的 6 个工具
- * 都在 definitions 里，主智能体 23 个、子智能体 22 个（不含 run_subagent）。
+ * 与 0.1.18.0 新增的 11 个工具都在 definitions 里；主智能体 34 个、子智能体 33 个（不含 run_subagent）。
  */
 public class WhaleToolDefinitionsTest {
 
@@ -37,13 +37,17 @@ public class WhaleToolDefinitionsTest {
                 "set_wallpaper", "run_subagent",
                 WhaleTools.TOOL_GET_FILE_INFO, WhaleTools.TOOL_STORAGE_SUMMARY,
                 WhaleTools.TOOL_FIND_DUPLICATES, WhaleTools.TOOL_TRASH_FILE,
-                WhaleTools.TOOL_LIST_TRASH, WhaleTools.TOOL_RESTORE_TRASH
+                WhaleTools.TOOL_LIST_TRASH, WhaleTools.TOOL_RESTORE_TRASH,
+                // 0.1.18.0：压缩/解压、搜索、文本编辑、媒体、包管理、系统状态
+                "compress_files", "extract_archive", "search_files", "edit_file",
+                "process_image", "media_info", "get_app_info", "install_apk",
+                "uninstall_app", "open_app_settings", "system_status"
         };
         for (String name : required) {
             assertTrue("缺少工具：" + name, names.contains(name));
         }
-        assertEquals("主智能体工具总数", 23, tools.length());
-        assertEquals(23, names.size());
+        assertEquals("主智能体工具总数", 34, tools.length());
+        assertEquals(34, names.size());
     }
 
     @Test
@@ -51,10 +55,13 @@ public class WhaleToolDefinitionsTest {
         JSONArray tools = WhaleTools.definitions(false);
         Set<String> names = names(tools);
         assertFalse(names.contains("run_subagent"));
-        assertEquals(22, tools.length());
+        assertEquals(33, tools.length());
         assertTrue(names.contains("get_file_info"));
         assertTrue(names.contains("trash_file"));
         assertTrue(names.contains("restore_trash"));
+        assertTrue(names.contains("compress_files"));
+        assertTrue(names.contains("edit_file"));
+        assertTrue(names.contains("system_status"));
     }
 
     @Test
@@ -72,5 +79,66 @@ public class WhaleToolDefinitionsTest {
             }
         }
         throw new AssertionError("没有 list_dir 工具定义");
+    }
+
+    @Test
+    public void newToolsExposeExpectedSchemas() throws Exception {
+        JSONArray tools = WhaleTools.definitions(false);
+        for (int i = 0; i < tools.length(); i++) {
+            JSONObject fn = tools.getJSONObject(i).getJSONObject("function");
+            String name = fn.getString("name");
+            JSONObject params = fn.getJSONObject("parameters");
+            JSONObject props = params.getJSONObject("properties");
+            if ("edit_file".equals(name)) {
+                assertTrue(props.has("path"));
+                assertTrue(props.has("operation"));
+                assertTrue(props.has("old_text"));
+                assertTrue(props.has("new_text"));
+                assertTrue(props.has("content"));
+                assertTrue(props.has("line"));
+                assertTrue(props.has("start_line"));
+                assertTrue(props.has("end_line"));
+                assertTrue(props.has("replace_all"));
+                assertTrue(props.has("backup"));
+                assertEquals(2, params.getJSONArray("required").length());
+            } else if ("search_files".equals(name)) {
+                assertTrue(props.has("path"));
+                assertTrue(props.has("name"));
+                assertTrue(props.has("content"));
+                assertTrue(props.has("min_size"));
+                assertTrue(props.has("max_size"));
+                assertTrue(props.has("modified_after"));
+                assertTrue(props.has("modified_before"));
+                assertTrue(props.has("include_dirs"));
+                assertTrue(props.has("case_sensitive"));
+                assertTrue(props.has("max_results"));
+            } else if ("compress_files".equals(name)) {
+                assertTrue(props.has("source"));
+                assertTrue(props.has("output"));
+                assertTrue(props.has("format"));
+                assertTrue(props.has("overwrite"));
+            } else if ("extract_archive".equals(name)) {
+                assertTrue(props.has("archive"));
+                assertTrue(props.has("output_dir"));
+                assertTrue(props.has("overwrite"));
+            } else if ("process_image".equals(name)) {
+                assertTrue(props.has("path"));
+                assertTrue(props.has("output"));
+                assertTrue(props.has("format"));
+                assertTrue(props.has("quality"));
+                assertTrue(props.has("max_width"));
+                assertTrue(props.has("max_height"));
+                assertTrue(props.has("overwrite"));
+            } else if ("media_info".equals(name)) {
+                assertTrue(props.has("path"));
+            } else if ("get_app_info".equals(name)
+                    || "uninstall_app".equals(name) || "open_app_settings".equals(name)) {
+                assertTrue(props.has("package"));
+            } else if ("install_apk".equals(name)) {
+                assertTrue(props.has("path"));
+            } else if ("system_status".equals(name)) {
+                assertTrue(props.has("section"));
+            }
+        }
     }
 }

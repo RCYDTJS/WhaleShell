@@ -1,6 +1,9 @@
 package com.DR.RF.whale;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -272,7 +275,7 @@ public class WhaleActivity extends AppCompatActivity {
         conversationId = -1;
         history.clear();
         chatContainer.removeAllViews();
-        appendBubble("你好，我是 Whale 🐋（DeepSeek AI）。\n"
+        TextView welcome = appendBubble("你好，我是 Whale 🐋（DeepSeek AI）。\n"
                 + "点右上角「API Key」填入 DeepSeek API Key 即可开始。\n\n"
                 + "我已经接入了软件内置的 Alpine Linux 虚拟机：你可以让我\n"
                 + "• 执行命令（ls、grep、apk add、python3…）\n"
@@ -286,6 +289,7 @@ public class WhaleActivity extends AppCompatActivity {
                 + "鸿蒙/卓易通上 proot 不可用时，AI 会自动改用系统 Shell；"
                 + "也可以点下方状态栏手动选「仅系统 Shell」。\n"
                 + "右上角「Linux: 开/关」可以随时关闭这个能力。", false);
+        attachCopyActions(welcome);
         if (getApiKey().isEmpty()) {
             appendBubble("提示：API Key 可在 platform.deepseek.com 的 API Keys 页面申请，只保存在本机。", false);
         }
@@ -476,7 +480,7 @@ public class WhaleActivity extends AppCompatActivity {
                 List<DeepSeekClient.ToolCall> calls = decodeToolCalls(message.payload);
                 history.add(DeepSeekClient.Message.assistantToolCalls(message.content, calls));
                 if (message.content != null && !message.content.trim().isEmpty()) {
-                    appendBubble(message.content, false);
+                    attachCopyActions(appendBubble(message.content, false));
                 }
                 continue;
             }
@@ -494,7 +498,11 @@ public class WhaleActivity extends AppCompatActivity {
                             + (caption.trim().isEmpty() ? "" : "\n" + caption);
                 }
             }
-            appendBubble(display, user);
+            TextView restoredBubble = appendBubble(display, user);
+            if (!user && !display.trim().isEmpty()) {
+                // 普通 AI 回复（没有工具调用 payload）同样要有「复制全部 / 选择部分复制」。
+                attachCopyActions(restoredBubble);
+            }
             String modelContent = caption;
             if (user && attachment != null && attachment.savedBlock != null) {
                 modelContent = caption + (caption.trim().isEmpty() ? "" : "\n\n") + attachment.savedBlock;
@@ -959,9 +967,10 @@ public class WhaleActivity extends AppCompatActivity {
                         if (withTools) {
                             // 用过工具时，最终回答放到最下面，状态气泡移除
                             removeBubbleView(thinking);
-                            appendBubble(answer, false);
+                            attachCopyActions(appendBubble(answer, false));
                         } else {
                             thinking.setText(answer);
+                            attachCopyActions(thinking);
                         }
                         scrollToBottom();
                     }
@@ -1260,6 +1269,19 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("\n17) find_duplicate_files：按大小 + SHA-256 查找内容完全相同的重复文件（只读、不删除）。清理前先给用户看结果并确认保留哪份，再用 trash_file 把多余副本移入回收站。")
                     .append("\n18) trash_file / list_trash / restore_trash：移入 WhaleShell 回收站、列出回收站、恢复（可恢复，不是永久删除）。")
                     .append("\n19) list_dir 支持 sort_by（name/size/time/type）、order（asc/desc）、show_hidden（默认 true）。")
+                    .append("\n20) compress_files / extract_archive：把文件或整个文件夹压缩成 zip / tar.gz，或解压 zip / tar / tar.gz / tgz / tar.bz2 / gz。")
+                    .append("默认不覆盖已有文件；压缩包/解压目录位置要选清楚；解压前先确认目标位置（大包会占空间），rar / 7z 不支持。")
+                    .append("\n21) search_files：按文件名（包含或 * ? 通配）、文件内容（字面搜索，返回行号与片段）、大小、修改时间递归查找文件；只读。")
+                    .append("结果会注明是否因条数/扫描数/时间上限而截断；全盘搜索慢，尽量缩小 path；找到多个同名文件先核对路径再操作。")
+                    .append("\n22) edit_file：文本精细编辑——replace 局部替换、append 末尾追加、insert_lines 按行插入、replace_lines 替换连续行、delete_lines 删除连续行。")
+                    .append("修改前先 read_file 看清内容与行号；old_text 按字面匹配、要带足上下文，或明确 replace_all=true；默认自动备份原文件为 .whale.bak；")
+                    .append("不要用 shell 的 sed/重定向去改用户重要文本，优先用 edit_file；需要整篇重写才用 write_file。")
+                    .append("\n23) process_image / media_info：process_image 压缩、缩放、转换图片格式（输出 jpeg / png / webp，可设质量与最大宽高，保持比例不放大，自动按 EXIF 摆正、不保留 EXIF）；")
+                    .append("media_info 读取图片/音频/视频信息（尺寸、时长、码率、分辨率、采样率、声道、标题/艺术家等）。处理/覆盖原图前先向用户确认，默认不要原地覆盖（overwrite 只在用户同意时用 true）。")
+                    .append("\n24) get_app_info：查看某个应用的版本、UID、安装/更新时间、APK 路径与大小、权限（申请/已授予）、系统允许时统计的占用；先用 list_installed_apps 找准确包名。")
+                    .append("\n25) install_apk / uninstall_app / open_app_settings：安装 APK 或卸载应用都会打开系统确认页，需要用户手动确认，你不能也不得绕过；")
+                    .append("卸载会删应用数据，属于危险操作，执行前必须确认应用名和包名；不能卸载 WhaleShell 自身。open_app_settings 只是打开系统应用信息页。")
+                    .append("\n26) system_status：查询电池、内存、存储（总量/可用/使用率/各卷）、网络（Wi-Fi/移动数据/以太网/未连接、IP、DNS、是否已验证联网/计费）与设备基础信息；只读，不读取 SSID/MAC/IMEI。")
                     .append("\n附件：用户可以通过输入框左侧的按钮直接发来图片或任意文件，也可以从文件页长按选「发送给 AI」、")
                     .append("或在其它 App 里用 WhaleShell 打开/分享文件。附件会以「[附件]」开头内联在用户消息里，")
                     .append("包含文件的绝对路径、大小和内容：图片会自动用支持视觉的 deepseek-flash 模型，你可以直接看图；")
@@ -1268,6 +1290,8 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("历史里最多重新附带最近 3 张图片；更早的图片只有文件名和文字描述。")
                     .append("\n规则：需要执行命令或查看/修改文件时，直接调用工具，不要只说“我做不到”，也不要编造命令输出；")
                     .append("修改或删除用户的重要文件前，先用一句话说明目的；不要操作系统关键目录和无关应用的数据。")
+                    .append("压缩、解压、转换图片、安装、卸载前先确认对象与目标路径；默认不覆盖已有文件，只有用户明确同意时才传 overwrite=true。")
+                    .append("工具报错（权限不足、格式不支持、上限截断等）要如实告诉用户，不要假装成功；操作完成后再用工具结果核对。")
                     .append("如果用户说「继续」，先查看上面的工具执行记录，从上次中断处接着做，")
                     .append("不要重复已经成功的命令/调用；同一个调用失败两次就换方法，不要原地重试。")
                     .append("在鸿蒙 NEXT / 卓易通等兼容层上 proot 可能不可用，工具会自动回退系统 Shell，")
@@ -1285,6 +1309,217 @@ public class WhaleActivity extends AppCompatActivity {
 
     private TextView appendBubble(String text, boolean user) {
         return appendBubble(text, user, false);
+    }
+
+    // ==================== AI 回复复制（0.1.18.0） ====================
+
+    /**
+     * 给一条 AI 回复气泡挂上复制入口：
+     * - 气泡下方两个小胶囊：「复制全部」「选择部分复制」；
+     * - 长按气泡本身也会弹出同样的两个选项。
+     */
+    private void attachCopyActions(final TextView bubble) {
+        if (bubble == null) {
+            return;
+        }
+        bubble.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showReplyCopyMenu(bubble);
+                return true;
+            }
+        });
+        TextView copyAll = createReplyActionButton("复制全部", "复制这条 AI 回复的全部文字");
+        TextView selectPart = createReplyActionButton("选择部分复制", "选择这条 AI 回复的一部分文字复制");
+        copyAll.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                copyWholeReply(bubble);
+            }
+        });
+        selectPart.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSelectCopyDialog(bubble);
+            }
+        });
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        first.rightMargin = dp(8);
+        actions.addView(copyAll, first);
+        actions.addView(selectPart, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowLp.leftMargin = dp(38); // 与气泡文字左缘对齐（头像 30dp + 8dp 间距）
+        rowLp.topMargin = dp(3);
+        rowLp.bottomMargin = dp(2);
+        chatContainer.addView(actions, rowLp);
+    }
+
+    private TextView createReplyActionButton(String label, String description) {
+        TextView button = new TextView(this);
+        button.setText(label);
+        button.setContentDescription(description);
+        button.setTextSize(12);
+        button.setTextColor(ContextCompat.getColor(this, R.color.app_accent));
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(12), dp(6), dp(12), dp(6));
+        button.setBackgroundResource(R.drawable.bg_reply_copy_action);
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setMinHeight(dp(32));
+        return button;
+    }
+
+    private static String replyTextOf(TextView bubble) {
+        if (bubble == null || bubble.getText() == null) {
+            return "";
+        }
+        return bubble.getText().toString();
+    }
+
+    private void copyWholeReply(TextView bubble) {
+        String text = replyTextOf(bubble);
+        if (text.trim().isEmpty()) {
+            Toast.makeText(this, "这条回复没有可复制的文字", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        copyToClipboard(text, true);
+    }
+
+    /** 长按 AI 气泡：弹出「复制全部 / 选择部分复制」 */
+    private void showReplyCopyMenu(final TextView bubble) {
+        final String text = replyTextOf(bubble);
+        if (text.trim().isEmpty()) {
+            Toast.makeText(this, "这条回复没有可复制的文字", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("复制 AI 回复")
+                .setItems(new String[]{"复制全部", "选择部分复制"}, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            copyWholeReply(bubble);
+                        } else {
+                            showSelectCopyDialog(bubble);
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /**
+     * 「选择部分复制」：弹出一个可滚动、可原生选字的对话框。
+     * 用户长按文字并拖动两端手柄选择范围，再点「复制选中」。
+     */
+    private void showSelectCopyDialog(final TextView sourceBubble) {
+        final String full = replyTextOf(sourceBubble);
+        if (full.trim().isEmpty()) {
+            Toast.makeText(this, "这条回复没有可复制的文字", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(6), dp(20), dp(2));
+
+        TextView hint = new TextView(this);
+        hint.setText("长按下面的文字，拖动两端手柄选中要复制的部分，再点「复制选中」。\n也可以直接用系统弹出的「复制」菜单。");
+        hint.setTextSize(12);
+        hint.setLineSpacing(dp(2), 1.12f);
+        hint.setTextColor(ContextCompat.getColor(this, R.color.app_text_secondary));
+        box.addView(hint, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        final TextView selectable = new TextView(this);
+        selectable.setTextSize(15);
+        selectable.setLineSpacing(dp(4), 1.15f);
+        selectable.setTextColor(ContextCompat.getColor(this, R.color.app_text_primary));
+        selectable.setPadding(dp(2), dp(10), dp(2), dp(10));
+        selectable.setTextIsSelectable(true);
+        selectable.setFocusable(true);
+        selectable.setFocusableInTouchMode(true);
+        selectable.setText(full);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(selectable, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        // 固定一个可滚动高度，长回复不会把按钮挤出屏幕；小回复下方留一点空白可接受。
+        int dialogTextHeight = Math.max(dp(120),
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.50f));
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dialogTextHeight);
+        scrollLp.topMargin = dp(4);
+        box.addView(scroll, scrollLp);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("选择部分复制")
+                .setView(box)
+                .setPositiveButton("复制选中", null)
+                .setNeutralButton("复制全部", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                int start = selectable.getSelectionStart();
+                                int end = selectable.getSelectionEnd();
+                                String selected = ReplyCopy.selectedSlice(full, start, end);
+                                if (selected == null || selected.trim().isEmpty()) {
+                                    Toast.makeText(WhaleActivity.this,
+                                            "请先长按文字并拖动两端手柄选择要复制的部分",
+                                            Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                copyToClipboard(selected, false);
+                                dialog.dismiss();
+                            }
+                        });
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                copyToClipboard(full, true);
+                                dialog.dismiss();
+                            }
+                        });
+            }
+        });
+        dialog.show();
+    }
+
+    /** 写入系统剪贴板；wholeReply 只影响剪贴板浮层上的标签文字 */
+    private void copyToClipboard(String text, boolean wholeReply) {
+        if (text == null || text.isEmpty()) {
+            Toast.makeText(this, "没有可复制的文字", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (manager == null) {
+                Toast.makeText(this, "系统剪贴板不可用", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            manager.setPrimaryClip(ClipData.newPlainText(ReplyCopy.clipLabel(text, wholeReply), text));
+            Toast.makeText(this,
+                    (wholeReply ? "已复制全部回复" : "已复制选中内容")
+                            + "（" + text.length() + " 字）",
+                    Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "复制失败：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
     }
 
     private TextView appendBubble(String text, boolean user, boolean monospace) {

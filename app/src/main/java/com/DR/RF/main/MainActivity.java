@@ -2275,15 +2275,14 @@ private void loadDirectory(File dir) {
 
     // ===================== SAF 授权方法 =====================
 
-    /** 打开 Android/data（β：通过 SAF 零宽字符授权访问） */
+    /**
+     * 打开 Android/data（β：通过 SAF 零宽字符授权访问）。
+     *
+     * <p>不再因为 pref 为空就直接 Toast 返回：统一启动 SafBrowserActivity，由它依次尝试
+     * 已保存的 β 授权与系统仍为 WhaleShell 保留的旧 SAF 授权；都没有时会给出
+     * 「重新用零宽 β 授权 / 查看旧授权列表」的可操作引导。</p>
+     */
     private void openAndroidData() {
-        String uri = getSharedPreferences("settings", MODE_PRIVATE)
-                .getString(SafBrowserActivity.PREF_TREE_URI, null);
-        if (uri == null || uri.isEmpty()) {
-            Toast.makeText(this, "请先在「设置」里授权 Android/data（零宽字符 β）", Toast.LENGTH_LONG).show();
-            startActivity(new Intent(this, SettingsActivity.class));
-            return;
-        }
         startActivity(new Intent(this, SafBrowserActivity.class));
     }
 

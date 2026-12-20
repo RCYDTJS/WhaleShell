@@ -94,6 +94,26 @@
         android:textColor="@color/app_text_secondary"
         android:textSize="11sp" />
 
+    <!-- 只读旧授权提示：仅 EXTRA_READ_ONLY=true 时显示（默认 gone，不影响原有编辑流程） -->
+    <TextView
+        android:id="@+id/editor_readonly_notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_card_flat"
+        android:fontFamily="sans-serif"
+        android:lineSpacingExtra="2dp"
+        android:paddingStart="14dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="9dp"
+        android:text="只读旧授权：当前授权没有写权限，不能保存修改。可查看文本，长按选择并复制。"
+        android:textColor="@color/app_text_secondary"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
     <ScrollView
         android:id="@+id/editor_scroll"
         android:layout_width="match_parent"

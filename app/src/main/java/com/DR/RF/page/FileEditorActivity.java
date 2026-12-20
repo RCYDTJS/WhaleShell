@@ -45,6 +45,11 @@ public class FileEditorActivity extends AppCompatActivity {
     public static final String EXTRA_PATH = "extra_path";
     public static final String EXTRA_URI = "extra_uri";
     public static final String EXTRA_IS_NEW = "extra_is_new";
+    /**
+     * 只读模式：旧 SAF 授权没有写权限时由 SafBrowserActivity 传入。
+     * 只读时隐藏保存按钮、禁止编辑（仍可长按选择/复制文本），保留未传该 extra 时的原有可编辑行为。
+     */
+    public static final String EXTRA_READ_ONLY = "extra_read_only";
 
     private EditText editor;
     private TextView titleView;
@@ -61,13 +66,17 @@ public class FileEditorActivity extends AppCompatActivity {
     private boolean dirty = false;
     private boolean loading = true;
     private boolean isNew = false;
+    private boolean readOnly = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_file_editor);
+        readOnly = getIntent().getBooleanExtra(EXTRA_READ_ONLY, false);
+        // 只读模式不需要也不应弹出软键盘；普通编辑保持原有「进入即弹键盘」行为。
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+                | (readOnly ? WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+                : WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE));
 
         editor = findViewById(R.id.editor_text);
         titleView = findViewById(R.id.editor_title);
@@ -82,8 +91,9 @@ public class FileEditorActivity extends AppCompatActivity {
         if (uriString != null && !uriString.trim().isEmpty()) {
             documentUri = Uri.parse(uriString);
             document = DocumentFile.fromSingleUri(this, documentUri);
-            titleView.setText(document != null && document.getName() != null
-                    ? document.getName() : "编辑文件");
+            String docTitle = document != null && document.getName() != null
+                    ? document.getName() : "编辑文件";
+            titleView.setText(readOnly ? docTitle + "（只读）" : docTitle);
             pathView.setText(documentUri.toString());
             isNew = false;
         } else if (path != null && !path.trim().isEmpty()) {
@@ -109,6 +119,27 @@ public class FileEditorActivity extends AppCompatActivity {
             }
         });
 
+        if (readOnly) {
+            // 只读旧授权：隐藏保存按钮、去掉输入能力，但保留文本可选择/复制。
+            findViewById(R.id.btn_editor_save).setVisibility(View.GONE);
+            TextView readOnlyNotice = findViewById(R.id.editor_readonly_notice);
+            if (readOnlyNotice != null) {
+                readOnlyNotice.setVisibility(View.VISIBLE);
+            }
+            // 先去掉 KeyListener 禁止编辑，再开启「文本可选择」：
+            // setTextIsSelectable(true) 会重新打开 focusable/clickable/longClickable 并设置选择用
+            // MovementMethod，但不会重新装上 KeyListener，因此仍不可编辑、可长按选择复制。
+            editor.setKeyListener(null);
+            editor.setTextIsSelectable(true);
+            editor.setCursorVisible(false);
+            editor.setShowSoftInputOnFocus(false);
+        } else {
+            TextView readOnlyNotice = findViewById(R.id.editor_readonly_notice);
+            if (readOnlyNotice != null) {
+                readOnlyNotice.setVisibility(View.GONE);
+            }
+        }
+
         editor.setTypeface(Typeface.MONOSPACE);
         editor.addTextChangedListener(new TextWatcher() {
             @Override
@@ -121,7 +152,7 @@ public class FileEditorActivity extends AppCompatActivity {
 
             @Override
             public void afterTextChanged(Editable s) {
-                if (loading) {
+                if (loading || readOnly) {
                     return;
                 }
                 dirty = true;
@@ -235,7 +266,9 @@ public class FileEditorActivity extends AppCompatActivity {
                 charset = content.charset;
                 encodingView.setText(charset.name());
                 editor.setText(content.text);
-                editor.setSelection(0);
+                if (!readOnly) {
+                    editor.setSelection(0);
+                }
                 loading = false;
                 dirty = false;
                 updateStatus();
@@ -248,14 +281,22 @@ public class FileEditorActivity extends AppCompatActivity {
     }
 
     private void updateStatus() {
-        String text = "编码 " + charset.name() + " · " + editor.getText().length() + " 字符"
-                + (dirty ? " · 未保存" : " · 已保存");
+        String text = "编码 " + charset.name() + " · " + editor.getText().length() + " 字符";
+        if (readOnly) {
+            text += " · 只读（当前授权没有写权限，不能保存）";
+        } else {
+            text += dirty ? " · 未保存" : " · 已保存";
+        }
         statusView.setText(text);
     }
 
     // ==================== 保存 ====================
 
     private void save() {
+        if (readOnly) {
+            Toast.makeText(this, "当前为只读授权，不能保存修改", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (loading) {
             return;
         }
@@ -277,6 +318,9 @@ public class FileEditorActivity extends AppCompatActivity {
     }
 
     private void doSave() {
+        if (readOnly) {
+            return;
+        }
         final String text = editor.getText().toString();
         statusView.setText("正在保存…");
         io.execute(new Runnable() {
@@ -318,6 +362,10 @@ public class FileEditorActivity extends AppCompatActivity {
     }
 
     private long writeText(String text) throws IOException {
+        // 双保险：只读模式下即使有其它入口调用到这里也绝不写入。
+        if (readOnly) {
+            throw new IOException("当前授权为只读，不能保存修改");
+        }
         Charset target = charset == null ? StandardCharsets.UTF_8 : charset;
         byte[] bytes = text.getBytes(target);
         if (documentUri != null) {
@@ -337,7 +385,7 @@ public class FileEditorActivity extends AppCompatActivity {
     }
 
     private void handleBack() {
-        if (!dirty) {
+        if (readOnly || !dirty) {
             finish();
             return;
         }
@@ -362,6 +410,11 @@ public class FileEditorActivity extends AppCompatActivity {
     }
 
     private void saveAndFinish() {
+        if (readOnly) {
+            dirty = false;
+            finish();
+            return;
+        }
         final String text = editor.getText().toString();
         statusView.setText("正在保存…");
         io.execute(new Runnable() {

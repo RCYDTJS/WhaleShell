@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.17.0（versionCode 45）**
+> 当前版本：**0.1.18.0（versionCode 46）**
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 > 用户手册：**[使用教程.md](使用教程.md)**（从安装到每个功能的完整操作步骤）
 
@@ -39,7 +39,10 @@ WhaleShell Managet（原名 DR File Managet）是一款基于 Android Studio 开
 0.1.16.0 新增「点击路径输入路径访问文件夹」与「多线程文件下载（可保存到指定文件夹、后台继续、可取消）」；
 0.1.16.1 修复 0.1.16.0 在 Android/data 等受限目录里「点文件夹进不去、进得去出不来」的导航 bug；
 0.1.17.0 新增 **文件排序 / 隐藏文件、文件详情与 SHA-256、回收站、重复文件查找、存储空间分析** 五个功能，
-AI 工具从 17 个增加到 23 个。
+AI 工具从 17 个增加到 23 个；
+0.1.18.0 新增 **旧 SAF 授权回退（MT 管理器式，只读取 WhaleShell 自己仍被系统保留的旧授权）**、
+**AI 回复复制（复制全部 / 选择部分复制）**，AI 工具从 23 个增加到 **34 个**（主智能体 34、子智能体 33），
+新增压缩 / 解压、文件搜索、文本精细编辑、媒体处理、包管理与系统状态等 11 个工具。
 
 > 完整的功能清单（用户视角）见 **[功能总结.md](功能总结.md)**；
 > 从安装到每个功能的操作步骤见 **[使用教程.md](使用教程.md)**。
@@ -132,8 +135,19 @@ AI 工具从 17 个增加到 23 个。
   保存时沿用原编码；超过 2MB 或二进制文件不直接进编辑器（显示文件信息）；
 - **新建文件 / 新建文件夹**：工具栏右上角菜单；
 - **重命名 / 删除**：长按文件（目录可递归删除），保护中的文件会有额外提示；
+- **旧 SAF 授权（0.1.18.0，MT 管理器式）**：设置 →「实验性功能」新增「旧授权（Android/data）」一行（在零宽字符 β 之后），
+  进入设置会自动后台扫描，显示「发现 N 个旧授权 · 可用 M 个（可读写 K 个）」；点击弹出自定义列表
+  （路径、只读 / 可读写、提供方、是否可用），点可用项用 SAF 浏览页打开。文件页 `⋮` →「Android/data（β）」
+  不再只看已保存的授权，而是由 SAF 浏览页按「显式传入 → 已保存的 `saf_data_tree_uri` → 自动扫描旧授权」寻找：
+  优先 `Android/data`、`Android/obb` 及子目录，其次其它 `externalstorage` 树（同一路径去重，优先可读写 / 较新）；
+  都没有时弹「没有可用的 SAF 授权」引导（重新授权零宽 β / 查看旧授权列表 / 关闭）。
+  **只能读取系统仍为 WhaleShell 自己保留的持久化 SAF 树授权，不能读取或借用 MT 管理器等其它 App 的授权**；
+  新装且没有旧授权的用户无法靠它访问 `Android/data`；卸载 / 清除应用数据 / 授权被撤销后没有旧授权可恢复；
+  只读授权下文本只能查看、不能保存（详见注意事项 15）；
 - **Android/data（β）**：设置里通过系统文件选择器的「零宽字符路径」授权后，
   可在 App 内浏览 `/sdcard/Android/data` 并编辑其中的文本文件（Android 11+ 普通 File API 无法访问）；
+  0.1.18.0 起保存的授权丢失 / 失效时会自动回退到 WhaleShell 自己的旧授权，仍找不到则给出可操作引导；
+  **Android 16（API 37）上 β 的新授权选择器已无法选中 `Android/data`**（详见注意事项 5、15）；
 - **已安装应用**：侧边栏「已安装应用」查看应用名/包名/版本，支持搜索、点击启动、
   长按查看应用信息或卸载；鸿蒙 / 卓易通上 PackageManager 枚举受限时自动回退 `pm` 命令；
 - **深色模式**：设置页可切换「跟随系统 / 浅色 / 深色」，主要页面、对话框、气泡都适配；
@@ -185,8 +199,18 @@ AI 工具从 17 个增加到 23 个。
 - **子智能体**：遇到「整理这个目录」「批量分析这几个文件」这类相对独立的任务，AI 可以调用
   `run_subagent` 派一个子智能体去做。子智能体有自己的上下文、能自己调用文件和命令工具，
   最后只把结论交回来，不会把大量中间输出塞进主对话；一次提问最多 2 个、不能再嵌套，且有 3 分钟上限；
+  **子智能体可用 33 个工具**（与主智能体相同的工具集，但不含 `run_subagent`）；
 - **对话持久化**：会话保存在 SQLite，重开 App 自动恢复最近对话；顶部「对话」可查看近期会话列表
   （保留 30 天，超过 30 天自动清理），支持切换、新建、长按删除；
+- **AI 回复复制（0.1.18.0）**：每条 AI 回复（含欢迎语、历史记录里的回复、最终回答）下方都有两个小胶囊
+  **「复制全部」**、**「选择部分复制」**；长按 AI 气泡还会弹出「复制 AI 回复」菜单（复制全部 / 选择部分复制 / 取消）。
+  - **复制全部**：写入系统剪贴板，Toast「已复制全部回复（N 字）」；
+  - **选择部分复制**：弹出可滚动的「选择部分复制」对话框，正文是原生可选文本——先长按文字自动选中词并出现
+    手柄 / 系统菜单，拖动两端手柄调整选区，再点底部「复制选中」→ Toast「已复制选中内容（N 字）」；
+    也可以直接用系统弹出的「复制」菜单；没选就点会提示「请先长按文字并拖动两端手柄选择要复制的部分」；
+    对话框里也有「复制全部」「取消」，选区为空 / 起止颠倒 / 越界都有保护；
+  - 只有 AI 回复有复制按钮，**用户消息、工具执行记录（等宽小卡）不添加**；手动取消 / 关闭对话框不改聊天内容；
+    仅写入系统剪贴板，不涉及 API Key，不提供「导出为文件 / 分享」；
 - **工具执行记录也会保存**：assistant 的 tool_calls 和工具结果一并入库，用户回复「继续」时
   AI 能看到上次已经做过什么，不会重复踩同一个坑；单轮最多 12 轮工具调用，检测到重复调用会停下来并汇总进度；
 - **工具调用（Tool Calls）**：AI 会自己判断何时调用工具，而不是凭空回答：
@@ -201,11 +225,49 @@ AI 工具从 17 个增加到 23 个。
     `image_info`（单张图片的格式、分辨率、宽高比、大小）、`copy_file` / `move_file` / `rename_file`
     （复制、移动、重命名，整理相册用）、`set_wallpaper`（把图片设为桌面壁纸）；
   - `run_subagent`：把独立小任务交给子智能体，返回它的结论（见上）；
+  - **0.1.18.0 新增 11 个工具（共 34 个；子智能体 33 个）**：
+    - `compress_files` / `extract_archive`：把文件或文件夹压缩成 zip / tar.gz（`tgz` 亦可），
+      以及解压 zip / tar / tar.gz / tgz / tar.bz2 / tbz2 / 单文件 gz；压缩默认输出到源同目录
+      `<源名>.zip` / `.tar.gz` 并自动避让同名（如 `<源名> (1).zip`），`overwrite=true` 才覆盖（先备份旧包，
+      成功后才丢弃旧版本）；解压默认到压缩包同目录去扩展名的同名新目录，已存在文件默认跳过不覆盖；
+      内置 Zip Slip 路径穿越防护、跳过符号链接 / 特殊条目，条目上限 20 万、总写出 8GiB，目标须在手机存储或
+      App home 子目录内；**rar / 7z 不支持**（明确报错）；压缩 / 解压需要 Android 8.0+；
+    - `search_files`：按文件名（包含或 `*` / `?` 通配，忽略大小写除非 `case_sensitive`）、内容（字面文本，
+      自动识别 UTF-8 / UTF-16 / GB18030，返回行号 + 片段）、大小、修改时间递归搜索；只读，默认最多 50 条
+      （1–200）、3 万文件、20 秒（1–60 秒），自动跳过无权限目录、符号链接 / junction 与回收站，
+      内容搜索单文件 >1MB 跳过、总量 64MB，达到上限会注明截断 / 超时 / 不完整；
+    - `edit_file`：文本精细编辑——`replace`（字面替换，非正则）、`append`、`insert_lines`、`replace_lines`、
+      `delete_lines`；保留原编码（UTF-8 / UTF-8 BOM / UTF-16LE / BE BOM / GB18030）与换行风格，
+      默认备份为 `<原名>.whale.bak`（覆盖上一次备份，`backup=false` 不动旧备份），先写临时文件再替换、失败回滚；
+      二进制 / 超过 2MB / 结果超过 2MB 拒绝，单次新文本 ≤1MB 字符；
+    - `process_image` / `media_info`：图片压缩、缩放、格式转换（`jpeg` / `png` / `webp`，质量 1–100、最大宽高，
+      等比不放大，按 EXIF 1–8 方向摆正，重新编码不保留 EXIF 等元数据，JPEG 透明处铺白、PNG 无损，
+      默认 `_compressed` 命名并自动避让，原地替换需 `overwrite=true`）与图片 / 音频 / 视频信息读取
+      （格式、尺寸、大小、时长、分辨率、码率、采样率、声道、标题 / 艺术家 / 专辑、编码轨道等）；
+    - `get_app_info` / `install_apk` / `uninstall_app` / `open_app_settings`：应用详情（标签、版本、UID、
+      安装来源、APK 路径与大小、声明 / 已授予权限、系统允许时的占用统计；PM 受限时用 `pm path` + APK 解析回退）；
+      调起系统安装确认页（不静默安装，先校验 APK、暂存到 cache，未授予「安装未知应用」时先打开授权页并提示重试，
+      优先选定系统安装器）；调起系统卸载确认页（不能卸载 WhaleShell 自身，系统应用可能无法卸载，需用户手动确认）；
+      打开系统「应用信息」页（仅导航）；
+    - `system_status`：只读查询电池 / 内存 / 存储 / 网络 / 设备状态（`section=all` 默认，或 `battery` / `memory` /
+      `storage` / `network` / `device`，可逗号分隔）；不读取 SSID / MAC / IMEI，部分字段设备不提供时会省略并注明；
+  - 系统提示词新增第 20–26 条与安全规则：压缩 / 解压、转换图片、安装 / 卸载前先确认对象与目标路径；
+    默认不覆盖已有文件，只有用户明确同意才传 `overwrite=true`；修改文本前先 `read_file`，
+    优先用 `edit_file` 而不是 `sed` / 重定向，整篇重写才用 `write_file`；安装 / 卸载必须由用户在系统确认页
+    手动确认，不能绕过；工具报错、上限截断要如实告诉用户；安装 / 卸载前先确认应用名与包名，卸载前必须确认；
+    未新增 rar / 7z 压缩解压、OCR / 人脸、PDF 文本抽取、批量图片处理、视频转码 / 截帧、APK 签名校验 /
+    拆分 APK 安装、下载文件等能力（详见注意事项 17、18）；
+  - **可以这样对 AI 说**：「把 `/sdcard/Download/search` 压成 zip」「解压 `/sdcard/Download/demo.tar.gz`」
+    「在 Download 里找内容包含 `needle` 的 txt」「把 alpha.txt 第 2 行的 old 改成 new」
+    「把这张图缩到 800 宽、转成 webp」「这个视频多长、什么分辨率」「看看 WhaleShell 自己的权限和占用」
+    「安装 `/sdcard/Download/whaletest.apk`」「卸载 `com.example.whaletest`」「手机还剩多少空间、电池温度多少」；
+    完整示例、参数与限制见 [使用教程.md](使用教程.md) 8.5；
 - 聊天界面会显示每次工具调用的命令与结果，过程透明；
 - 右上角「Linux: 开/关」可一键关闭 AI 的 Linux 权限（关闭后只保留普通聊天）；
 - **执行环境可切换**：点击顶部状态栏，在「自动（优先 Alpine）」和「仅系统 Shell（/system/bin/sh）」
   之间切换。鸿蒙 NEXT（卓易通）等 proot 不可用的环境建议选「仅系统 Shell」；
-- 系统提示词包含软件信息（包名、版本、Android/ABI）与工具使用规则，并要求修改重要文件前先说明。
+- 系统提示词包含软件信息（包名、版本、Android/ABI）与工具使用规则（0.1.18.0 新增第 20–26 条工具说明与安全规则），
+  并要求修改重要文件前先说明。
 
 > 首次让 AI 执行命令时，会自动解压 Alpine rootfs 并探测可用的 proot 配置（自动模式最多探测 2 个配置，
 > 约十几秒；鸿蒙容器上会较快回退系统 Shell），之后复用缓存，速度会快很多。
@@ -274,17 +336,19 @@ AI 工具从 17 个增加到 23 个。
   tar.bz2 / gz 的压缩与解压；该库使用 `java.nio.file`，因此压缩 / 解压功能需 **Android 8.0（API 26）及以上**，
   低于 8.0 时点「压缩…」/「解压到…」会在入口直接提示「当前系统版本过低」，`ArchiveManager` 另有
   `LinkageError` 兜底（不会崩溃）；
-- 单元测试：共 **24 个测试类、247 个用例**（0.1.14.0 新增 `ArchiveManagerTest` 35、`FileSearchEngineTest` 14、
-  `CommandCatalogTest` 24、`OpenWithHelperTest` 8；0.1.15.1 新增 `UpdateFallbackTest` 11；0.1.16.0 新增
-  `PathInputTest` 12、`DownloadUtilsTest` 18、`MultiThreadDownloaderTest` 10（本机 HTTP 服务实测分段并行、回退、
-  跳转+Cookie、503 重试、断线续传、取消、HTML 拒绝、404、同名不覆盖、chunked 等）；0.1.16.1 新增 `DirAccessTest` 10
-  （用真实 U+200B 零宽目录模拟 Android/data，覆盖点击子目录、零宽路径返回普通上级、跳过缺失/受限层、路径归一）；
-  0.1.17.0 新增 `FileSortTest` 6、`FileInspectorTest` 6、`TrashManagerTest` 10、`StorageAnalyzerTest` 14、
-  `DuplicateFinderTest` 17、`WhaleToolDefinitionsTest` 3（借助 `testImplementation org.json:json:20231013` 在 JVM 校验
-  AI 工具定义：主智能体 23 个 / 子智能体 22 个、`list_dir` 新增参数）；`org.json` 仅测试依赖，不进 APK；
-  其余 49 个为终端路径解析 /
-  命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令工具 / 文本编码等原有测试）。其中 `FileSearchEngineTest` 的 1 个符号链接成环用例
-  在无法创建符号链接的环境会自动跳过；数量与结果以实际运行和 `app/build/test-results/testDebugUnitTest/` 为准：
+- 单元测试：共 **31 个测试类、430 个用例，0 失败 0 错误，2 个跳过**（`FileSearchEngineTest` 与 `FileFinderTest`
+  各有 1 个符号链接用例，在无法创建符号链接的 Windows 上按预期 `Assume` 跳过；数量与结果以实际运行和
+  `app/build/test-results/testDebugUnitTest/` 为准）：
+  - 0.1.14.0–0.1.17.0 累计 24 类 / 247 用例：`ArchiveManagerTest` 35、`FileSearchEngineTest` 14、`CommandCatalogTest` 24、
+    `OpenWithHelperTest` 8、`UpdateFallbackTest` 11、`PathInputTest` 12、`DownloadUtilsTest` 18（本机 HTTP 服务实测分段并行、
+    回退、跳转+Cookie、503 重试、断线续传、取消、HTML 拒绝、404、同名不覆盖、chunked 等）、`MultiThreadDownloaderTest` 10、
+    `DirAccessTest` 10（用真实 U+200B 零宽目录模拟 Android/data）、`FileSortTest` 6、`FileInspectorTest` 6、
+    `TrashManagerTest` 10、`StorageAnalyzerTest` 14、`DuplicateFinderTest` 17、`WhaleToolDefinitionsTest` 3；
+    其余 49 个为终端路径解析 / 命令脚本 / proot 参数生成 / 危险命令识别 / AI 命令工具 / 文本编码等原有测试；
+  - 0.1.18.0 新增 7 个测试类 / 183 个用例：`ReplyCopyTest` 8、`SafLegacyGrantsTest` 25、`FileFinderTest` 28（1 跳过）、
+    `TextEditEngineTest` 37、`MediaSupportTest` 29、`AppToolsTest` 22、`SystemStatusSupportTest` 33；
+    `WhaleToolDefinitionsTest` 由 3 → 4（借助 `testImplementation org.json:json:20231013` 在 JVM 校验 AI 工具定义：
+    主智能体 34 个 / 子智能体 33 个、11 个新工具都在、新参数齐全）；`org.json` 仅测试依赖，不进 APK；
 
   ```bash
   ./gradlew :app:testDebugUnitTest
@@ -305,16 +369,19 @@ app/src/main/java/com/DR/RF/
 ├─ page/        DeepSeek 客户端、文件编辑器、文件搜索（FileSearchActivity）、
 │               设置、已安装应用、进程管理、检查更新、关于页、文件下载页（DownloadActivity）、
 │               回收站（TrashActivity）、重复文件查找（DuplicateFilesActivity）、
-│               存储空间分析（StorageAnalysisActivity）
+│               存储空间分析（StorageAnalysisActivity）、SAF 浏览 / 旧授权回退（SafBrowserActivity）
 ├─ download/    文件下载：MultiThreadDownloader（纯 Java 分段引擎）、DownloadUtils（文件名/格式化）、
 │               DownloadCenter（进程内状态中心）、DownloadService（前台服务/通知）
-├─ whale/       Whale 页面、AI 工具集、子智能体、附件、跨应用接收
+├─ whale/       Whale 页面、AI 工具集、子智能体、附件、跨应用接收、AI 回复复制（ReplyCopy）
 ├─ filelogic/   文件扫描与变化监控、文本编码工具；
 │               打开方式（OpenWithHelper）、压缩/解压（ArchiveManager）、
 │               文件搜索（FileSearchEngine）、输入路径解析（PathInput）、
 │               Android/data 目录兼容（DirAccess）、文件排序（FileSort）、
 │               文件详情 / SHA-256（FileInspector）、回收站（TrashManager / TrashRoots）、
-│               存储分析（StorageAnalyzer / ScanListener）、重复文件（DuplicateFinder）
+│               存储分析（StorageAnalyzer / ScanListener）、重复文件（DuplicateFinder）；
+│               0.1.18.0：旧授权解析（SafLegacyGrants）、文件查找（FileFinder）、
+│               文本精细编辑（TextEditEngine）、媒体与图片（MediaSupport / MediaTools）、
+│               应用管理（AppTools）、系统状态（SystemStatusSupport / SystemStatusTools）
 └─ terminal/    终端：AlpineRuntime / TerminalSession / AlpineExec
                 / TerminalActivity / TerminalDiagnostics / TerminalInputView
                 / DangerGuard / CommandCatalog / CommandLookupActivity
@@ -324,14 +391,139 @@ app/src/main/res/layout/  新增 activity_file_search、list_item_search_result�
                 dialog_folder_picker、list_item_folder_picker、activity_trash、
                 list_item_trash、activity_storage_analysis、item_storage_category、
                 item_storage_entry、activity_duplicate_files、item_dup_group、
-                item_dup_file、dialog_file_view 等
+                item_dup_file、dialog_file_view 等；0.1.18.0 新增 drawable/bg_reply_copy_action.xml，
+                并更新 activity_file_editor / activity_saf_browser / activity_settings 等布局
 app/src/main/assets/alpine/{arm64-v8a,x86_64}/rootfs.tar.gz
 app/src/main/jniLibs/{arm64-v8a,x86_64}/libproot.so 等
-app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工具与编码等单元测试
+app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工具与编码、旧授权、回复复制、文本编辑、媒体、应用工具、系统状态等单元测试（31 类 / 430 用例）
 使用教程.md / 功能总结.md / README.md / terminal-assets-notes.md
 ```
 
 ## 更新日志
+
+- **0.1.18.0**：MT 管理器式「旧 SAF 授权」回退、AI 回复复制、AI 工具 23 → 34（新增 11 个）：
+  - **旧 SAF 授权（Android/data）**：只读取系统 `ContentResolver.getPersistedUriPermissions()` 里 **WhaleShell 自己**
+    仍保留的持久化 SAF 树授权，**不能读取 / 借用 MT 管理器或其它 App 的授权**；只有 WhaleShell 以前成功申请过
+    `Android/data`（或 `Android/obb`、其它 `externalstorage` 目录）且系统仍保留时才可用；卸载 / 清除应用数据 /
+    用户或系统撤销后没有旧授权可恢复，**新装用户如果没有旧授权，不能靠这个功能凭空访问 `Android/data`**；
+    设置 →「实验性功能」新增「旧授权（Android/data）」行（位于零宽字符 β 之后），进入设置会自动后台扫描，显示
+    「发现 N 个旧授权 · 可用 M 个（可读写 K 个）」；点击弹出自定义列表（路径、只读 / 可读写、提供方、是否可用），
+    点可用项用 `SafBrowserActivity` 打开（`EXTRA_TREE_URI`）；没有旧授权时给说明与「重新授权（β）」；
+    主界面 `⋮` →「Android/data（β）」不再因 pref 为空就 Toast 返回，而是统一打开 SAF 浏览页，按
+    「显式传入的树授权 → SharedPreferences 里已保存的 `saf_data_tree_uri`（即使不在 persisted 列表也先试）→
+    自动扫描旧授权（优先 `Android/data`、`Android/obb` 及子目录，其次其它 `externalstorage` 树；同一路径去重，
+    优先可读写 / 较新）→ 无可用则弹『没有可用的 SAF 授权』引导（重新授权零宽 β / 查看旧授权列表 / 关闭）」；
+    只读授权以 `UriPermission.isWritePermission()` 判定（无 persisted 记录时退回 `DocumentFile.canWrite()`），
+    只读时文本文件以只读编辑器打开（隐藏保存按钮、禁止输入、可长按选择复制、提示「只读旧授权…不能保存」），
+    只写不可读会拒绝打开；标题 / 副标题 / 底部文案动态适配（Android/data 旧授权标题为 `Android/data`，其它旧目录
+    显示「SAF 目录浏览」；路径栏显示来源 / 权限 + 路径）；
+    **实测（Android 16 / API 37 模拟器）**：WhaleShell 原本没有 Android/data 的持久旧授权，只实测了自己保留的旧
+    Documents 树授权——移除 pref 中的 `saf_data_tree_uri` 后（persisted 授权仍在），从 `⋮` →「Android/data（β）」
+    打开，自动发现并打开了该旧授权，副标题 / 路径显示「旧授权（可读写） · /storage/emulated/0/Documents」；
+    模拟器上零宽 β 的新授权选择器停在 `Android/data`（列表为空、「USE THIS FOLDER」不可用），说明 **API 37 上 β
+    已无法新授权 Android/data**；**真正的 Android/data 旧授权本身未实测**（取决于系统是否为本应用保留过该授权）；
+    `SafLegacyGrants` + `SafLegacyGrantsTest` 25；
+  - **AI 回复复制**：每条 AI 回复（含欢迎语、历史记录里的回复、最终回答）下方两个小胶囊 **「复制全部」**、
+    **「选择部分复制」**；长按 AI 气泡弹出「复制 AI 回复」菜单（复制全部 / 选择部分复制 / 取消）；
+    复制全部 → 写入系统剪贴板，Toast「已复制全部回复（N 字）」；
+    选择部分复制 → 可滚动对话框「选择部分复制」，正文是原生可选文本：长按自动选中词并出现手柄 / 系统菜单，
+    拖动两端手柄调整选区，点底部「复制选中」→ Toast「已复制选中内容（N 字）」；没选就点会提示「请先长按文字并
+    拖动两端手柄选择要复制的部分」；对话框里也有「复制全部」「取消」并提示可用系统「复制」菜单；选区为空 /
+    起止颠倒 / 越界有保护；仅 AI 回复有复制按钮，**用户消息、工具执行记录（等宽小卡）不添加**；手动取消 / 关闭
+    不改聊天内容；不涉及 API Key；**没有提供「导出为文件 / 分享」**；`ReplyCopy` + `ReplyCopyTest` 8；
+  - **AI 工具 23 → 34（新增 11 个；主智能体 34 / 子智能体 33，子智能体不含 `run_subagent`）**：
+    - `compress_files`：`source`（文件或文件夹）、`output`（可选）、`format`（zip 默认 / tar.gz / tgz）、
+      `overwrite`（默认 false）；默认输出源同目录 `<源名>.zip` / `.tar.gz`，自动避让同名（如 `<源名> (1).zip`）；
+      返回压缩包路径 / 大小 / 文件数 / 目录数；`overwrite=true` 先备份旧包、成功后才丢弃旧版本（失败则恢复）；
+      `format=7z` 等明确报不支持；实测 search 目录 → zip（10 文件 4 目录，5.1 KB）、edit 目录 → tar.gz（12 文件，
+      842 B）、empty.txt 默认 → `empty.txt.zip`；`output` 已存在且未 overwrite 报错不覆盖；
+    - `extract_archive`：`archive`、`output_dir`（可选，默认同目录去扩展名的新目录、避让已有目录）、`overwrite`
+      （默认 false，已存在文件跳过不覆盖）；支持 zip / tar / tar.gz / tgz / tar.bz2 / tbz2 / 单文件 gz，
+      **不支持 rar / 7z**；内置 Zip Slip 路径穿越防护、跳过符号链接 / 特殊条目，条目上限 20 万、总写出 8GiB，
+      目标须在手机存储或 app home 子目录（不能直接解压到存储根目录）；实测 zip / tar.gz 解压文件数、中文文件名与
+      嵌套目录正确；压缩 / 解压需要 Android 8.0+（低版本返回提示）；
+    - `search_files`：`path`（默认 `~`）、`name`（包含或 `*` / `?` 通配，忽略大小写除非 `case_sensitive`）、
+      `content`（字面内容搜索，UTF-8 / UTF-16 / GB18030，返回行号 + 所在行片段）、`min_size` / `max_size`（字节含边界）、
+      `modified_after` / `modified_before`（`YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm`，本地时区，也可毫秒时间戳；
+      只写日期时 before 含当天全天）、`include_dirs`（默认 false）、`include_hidden`（默认 true）、
+      `case_sensitive`（默认 false）、`max_results`（默认 50，1–200）、`max_depth`（默认 32，1–64）、
+      `time_limit_seconds`（默认 20，1–60）；只读；跳过无权限目录、符号链接 / junction 与回收站；内容搜索单文件
+      >1MB 跳过、总量 64MB，最多检查 3 万文件，到上限会在结果里注明截断 / 超时 / 不完整；实测 search 目录
+      10 文件 5 目录，`content=needle` 命中 5 条（alpha.txt 第 2 行、BETA.TXT 第 1 行、old.txt、.hidden.txt、
+      leaf.log；跳过大文本 1 个、二进制 2 个），`*.txt` + 不含隐藏 5 条，大小 + 时间范围 6 条，时间边界按整天有效；
+      `include_dirs=true` 可把目录也列出（带内容条件时目录不匹配）；**只做字面文本搜索、不建索引**，
+      顺带支持了内容关键字（部分覆盖之前缺少的文件内容搜索）；
+    - `edit_file`：`path`、`operation` = `replace` / `append` / `insert_lines` / `replace_lines` / `delete_lines`；
+      参数 `old_text`、`new_text`、`occurrence`（默认 1）、`replace_all`（默认 false）、`content`、`line`
+      （插入到第 line 行前，1-based，总行数+1 为末尾）、`start_line` / `end_line`（1-based，包含两端）、
+      `ensure_newline`（append 默认 true）、`backup`（默认 true）；字面替换（不是正则、区分大小写；CRLF 文件的
+      `old_text` 多行要带真实 `\r\n`）；`old==new` 不改文件不建备份；保留原编码（UTF-8 / UTF-8 BOM / UTF-16LE /
+      BE BOM / GB18030）与换行风格（主导换行归一化新内容、不改其它行）；默认备份 `<原名>.whale.bak`（覆盖上一次
+      备份；`backup=false` 不动旧备份）；先写临时文件再替换、失败回滚；二进制 / 超过 2MB / 结果超过 2MB 拒绝，
+      单次新文本 ≤1MB 字符；行号越界报错并给出总行数；实测 replace 旧值 → 新值（备份内容为旧版本），append /
+      insert_lines / replace_lines / delete_lines 均成功，未找到 / 二进制拒绝且原文件不变，CRLF、UTF-8 BOM、
+      UTF-16LE BOM、GB18030 写回字节核对全部保留；工具描述提醒先 `read_file` 看内容再改；
+    - `process_image`：`path`、`output`（可选）、`format`（jpeg / jpg / png / webp，不填按 output 扩展名 / 源格式
+      推断，不支持时默认 jpeg）、`quality`（1–100，默认 85；png 忽略质量 = 100）、`max_width` / `max_height`
+      （上限，等比不放大，0=不限）、`overwrite`（默认 false）；支持平台可解码的 jpg / png / webp / bmp / gif（首帧）/
+      heic 等；按 EXIF 1–8 方向摆正（仅 JPEG，API 24+）；重编码不保留 EXIF 等元数据；JPEG 透明处铺白、
+      PNG / WebP 保 alpha、PNG 无损；默认 `_compressed` 命名并自动避让（-1 / -2…）；不覆盖已有文件，
+      原地替换需 `overwrite=true`（先临时文件、成功才替换）；防 OOM（先 inSampleSize，超大图提示调小 max 尺寸）；
+      实测 landscape.png 2400×1200 / 1.9MB → webp 800×400 / 30.5KB（质量 80，省 98%）；portrait.jpg 1600×1200 →
+      默认 `portrait_compressed.jpg` 800×600 / 89.6KB（质量 70，省 93%）；exif6.jpg → 摆正为 400×800
+      （原存储 800×400，红上蓝下，EXIF 已去除）；transparent.png → JPEG 透明处白底 (255,255,255)、输出无 EXIF；
+      输出存在且未 overwrite 报错；in-place `overwrite=true` 1600×1200 → 667×500 成功且无临时文件残留；
+    - `media_info`：`path`；只读；图片返回格式 / 尺寸 / 大小；音频 / 视频返回 MIME、时长、分辨率、码率、采样率、
+      声道、标题 / 艺术家 / 专辑、编码轨道信息（MediaMetadataRetriever + MediaExtractor）；实测 tone.wav →
+      「音频 · WAV · 00:02 · 1.4 Mbps · 44.1 kHz · 立体声 · 344.6 KB」（轨道 PCM）；1 帧静态录屏 demo.mp4 →
+      「视频 · MP4 · 480×854 · H.264」但时长显示 00:00（模拟器录屏只有 1 帧，不代表真实视频；真实长视频时长 / 码率
+      未在模拟器验证）；exif6.jpg →「图片 · JPEG · 800×400 · 5.8 KB」（图片尺寸是未按 EXIF 旋转的存储尺寸）；
+      txt 等不支持的文本给出清晰失败原因；
+    - `get_app_info`：`package`；输出标签、包名、versionName / Code、UID、系统 / 用户应用、启用、安装来源、
+      targetSdk / minSdk、首次安装 / 最近更新时间、APK 路径与大小、数据目录、权限（声明 / 已授予，最多展示约 40 条，
+      余量注明，完整列表字段保留）、占用统计（StorageStatsManager，系统允许时三个方向）；PM 受限时 `pm path` +
+    APK 解析回退；找不到 / 非法包名明确失败；实测 WhaleShell 自身（最终 0.1.18.0 安装包）：APK 约 17.0 MiB、
+    权限声明 20 已授予 17（未授予 MANAGE_EXTERNAL_STORAGE / PACKAGE_USAGE_STATS / REQUEST_INSTALL_PACKAGES 等）、
+    占用统计能正常返回应用 / 数据 / 缓存三项（具体数值随聊天记录、缓存与测试安装变化，不复述固定值）；
+    测试 APK：标签 / 版本 1.0(1) / UID / APK 8.4 KiB / 权限 1 声明 0 授予 / 占用 160 KiB；
+    不存在包与 `bad name!` 给出中文错误；
+    - `install_apk`：`path`；校验 `.apk` / 存在 / 可读 / ≤2GiB 并用 getPackageArchiveInfo 解析；未授予「安装未知应用」
+      时打开系统授权页并返回失败提示（不复制 / 不安装）；已授权则复制到 `cache/install/install-<时间戳>.apk`、
+      FileProvider `content://`、ClipData + 读权限；**优先选定系统安装器，避免出现「打开方式」选择器**
+      （此前 WhaleShell 自身也能收 APK VIEW 导致选择器，已修复）；只打开系统安装确认页，需用户点 Install，
+      不能静默；安装后可用 `get_app_info` 验证；降级版本会附加提示；实测 8.4KB 测试 APK：调用后直接进系统
+      InstallLaunch（Install this app? → Install → Installing… → App installed），`pm` 确认 `com.example.whaletest`
+      已安装，临时 APK 保留在 `cache/install`；**安装前未授权路径未单独实测**；
+    - `uninstall_app`：`package`；先校验 / 查应用名；**拒绝卸载 WhaleShell 自身**（中文说明需用户手动去系统设置）；
+      发 ACTION_DELETE 打开系统卸载确认页，需用户手动点 Uninstall，系统应用可能无法卸载；实测测试 APK 卸载成功
+      （Uninstall this app? → Uninstall → `pm list packages` 无 whaletest）；WhaleShell 自身被拒绝；不存在包失败；
+      为让系统确认页在 Android 10+ 生效，AndroidManifest 新增普通权限 `REQUEST_DELETE_PACKAGES`
+      （不会静默卸载；用户仍须点确认）；
+    - `open_app_settings`：`package`；校验存在后打开系统应用详情页（应用信息）；实测 `com.android.settings`
+      打开成功，WhaleShell 自身也允许（方便用户查看权限 / 占用）；只是导航，不代改设置；
+    - `system_status`：`section` = `all`（默认）/ `battery` / `memory` / `storage` / `network` / `device`
+      （可逗号分隔）；只读，不读 SSID / MAC / IMEI；实测模拟器 all：电池 100% / 未充电 / 25.0°C / 5000 mV / Li-ion /
+      省电关 / 电流约 900mA、功率约 4.5W（注明符号 / 精度不可靠）/ 电量计约 10mAh；内存总 3.82GB / 可用 2.17GB /
+      已用 1.65GB（43.1%）/ 阈值 216MB / 否低内存 / 本应用 PSS 约 41.5MB；存储 `/data` 与主外部存储均 9.70GB 总 /
+      8.48GB 可用 / 1.21GB 已用（12.5%），并说明两者共享分区不应相加；卷 Internal shared storage 与 SDCARD（510MB）；
+      网络：移动数据（已连接、已连接互联网、尚未验证可上网、计费）、接口 eth0、IPv4 10.0.2.15/24、DNS 10.0.2.3、IPv6；
+      设备 Android 17 / API 37、google sdk_gphone64_x86_64、补丁 2026-08-05、ABI x86_64 / arm64-v8a、6 核、
+      运行 11 分钟、1080×2337 / 420dpi、内核 6.12.81-android16；电池电流 / 功率、「尚未验证」等字段随设备 / 模拟器
+      而异，部分字段设备不提供时会省略并注明；
+    - 其它：旧工具无变化，`list_installed_apps` / `launch_app` 仍在；新工具同样在子智能体可用；系统提示词新增
+      第 20–26 条（压缩 / 解压、搜索、编辑、图片 / 媒体、应用信息、安装 / 卸载 / 打开设置、系统状态）与安全规则
+      （先确认、不覆盖、如实报错、安装 / 卸载需系统确认、编辑前先 `read_file`、不要用 `sed` 等）；
+    - 未添加：rar / 7z 压缩解压（仅明确报不支持）、OCR / 人脸、PDF 文本抽取、批量图片处理、视频转码 / 截帧、
+      APK 签名校验 / 拆分 APK 安装、下载文件、文本编辑器语法高亮等；
+  - **测试**：**31 个测试类 / 430 个用例，0 失败 0 错误，2 个跳过**（`FileSearchEngineTest`、`FileFinderTest`
+    各 1 个符号链接用例在 Windows 上按预期 `Assume` 跳过；旧 24 类 / 247 → 新增 183 用例）；新增 `ReplyCopyTest` 8、
+    `SafLegacyGrantsTest` 25、`FileFinderTest` 28（1 跳过）、`TextEditEngineTest` 37、`MediaSupportTest` 29、
+    `AppToolsTest` 22、`SystemStatusSupportTest` 33，`WhaleToolDefinitionsTest` 3 → 4（主智能体 34 / 子智能体 33）；
+  - **实测方式与边界**：在 **Android 16（API 37）模拟器**上逐项实测界面与工具；Whale 工具没有 API Key，因此通过
+    临时调试入口直接调用 `WhaleTools.execute` 逐项验证（**发布 APK 前已移除调试入口**），**没有发起真实
+    DeepSeek 模型调用**，也没有真机验证；旧授权机制只用 WhaleShell 自己的旧 Documents 目录授权实测，
+    真正的 Android/data 旧授权未实测；模拟器上 1 帧录屏的时长显示 00:00，真实长视频未验证；
+  - README / 功能总结 / 使用教程同步更新（使用教程新增 3.16、8.4–8.6、FAQ Q26–Q37 等）。
 
 - **0.1.17.0**：新增 5 个文件管理功能 + 6 个 AI 工具：
   - **文件排序 / 隐藏文件**：`⋮` →「排序与显示…」，按名称 / 大小 / 修改时间 / 类型升序或降序（文件夹在前），
@@ -572,7 +764,9 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 4. AI 执行命令/写文件使用的是 App 自身权限，能操作你授权给本应用的目录；
    修改或删除重要文件前，请先确认 AI 的说明，并做好备份；
 5. 「零宽字符 β」依赖系统 DocumentsUI 对零宽字符路径的处理：部分新系统（如 Android 16）
-   会直接提示 “Can't use this folder”，这是系统限制；鸿蒙 / 卓易通上的效果请在真机实测；
+   会直接提示 “Can't use this folder”，这是系统限制；鸿蒙 / 卓易通上的效果请在真机实测。
+   0.1.18.0 的「旧授权」回退只能使用 WhaleShell 自己仍被系统保留的旧授权，不能借用其它 App 的授权；
+   **API 37 模拟器上 β 的新授权选择器已无法选中 `Android/data`**（详见第 15 条）；
 6. 压缩 / 解压：**需要 Android 8.0 及以上**（更低版本会提示系统版本过低，不会崩溃）；解压支持 zip、tar、
    tar.gz / tgz、tar.bz2 / tbz2、单文件 gz，压缩支持 ZIP 与 tar.gz，rar / 7z / xz 及加密 zip 不支持
    （加密条目算「失败」；全部失败显示「解压失败：N 项未能解压」，部分失败显示「失败 N 项」）；
@@ -582,7 +776,8 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
    全部失败只清理本次新建的文件和空目录，已覆盖的旧文件无法还原；默认不覆盖已有文件，需要覆盖请勾选；
 7. 文件搜索：只按文件 / 文件夹名称匹配（不搜内容），单次最多 500 条，全盘搜索较慢，
    `Android/data` 等系统受限目录会被跳过；按 Home 切到后台时搜索继续、旋转屏幕不中断；按返回键 / 关闭搜索页
-   会取消搜索，页面被系统销毁时取消；
+   会取消搜索，页面被系统销毁时取消；以上是文件页的搜索，AI 的 `search_files` 工具可另做只读的字面内容搜索
+   （不建索引，见第 17 条）；
 8. 打开方式：「用其它应用打开文件」取决于手机已安装的应用与系统选择器，不在可分享目录内的文件
    无法交给其它应用；「Whale 打开」只支持文件（不支持文件夹），且进入 Whale 后仍需你点发送；
 9. 终端「命令查询」的示例路径（`/sdcard/...`、`/home/...` 等）需按当前环境修改：Alpine 里只有终端自己的
@@ -609,3 +804,40 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
     「最大的文件夹」只列所选目录的**一级子目录**；单次最多 12 万项 / 25 秒，超出会提示为部分结果；
     不同文件系统 / 磁盘块占用与文件逻辑大小可能不同（这里统计的是文件 length 之和）；
     分享 / 链接 / 硬链接可能被重复计数；类型按扩展名粗分。
+15. 旧 SAF 授权（0.1.18.0）：只读取系统 `ContentResolver.getPersistedUriPermissions()` 中 **WhaleShell 自己**仍保留的
+    持久化 SAF 树授权（`externalstorage` 树），**不能读取 / 借用 MT 管理器或其它 App 的授权**（Android 按应用隔离）；
+    只有 WhaleShell 以前成功申请过 `Android/data`（或 `Android/obb`、其它 `externalstorage` 目录）且系统仍保留时
+    才可用；**卸载 / 清除应用数据 / 用户或系统撤销后没有旧授权可恢复**，**新装用户没有旧授权时不能靠这个功能
+    凭空访问 `Android/data`**。设置 →「实验性功能」的「旧授权（Android/data）」行显示后台扫描结果与列表
+    （路径、只读 / 可读写、提供方、是否可用），点可用项打开 SAF 浏览；没有旧授权会给出说明与「重新授权（β）」；
+    条目不可访问时提示可能已被撤销。`⋮` →「Android/data（β）」按「显式传入 → 已保存的 `saf_data_tree_uri` →
+    自动扫描旧授权」回退，都不可用时弹「没有可用的 SAF 授权」引导（重新授权零宽 β / 查看旧授权列表 / 关闭）。
+    只读授权下文本只能查看、不能保存（只读编辑器隐藏保存按钮、禁止输入、可长按选择复制）；
+    **API 37（Android 16）模拟器上 β 的新授权选择器已无法选中 `Android/data`**；本轮只用 WhaleShell 自己保留的
+    旧 Documents 目录授权（含 `saf_test.txt`）实测了自动发现与打开，**真正的 Android/data 旧授权本身未实测**
+    （取决于系统是否为本应用保留过该授权），详见使用教程 3.16；
+16. AI 回复复制（0.1.18.0）：只有 AI 回复（含欢迎语、历史记录、最终回答）有「复制全部」「选择部分复制」按钮，
+    用户消息与工具执行记录（等宽小卡）没有；长按 AI 气泡也有「复制 AI 回复」菜单；只写入系统剪贴板，
+    **不提供导出文件 / 分享**；部分复制需先长按文字并拖动两端手柄选择，未选中时点「复制选中」会提示先选择；
+    对话框可滚动，取消 / 关闭不改聊天内容，也不涉及 API Key；
+17. AI 新工具·文件类（0.1.18.0）：`compress_files` 只支持 zip / tar.gz，`extract_archive` 支持 zip / tar / tar.gz /
+    tgz / tar.bz2 / tbz2 / 单文件 gz，**rar / 7z 不支持**（会明确报错）；压缩 / 解压需要 Android 8.0+；默认不覆盖
+    已有文件，只有用户明确同意才 `overwrite=true`；解压有 Zip Slip 防护，跳过符号链接 / 特殊条目，条目上限 20 万 /
+    总写出 8GiB，目标须在手机存储或 app home 子目录。`search_files` 是只读的字面搜索（不建索引、不搜二进制；
+    内容搜索单文件 >1MB 跳过、总量 64MB；最多检查 3 万文件、默认 50 条 / 20 秒 / 深度 32，可调范围 1–200、1–60 秒、
+    1–64），到上限会注明截断 / 超时 / 不完整。`edit_file` 只支持文本（二进制 / 超过 2MB / 结果超过 2MB 拒绝，
+    单次新文本 ≤1MB 字符），`replace` 是字面匹配（非正则），默认备份 `<原名>.whale.bak`（覆盖上一次备份）、
+    保留原编码与换行风格。`process_image` 重新编码**不保留 EXIF 等元数据**、JPEG 透明处铺白、PNG 无损、等比不放大；
+    `media_info` 的图片尺寸是**未按 EXIF 旋转的存储尺寸**，部分设备 / 文件可能缺时长、码率等字段（模拟器 1 帧
+    录屏时长显示 00:00，不代表真实视频；真实长视频时长 / 码率未在模拟器验证）；
+18. AI 新工具·应用与系统类（0.1.18.0）：`get_app_info` 的权限列表最多展示约 40 条（余量注明，完整字段保留），
+    占用统计需系统允许（StorageStatsManager），PM 受限时用 `pm path` + APK 解析回退，拿不到会注明；`install_apk`
+    只调起系统安装确认页（校验 APK、暂存到 `cache/install`，未授予「安装未知应用」时先打开授权页并返回失败提示，
+    不静默安装，需用户手动点 Install）；`uninstall_app` 只调起系统卸载确认页（需用户手动点 Uninstall，
+    **拒绝卸载 WhaleShell 自身**，系统应用可能无法卸载；Android 10+ 依赖普通权限 `REQUEST_DELETE_PACKAGES`，
+    不会静默卸载）；`open_app_settings` 只是打开系统「应用信息」页，不代改设置；`system_status` 只读，
+    不读 SSID / MAC / IMEI，电池电流 / 功率的符号与精度不可靠，「尚未验证可上网」、电量计、温度等字段随设备 /
+    模拟器而异，部分字段设备不提供时会省略并注明，不保证所有设备都有全部字段。AI 工具仍受系统提示词约束
+    （先确认、不覆盖、如实报错、安装 / 卸载需系统确认、编辑前先 `read_file`）；子智能体可用 33 个工具
+    （不含 `run_subagent`）；未新增 rar / 7z、OCR / 人脸、PDF 文本抽取、批量图片处理、视频转码 / 截帧、
+    APK 签名校验 / 拆分 APK 安装、下载文件等。
