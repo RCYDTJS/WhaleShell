@@ -231,7 +231,37 @@ public final class UpdateChecker {
         if (pageUrl == null) {
             pageUrl = pageUrlForTag(tag);
         }
+        // 0.1.21.0：Release API 的 body 是面向 Release 页面的 Markdown（含标题、表格、
+        // 长链接），在手机卡片里很难读。优先用同版本 update.json 里给人看的纯文本说明；
+        // 拉不到清单时再退回 body，不影响更新功能。
+        String readable = manifestNotes(tag,
+                RELEASES_PAGE + "/download/" + tag + "/" + MANIFEST_ASSET_NAME);
+        if (readable != null) {
+            notes = readable;
+        }
         return new Info(tag, notes, apkUrl, pageUrl, false);
+    }
+
+    /** 读取 update.json 的 notes；版本不匹配、网络失败或没有 notes 时返回 null。 */
+    private static String manifestNotes(String tag, String manifestUrl) {
+        try {
+            JSONObject manifest = new JSONObject(downloadText(manifestUrl));
+            String manifestTag = firstNonEmpty(
+                    manifest.optString("tag", null),
+                    manifest.optString("tag_name", null),
+                    manifest.optString("version", null));
+            if (manifestTag == null || compareVersions(manifestTag, tag) == 0) {
+                String notes = firstNonEmpty(
+                        manifest.optString("notes", null),
+                        manifest.optString("body", null),
+                        manifest.optString("releaseNotes", null));
+                if (notes != null && !notes.trim().isEmpty()) {
+                    return notes;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 
     // ===================== 通道二：Git 标签 + Release 清单资产 =====================
@@ -317,6 +347,11 @@ public final class UpdateChecker {
         String pageUrl = trimToNull(json.optString("html_url", null));
         if (pageUrl == null) {
             pageUrl = githubPageUrlForTag(tag);
+        }
+        // 0.1.21.0：同 GitCode，优先展示 update.json 的纯文本更新说明。
+        String readable = manifestNotes(tag, GITHUB_MANIFEST_URL);
+        if (readable != null) {
+            notes = readable;
         }
         return new Info(tag, notes, apkUrl, pageUrl, false, SOURCE_GITHUB);
     }

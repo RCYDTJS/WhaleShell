@@ -330,7 +330,8 @@ public class UpdateActivity extends AppCompatActivity {
         } else {
             state = STATE_UP_TO_DATE;
             tvStatus.setText("已是最新版本" + via);
-            tvReleaseNotes.setText("当前已是最新版本，无需更新。");
+            // 0.1.21.0：已是最新版本时也保留本次发布说明，而不是用一句冷冰冰的
+            // 「无需更新」把已经拉到的内容盖掉，用户仍能回看这个版本改了什么。
         }
         applyState();
     }

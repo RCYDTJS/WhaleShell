@@ -252,6 +252,19 @@ if (fileListView != null) {
     fileAdapter = new FileAdapter(this, fileList, currentDir);
     fileListView.setEmptyView(findViewById(R.id.file_empty));
     fileListView.setAdapter(fileAdapter);
+    // 0.1.21.0：长列表里点一下顶栏右侧的「N 项」即可回到顶部，不用一路滑回去。
+    View countChip = findViewById(R.id.tv_header_count);
+    if (countChip != null) {
+        countChip.setContentDescription("项目数，点按回到列表顶部");
+        countChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (fileListView != null && fileListView.getCount() > 0) {
+                    fileListView.setSelection(0);
+                }
+            }
+        });
+    }
 
     fileListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
         @Override
@@ -2566,12 +2579,27 @@ protected void onResume() {
         private Context context;
         private List<String> fileNames;
         private File currentDir;
+        /** 0.1.21.0：复用行内视图，避免每次绑定都 findViewById。 */
+        private final class FileRowHolder {
+            TextView name;
+            TextView meta;
+            ImageView icon;
+        }
+
+        // 0.1.21.0：滚动列表时不再对同一文件夹反复 listFiles()；切目录时清空。
+        private final java.util.HashMap<String, Integer> folderCounts =
+                new java.util.HashMap<String, Integer>();
+        // 0.1.21.0：日期格式器与 SharedPreferences 只创建一次，降低滚动时的分配。
+        private final java.text.SimpleDateFormat dateFormat =
+                new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault());
+        private final SharedPreferences fileStatusPrefs;
 
         public FileAdapter(Context context, List<String> fileNames, final File currentDir) {
             super(context, android.R.layout.simple_list_item_1, fileNames);
             this.context = context;
             this.fileNames = fileNames;
             this.currentDir = currentDir;
+            this.fileStatusPrefs = context.getSharedPreferences("file_status", MODE_PRIVATE);
             
                 fileListView.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
                                 @Override
@@ -2589,18 +2617,26 @@ protected void onResume() {
 
         public void updateCurrentDir(File newDir) {
             this.currentDir = newDir;
+            folderCounts.clear();
         }
 
         /** 文件副标题：文件夹项数 / 文件大小 + 修改时间 */
         private String describeFile(File file) {
             if (file.isDirectory()) {
-                File[] children = file.listFiles();
-                int count = children == null ? 0 : children.length;
+                String path = file.getAbsolutePath();
+                Integer cached = folderCounts.get(path);
+                int count;
+                if (cached != null) {
+                    count = cached;
+                } else {
+                    File[] children = file.listFiles();
+                    count = children == null ? 0 : children.length;
+                    folderCounts.put(path, count);
+                }
                 return count > 0 ? "文件夹 · " + count + " 项" : "文件夹";
             }
             String size = android.text.format.Formatter.formatFileSize(context, file.length());
-            String time = new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(new Date(file.lastModified()));
+            String time = dateFormat.format(new Date(file.lastModified()));
             return size + " · " + time;
         }
 
@@ -2691,31 +2727,33 @@ protected void onResume() {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
+            FileRowHolder holder;
             if (convertView == null) {
                 convertView = LayoutInflater.from(context).inflate(R.layout.list_item_file, parent, false);
+                holder = new FileRowHolder();
+                holder.name = convertView.findViewById(R.id.file_name);
+                holder.meta = convertView.findViewById(R.id.file_meta);
+                holder.icon = convertView.findViewById(R.id.icon);
+                convertView.setTag(holder);
+            } else {
+                holder = (FileRowHolder) convertView.getTag();
             }
 
             String fileName = fileNames.get(position);
             File file = new File(currentDir, fileName);
 
-            TextView textView = convertView.findViewById(R.id.file_name);
-            TextView metaView = convertView.findViewById(R.id.file_meta);
-            ImageView iconView = convertView.findViewById(R.id.icon);
-
-            textView.setText(fileName);
-            if (metaView != null) {
-                metaView.setText(describeFile(file));
+            if (holder.meta != null) {
+                holder.meta.setText(describeFile(file));
             }
 
-            applyFileIcon(iconView, fileKind(file));
+            applyFileIcon(holder.icon, fileKind(file));
 
 // 检查是否受保护
-SharedPreferences prefs = context.getSharedPreferences("file_status", MODE_PRIVATE);
-Set<String> protectedSet = prefs.getStringSet("protected_files", new HashSet<>());
+Set<String> protectedSet = fileStatusPrefs.getStringSet("protected_files", new HashSet<>());
 String fullPath = file.getAbsolutePath();
 boolean isProtected = protectedSet != null && protectedSet.contains(fullPath);
 
-textView.setText(fileName + (isProtected ? " 🔒" : ""));
+holder.name.setText(fileName + (isProtected ? " 🔒" : ""));
             return convertView;
         }
     }
