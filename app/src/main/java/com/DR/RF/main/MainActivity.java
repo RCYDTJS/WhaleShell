@@ -2556,11 +2556,14 @@ protected void onResume() {
         }
     }
     // 从编辑器返回：刷新当前目录，显示新建/修改/重命名的结果
-    if (pendingReload && currentDir != null) {
-        pendingReload = false;
-        loadDirectory(currentDir);
-    }
-    // 原有的服务启动逻辑...
+        if (pendingReload && currentDir != null) {
+            pendingReload = false;
+            loadDirectory(currentDir);
+        }
+        if (bottomNav != null) {
+            BottomNavHelper.setup(this, bottomNav, R.id.file_scan, false);
+        }
+        // 原有的服务启动逻辑...
 }
     
 

@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "tag": "V0.1.21.1",
-  "version": "0.1.21.1",
+  "tag": "V0.1.21.2",
+  "version": "0.1.21.2",
   "updatedAt": "2026-12-26",
-  "notes": "本次更新（0.1.21.1，versionCode 50）：液态玻璃 Liquid Glass 视觉升级、文件列表更流畅、顶栏「N 项」点按回顶部、检查更新说明纯文本可读、Android 12+ 品牌启动页。\n\n· 液态玻璃：全站共享玻璃材质重做——半透冷白/海蓝渐变、左上高光、右下折射、白色亮边；主文件页、侧边栏、按钮、圆形图标按钮、底部胶囊导航统一语言；顶栏、卡片、按钮在下载、网盘分享、检查更新等页面同步生效。原生分层 Drawable 实现，兼容 Android 5.0+，是静态高光/折射质感，不是实时模糊。\n· 文件列表：ViewHolder 复用行内控件，日期格式器、保护集合只创建/读取一次，文件夹「N 项」每次进目录只统计一次并缓存；5000 项目录滑到 scan_1055 附近后点顶部「5000 项」立即回到 scan_1。\n· 检查更新：已是最新版本时也保留更新说明；优先读取同版本 update.json 的纯文本说明（GitCode / GitHub 均生效），不再直接展示 Release 里的 Markdown 表格。\n· 启动页：Android 12+ 冷启动显示深海蓝底 + 圆形鲸鱼图标；Android 11 及以下沿用原主题。\n· 验证：39 个测试类 / 499 个用例，0 失败 0 错误，2 个 Windows 符号链接用例跳过；Android 16 模拟器实测覆盖安装、冷启动、主文件页、抽屉、更新页、网盘分享页正常。只检查了这四个主要界面；真机、旧 Android、暗色全页面未回归，液态玻璃为静态高光非实时模糊。\n· 直接覆盖安装 0.1.20.0 或更早版本即可，不清应用数据。完整说明与限制见 Release 页。",
-  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
-  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.1",
+  "notes": "本次更新（0.1.21.2，versionCode 51）：深色模式全面修复、底部导航升级为会跟手滑动的液态玻璃胶囊，并继续包含 0.1.21.1 的液态玻璃视觉与列表优化。\n\n· 深色模式：补齐夜间玻璃卡片、图标按钮资源，修复设置、下载、网盘分享、更新、重复文件、存储分析等页面在深色下「白卡浅字」看不清的问题；主文件、设置、网盘、下载、Whale、终端 6 页已逐页截图确认，浅色外观不变。\n· 底部导航：点击 tab 时蓝色高光胶囊缓动滑过去并轻微拉伸；手指在导航条横向滑动时胶囊跟手走、经过的 tab 实时点亮，松手吸附最近 tab；从 Whale / 终端返回时胶囊滑回当前页；不影响列表竖向滚动。\n· 文件列表：ViewHolder 复用、日期格式器与保护集合只读一次、文件夹「N 项」进目录时只统计一次；点顶栏「N 项」回到顶部。\n· 检查更新：已是最新也保留更新说明，优先读取 update.json 的纯文本说明（GitCode / GitHub 双源均生效），不再显示 Markdown 表格。\n· 启动页：Android 12+ 冷启动显示深海蓝底 + 圆形鲸鱼图标。\n· 验证：39 个测试类 / 499 个用例，0 失败 0 错误，2 个 Windows 符号链接用例跳过；Android 16 模拟器实测深色 6 页、导航点击/拖动/返回。\n· 注意：深色其余 30 多个页面未逐页重拍；真机手感待确认；旧版本检查到 V0.1.21.2 并下载安装的整条升级链路未重测；液态玻璃为静态高光/折射，不是实时模糊。\n\n直接覆盖安装 0.1.21.1 / 0.1.21.0 / 0.1.20.0 或更早版本即可，不清应用数据。完整说明与限制见 Release 页。",
+  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.21.2/WhaleShell_Managet_0.1.21.2.apk",
+  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.2",
   "sources": {
     "gitcode": {
-      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
-      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.1"
+      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.21.2/WhaleShell_Managet_0.1.21.2.apk",
+      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.2"
     },
     "github": {
-      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
-      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.21.1"
+      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.21.2/WhaleShell_Managet_0.1.21.2.apk",
+      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.21.2"
     }
   },
-  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
-  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.21.1"
+  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.21.2/WhaleShell_Managet_0.1.21.2.apk",
+  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.21.2"
 }
