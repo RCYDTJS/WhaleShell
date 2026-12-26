@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "tag": "V0.1.20.0",
-  "version": "0.1.20.0",
+  "tag": "V0.1.21.1",
+  "version": "0.1.21.1",
   "updatedAt": "2026-12-26",
-  "notes": "本次更新（0.1.20.0，versionCode 48）：下载器升级（队列 / 暂停续传 / 取消清理 / 清空链接）、夸克与 UC 网盘分享下载、下载/网盘 AI 工具（34 → 41 个）、「检查更新」支持 GitCode 与 GitHub 双来源。\n\n· 下载器：支持下载队列，当前任务完成/取消后自动开始下一个；4 线程分段时暂停会保留临时分片与断点（不保存 Cookie），点继续从各段断点续传；取消并清理会删除临时分片和断点；下载页新增「清空」按钮。服务器不支持 Range 或单线程时继续会从头下载。\n· 夸克 / UC 网盘分享：侧边栏「网盘分享下载」粘贴分享链接（可带提取码、Cookie），解析后进入文件夹、多选文件并加入后台下载队列。UC 使用 detail 返回的最新 stoken 取链。游客可列目录；非图片文件取链通常需要登录 Cookie，页面会显示中文错误提示；Cookie 只在页面内存使用，不落盘、不上传、不写日志。带真实登录 Cookie 的成功下载未实测。\n· AI 工具（34 → 41）：download_url、list_downloads、pause_download、resume_download、cancel_download、parse_pan_share、download_pan_file；提示词补充下载/网盘用法与 Cookie 安全规则。未做真实 DeepSeek 调用（无 API Key），工具定义与底层逻辑已单测并通过界面实测。\n· 检查更新双来源：更新页可选择 GitCode（默认）或 GitHub，偏好保存在本机，启动静默检查同样使用；任一来源失败会自动切换另一个源，并标明实际来源与备用通道。GitHub 地址：https://github.com/RCYDTJS/WhaleShell/releases ；GitCode 地址：https://gitcode.com/Fantasm_s/WhaleShell/releases 。\n· 验证：39 个测试类 / 499 个用例，0 失败 0 错误，2 个符号链接用例在 Windows 跳过；模拟器实测下载 12 MB/36 MB 分段、44% 暂停 → 继续 → 完成且 SHA-256 一致；夸克/UC 解析与目录浏览、游客取链错误提示；带 Cookie 下载与真机 AI 调用未验证。\n· 直接覆盖安装即可，不清应用数据。完整说明与限制见 Release 页和 release notes。",
-  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
-  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.20.0",
+  "notes": "本次更新（0.1.21.1，versionCode 50）：液态玻璃 Liquid Glass 视觉升级、文件列表更流畅、顶栏「N 项」点按回顶部、检查更新说明纯文本可读、Android 12+ 品牌启动页。\n\n· 液态玻璃：全站共享玻璃材质重做——半透冷白/海蓝渐变、左上高光、右下折射、白色亮边；主文件页、侧边栏、按钮、圆形图标按钮、底部胶囊导航统一语言；顶栏、卡片、按钮在下载、网盘分享、检查更新等页面同步生效。原生分层 Drawable 实现，兼容 Android 5.0+，是静态高光/折射质感，不是实时模糊。\n· 文件列表：ViewHolder 复用行内控件，日期格式器、保护集合只创建/读取一次，文件夹「N 项」每次进目录只统计一次并缓存；5000 项目录滑到 scan_1055 附近后点顶部「5000 项」立即回到 scan_1。\n· 检查更新：已是最新版本时也保留更新说明；优先读取同版本 update.json 的纯文本说明（GitCode / GitHub 均生效），不再直接展示 Release 里的 Markdown 表格。\n· 启动页：Android 12+ 冷启动显示深海蓝底 + 圆形鲸鱼图标；Android 11 及以下沿用原主题。\n· 验证：39 个测试类 / 499 个用例，0 失败 0 错误，2 个 Windows 符号链接用例跳过；Android 16 模拟器实测覆盖安装、冷启动、主文件页、抽屉、更新页、网盘分享页正常。只检查了这四个主要界面；真机、旧 Android、暗色全页面未回归，液态玻璃为静态高光非实时模糊。\n· 直接覆盖安装 0.1.20.0 或更早版本即可，不清应用数据。完整说明与限制见 Release 页。",
+  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
+  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.1",
   "sources": {
     "gitcode": {
-      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
-      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.20.0"
+      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
+      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.1"
     },
     "github": {
-      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
-      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.20.0"
+      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
+      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.21.1"
     }
   },
-  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
-  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.20.0"
+  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.21.1/WhaleShell_Managet_0.1.21.1.apk",
+  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.21.1"
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.1.21.0：Android 12+ 冷启动改用深海蓝品牌底色，不再是一闪而过的纯白屏。
+         其余属性与 values/styles.xml 的 AppTheme 保持一致，只额外加上 SplashScreen 相关项。 -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/app_accent</item>
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:colorBackground">@color/app_background</item>
+        <item name="android:textColorPrimary">@color/app_text_primary</item>
+        <item name="android:textColorSecondary">@color/app_text_secondary</item>
+        <item name="android:statusBarColor">@color/app_header</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="alertDialogTheme">@style/WS.Dialog</item>
+        <item name="android:alertDialogTheme">@style/WS.Dialog</item>
+        <item name="android:windowSplashScreenBackground">@color/app_header</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/icon_launcher</item>
+        <item name="android:windowSplashScreenAnimationDuration">300</item>
+    </style>
+</resources>

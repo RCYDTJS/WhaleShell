@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 终端页底部导航单项：选中时青色胶囊底 -->
+<!-- 0.1.21.1 Liquid Glass：终端页导航选中项 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <shape android:shape="rectangle">
-            <solid android:color="#1F49B6FF" />
+            <gradient
+                android:angle="270"
+                android:startColor="#3849B6FF"
+                android:endColor="#1A49B6FF" />
             <corners android:radius="20dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#596DCCFF" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#1449B6FF" />
+            <solid android:color="#2249B6FF" />
             <corners android:radius="20dp" />
         </shape>
     </item>
