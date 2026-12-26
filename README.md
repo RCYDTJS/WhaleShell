@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手（可操作内置 Linux）+ Alpine Linux 终端**
 
-> 当前版本：**0.1.18.0（versionCode 46）**
+> 当前版本：**0.1.20.0（versionCode 48）**（正式版：GitCode / GitHub 双源发布）
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 > 用户手册：**[使用教程.md](使用教程.md)**（从安装到每个功能的完整操作步骤）
 
@@ -841,3 +841,85 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
     （先确认、不覆盖、如实报错、安装 / 卸载需系统确认、编辑前先 `read_file`）；子智能体可用 33 个工具
     （不含 `run_subagent`）；未新增 rar / 7z、OCR / 人脸、PDF 文本抽取、批量图片处理、视频转码 / 截帧、
     APK 签名校验 / 拆分 APK 安装、下载文件等。
+
+---
+
+## 0.1.19.0（测试中，未发布）
+
+- **Alpine 与手机存储互通**：默认把手机 `/storage/emulated/0` 挂到 Alpine 的 `/mnt/sdcard`，并建好 `/sdcard`、`/storage/emulated/0`、`/storage/self/primary` 软链接。终端 → 设置 →「手机存储挂载」可切换：读写（默认）/ 只读（Landlock 强制）/ 关闭（涉及存储的命令自动交给系统 Shell）。
+- **AI 工具**：`run_linux_command` 自动把 `/sdcard`、`/storage/emulated/0` 等映射到 Alpine 的 `/mnt/sdcard`；系统提示词和工具描述说明只读/关闭时的行为。
+- **Alpine 工具与镜像源**：终端 → 设置 →「Alpine 工具与镜像源…」。默认镜像为 **阿里云**（模拟器实测可用）；也可切清华 TUNA（备用）、中科大 USTC、Alpine 官方。常用工具：git、curl、Python 3、Vim、unzip、p7zip、tmux，可多选或一键全部安装，带日志。
+- **后台保活**：终端 → 设置 →「后台保活」。开启前台服务、常驻通知和 CPU 唤醒锁，降低长任务被系统挂起或回收的概率。
+- **终端自检修复**：补上交互式自检漏掉的 `cd / && echo __DFM_ST_CD_OK__`，现在默认进入交互式 Alpine，不再总是退回逐条命令模式。
+
+### 模拟器实测（Android 16 / API 37，x86_64）
+
+- 默认读写：Alpine 内 `cd /mnt/sdcard` 后新建 `Download/whale_mount_rw.txt`，手机侧能看到同一文件。
+- 只读：能读 `whale_mount_rw.txt`；`touch` 新文件报 `Permission denied`，手机侧确认未创建。
+- 关闭：`ls /storage/emulated/0/Download` 自动交给系统 Shell，列出内容并说明原因；提示符回到 `/home`，不会跑到 App 内部目录。
+- 工具箱：默认阿里云；安装 curl 成功（`OK: 13 MiB in 24 packages`）；重启终端后 `curl 8.14.1` 可运行。
+- 后台保活：开启后 `AlpineKeepAliveService` 为前台服务并有常驻通知；关闭后服务消失。
+
+### 已知限制
+
+- `run_linux_command` 的路径映射有单测覆盖，但真实 AI 调用未测（没有 API Key）。
+- 只读模式依赖 Landlock：x86_64 模拟器已通过；arm64 包装器已打进包但未在真机验证，旧内核不支持时会直接报错，不会降级为可写。
+- 工具箱默认源在模拟器里用阿里云可正常下载；清华 TUNA / USTC 在部分网络会被拦截（本机 curl 返回 403），失败请换阿里云。
+- 安装新命令后建议重启终端再运行；安装期间不要离开应用，长时间安装可先开「后台保活」。
+- 当前为本地 debug 测试包，未发布、未提交。
+
+## 0.1.20.0（versionCode 48，正式版）
+
+本轮按用户选择实现了「多做下载器功能、夸克/UC 网盘分享、下载 AI 工具、清空输入」：
+
+- **下载器升级**
+  - 支持**下载队列**：可以连续添加多个任务，当前任务完成/取消后自动开始下一个；切到别的页面仍由后台服务继续。
+  - **暂停 / 继续**：暂停时保留已下载的分段和断点（4 线程分段时每段各自续传，不是整文件重下）；重启页面后可从断点继续。服务器不支持 Range 或单线程时，继续会从头下载。
+  - **取消并清理**：取消当前任务、清空队列，并删除临时分片（`.wsdl-*.part`）和断点文件；已经完成的其他文件不受影响。
+  - 下载页新增「清空」按钮，可一键清空已填的下载链接（不会删除已保存文件）。
+- **夸克 / UC 网盘分享下载**
+  - 侧边栏新增「网盘分享下载」：粘贴夸克（`pan.quark.cn/s/...`）或 UC（`drive.uc.cn/s/...`）分享链接，可选填提取码和登录 Cookie。
+  - 解析后显示分享标题，可进入子文件夹、返回上级、多选文件，点「下载选中文件」后逐个解析直链并加入下载队列，保存到手机 Download 目录。
+  - 支持夸克官方接口与 UC 公开分享接口；UC 会使用 detail 返回的最新 `token_info.stoken` 取链。
+  - Cookie 只在本次页面内存里使用，不写入磁盘、不上传、不会写入日志。
+- **下载 / 网盘 AI 工具（34 → 41 个）**
+  - `download_url`：把 http/https 直链加入后台下载队列（文件名、目录、线程数、Referer、Cookie、UA 可选）。
+  - `list_downloads` / `pause_download` / `resume_download` / `cancel_download`：查看进度与队列、暂停、断点继续、取消并清理。
+  - `parse_pan_share`：解析夸克 / UC 分享并查看根目录或指定子文件夹（`folder` 参数）。
+  - `download_pan_file`：按「文件名」或「文件夹/文件名」路径把分享中的文件加入后台下载队列。
+  - 欢迎语与系统提示词已补充下载/网盘用法、大文件先确认、Cookie 不要让用户发到聊天里、取链失败如实说明等规则。
+- **其他**：版本号 0.1.19.0（47）→ 0.1.20.0（48）。
+- **「检查更新」双来源**：更新页新增「更新源」单选，可选 **GitCode（默认，国内推荐）** 或 **GitHub（海外备用）**，选择保存在本机；启动时静默检查也使用所选来源。每个来源内置备用通道（GitCode：Release API → git 标签 + update.json 附件；GitHub：Releases API → main 分支 update.json 清单）；首选源失败（429/超时/404/5xx）自动切换另一个源，界面标明实际来源与备用通道；两边都失败给出中文原因与打开发布页入口。
+- **双源发布**：GitCode 仓库 <https://gitcode.com/Fantasm_s/WhaleShell>，GitHub 仓库 <https://github.com/RCYDTJS/WhaleShell>；两边 Release 都提供 `WhaleShell_Managet_0.1.20.0.apk` 与 `update.json`。
+
+### 模拟器实测（Android 16 / API 37，x86_64）
+
+- 下载（本机 10.0.2.2 的 Range 慢速测试服务器）：
+  - 12 MB 文件：4 线程分段完成（12.0 MB，用时 10.6 秒）；同文件再下一次自动保存为 `bigtest (1).bin`，不覆盖原名文件。
+  - 36 MB 文件：4 线程分段进行到 **44%（16.0 MB / 36.0 MB）** 时点「暂停下载」→ 显示「已暂停下载」，断点 JSON 记录 4 段各 4,194,304 字节，`.wsdl-*.part` 为预分配 37,748,736 字节；
+  - 点「继续下载」→ 从断点继续（50% 时 18.3 MB / 36.0 MB），完成后 36.0 MB / 100%，用时 17.6 秒（含暂停前的时间）；
+  - 完成文件 SHA-256 与电脑源文件一致：`4a9de8395e92bba29ef2c7f014ec5681b69fb3d943abceeacd770d8f9fd6f449`；临时分片和断点文件已自动清理。
+- 网盘分享：
+  - 夸克分享 `https://pan.quark.cn/s/f194e87e6678`：解析成功，标题「数学」；进入文件夹后正确列出 3 个 PDF（55.2 MB / 5.9 MB / 2.6 MB）。
+  - UC 分享 `https://drive.uc.cn/s/642341730a7a4?public=1`：解析成功，可进入「软件部署」并列出 `FrameGen-Manager-v1.3.2-setup.exe`（329.1 MB）。
+  - **未登录（无 Cookie）取链**：夸克返回 401「require login [pc web guest only allows single image]」；UC 使用最新 stoken 后返回 401「require login ...」；页面分别显示中文提示。夸克游客下载 61.6 MB 图片返回 400「download file size limit」，说明游客仅支持很小的图片。
+  - 因而**带真实登录 Cookie 的成功下载未实测**（没有可用账号 Cookie）；已验证链接解析、目录浏览、选择、错误提示、直链接口调用路径和队列接入。
+- 检查更新（发布后验证记录见 Release 说明）：更新页显示 GitCode / GitHub 单选；切换后使用所选来源检查并保存偏好；一端不可用时自动走备用通道/另一端。
+
+### 测试与构建
+
+- 全量 JVM 单测：**39 个测试类 / 499 个用例，0 失败 0 错误，2 跳过**（Windows 上跳过的仍是符号链接相关用例）。
+- 新增/更新的相关测试：`DownloadCheckpointTest`（断点序列化、完成校验、拒绝损坏/越界断点）、`MultiThreadDownloaderTest`（暂停时保留断点）、`PanLinkTest`、`PanClientTest`（stoken 字段、UC 详情归一化、直链解析）、`UpdateSourceTest`（6 项：来源归一、互换、标签/默认页、Info 默认值、双源失败文案）、`WhaleToolDefinitionsTest`（主 41 / 子 40 个工具）。
+- 正式 APK：`WhaleShell_Managet_0.1.20.0.apk`，**20,601,419 字节**，SHA-256 `410d85572cc71cdeb3f0f40f0626a5f492f25037b7247ab7ed9fe88ac017c9ce`；`update.json` SHA-256 `3851fd544541b147332bfaba7898fd54aca8a19cdd99fb6917b5fd59a9009adb`。
+
+### 已知限制与未验证项
+
+- **网盘真实下载未验证**：夸克和 UC 的游客账号都只能直接下很小的图片；非图片文件需要登录 Cookie。建议在真机登录网页后复制 Cookie 到「网盘分享下载」页再试；接口可能随官方调整变化。
+- Cookie 只保存在页面内存，退出页面即丢；下载任务开始后若需要 Cookie（少数直链仍校验），可能取链/下载失败，需要重新填写。
+- 夸克官方下载接口若改版、UC 若缺少所需 Cookie（如 `__puus`），可能取链失败；失败信息会显示在页面上，不会假装开始下载。
+- 网盘下载走手机网络/流量，大文件请量力而行；请只下载你有权访问的分享内容。
+- **AI 工具的真机 AI 调用未测**（没有 API Key）：7 个新工具的定义数量与参数已由 `WhaleToolDefinitionsTest` 验证，下载/网盘逻辑本身依赖已单测并通过模拟器界面实测的 `DownloadCenter`、`PanClient`；提示词与工具描述已更新。
+- 暂停/继续实测为**同一进程内**；应用被系统杀进程后「重新打开显示暂停再续传」由 `DownloadCheckpointTest` / 单元测试覆盖，未做真机杀进程实测。
+- 单线程/不支持 Range 的服务器：暂停点在分段下载时有效；此类服务器继续会从头下载（页面已有说明）。
+- 0.1.19.0 的 Alpine 存储/工具箱/保活、arm64 Landlock 限制与之前相同（arm64 包装器已打包但未在真机验证）。
+- 0.1.20.0 已正式发布到 GitCode 与 GitHub（debug 签名；与之前版本相同的本地构建方式）；`update.json` 已同步为 0.1.20.0 并包含两个来源的地址。

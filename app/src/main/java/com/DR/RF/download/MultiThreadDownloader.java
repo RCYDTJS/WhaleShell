@@ -76,6 +76,10 @@ public final class MultiThreadDownloader {
         public final String referer;
         public final String cookie;
         public final String userAgent;
+        /** 可选：由 DownloadCenter 指定的固定 .part 文件；为空则本次自动生成。 */
+        public final File partFile;
+        /** 可选：分段断点 JSON 文件；为空则不做跨运行断点续传。 */
+        public final File checkpointFile;
 
         public Request(String url, File targetDir, String fileName, int threads) {
             this(url, targetDir, fileName, threads, null, null, null);
@@ -83,6 +87,12 @@ public final class MultiThreadDownloader {
 
         public Request(String url, File targetDir, String fileName, int threads,
                        String referer, String cookie, String userAgent) {
+            this(url, targetDir, fileName, threads, referer, cookie, userAgent, null, null);
+        }
+
+        public Request(String url, File targetDir, String fileName, int threads,
+                       String referer, String cookie, String userAgent,
+                       File partFile, File checkpointFile) {
             this.url = url;
             this.targetDir = targetDir;
             this.fileName = fileName;
@@ -90,6 +100,8 @@ public final class MultiThreadDownloader {
             this.referer = referer;
             this.cookie = cookie;
             this.userAgent = userAgent;
+            this.partFile = partFile;
+            this.checkpointFile = checkpointFile;
         }
     }
 
@@ -155,6 +167,13 @@ public final class MultiThreadDownloader {
         }
     }
 
+    /** 用户暂停：不是错误；保留 .part 与断点表，等待稍后继续。 */
+    public static final class PausedException extends DownloadException {
+        public PausedException() {
+            super("已暂停下载");
+        }
+    }
+
     /** 非 2xx 的 HTTP 响应；带状态码，5xx / 408 / 429 可重试。 */
     public static final class HttpStatusException extends DownloadException {
         public final int statusCode;
@@ -172,6 +191,10 @@ public final class MultiThreadDownloader {
     // ==================== 运行状态 ====================
 
     private volatile boolean cancelled;
+    private volatile boolean paused;
+    private volatile boolean checkpointRunning;
+    private volatile Thread checkpointThread;
+    private volatile DownloadCheckpoint activeCheckpoint;
     private final List<HttpURLConnection> activeConnections =
             Collections.synchronizedList(new ArrayList<HttpURLConnection>());
     /** host -> (cookie 名 -> 值)：保存跳转/响应里的 Set-Cookie，后续请求按 host 回传 */
@@ -199,6 +222,16 @@ public final class MultiThreadDownloader {
     /** 取消下载：设置取消标志并断开所有活动连接（可从任意线程调用）。 */
     public void cancel() {
         cancelled = true;
+        disconnectAll();
+    }
+
+    /** 暂停下载：保留已下载的临时文件与断点表，可从任意线程调用。 */
+    public void pause() {
+        paused = true;
+        disconnectAll();
+    }
+
+    private void disconnectAll() {
         List<HttpURLConnection> snapshot;
         synchronized (activeConnections) {
             snapshot = new ArrayList<HttpURLConnection>(activeConnections);
@@ -222,14 +255,22 @@ public final class MultiThreadDownloader {
             return run(request, listener);
         } catch (CancelledException e) {
             throw e;
+        } catch (PausedException e) {
+            throw e;
         } catch (DownloadException e) {
             throw e;
         } catch (IOException e) {
+            if (paused) {
+                throw new PausedException();
+            }
             if (cancelled) {
                 throw new CancelledException();
             }
             throw new DownloadException(describeIo(e), e);
         } catch (RuntimeException e) {
+            if (paused) {
+                throw new PausedException();
+            }
             if (cancelled) {
                 throw new CancelledException();
             }
@@ -293,23 +334,56 @@ public final class MultiThreadDownloader {
         segmented = canSegment && plannedConnections > 1;
         connectionsUsed = segmented ? plannedConnections : 1;
 
-        final File partFile = new File(dir, ".wsdl-" + Long.toHexString(System.nanoTime())
-                + "-" + Integer.toHexString(System.identityHashCode(this)) + ".part");
+        final File partFile = request.partFile != null ? request.partFile : new File(dir, ".wsdl-"
+                + Long.toHexString(System.nanoTime()) + "-"
+                + Integer.toHexString(System.identityHashCode(this)) + ".part");
+        final File checkpointFile = request.checkpointFile;
+        DownloadCheckpoint checkpoint = null;
+        if (segmented) {
+            if (checkpointFile != null) {
+                checkpoint = DownloadCheckpoint.load(checkpointFile, url, probe.total, plannedConnections);
+                if (checkpoint != null
+                        && (partFile == null || !partFile.isFile() || partFile.length() != probe.total)) {
+                    checkpoint = null;
+                }
+            }
+            if (checkpoint == null) {
+                cleanup(partFile);
+                DownloadCheckpoint.delete(checkpointFile);
+                checkpoint = new DownloadCheckpoint(url, probe.total, plannedConnections);
+            }
+            activeCheckpoint = checkpoint;
+            downloaded.set(checkpoint.totalDone());
+        } else {
+            downloaded.set(0);
+        }
         boolean success = false;
+        boolean keepPartial = false;
         try {
             notifyPrepared(listener, displayName, probe.total, segmented, connectionsUsed);
             startMeter(listener);
             if (segmented) {
+                final DownloadCheckpoint cp = checkpoint;
+                if (checkpointFile != null) {
+                    startCheckpointSaver(checkpointFile, cp);
+                }
                 try {
-                    downloadSegmented(url, partFile, probe.total, plannedConnections);
+                    downloadSegmented(url, partFile, probe.total, plannedConnections, cp);
+                } catch (PausedException pe) {
+                    throw pe;
                 } catch (CancelledException ce) {
                     throw ce;
                 } catch (DownloadException de) {
+                    if (paused) {
+                        throw new PausedException();
+                    }
                     if (cancelled) {
                         throw new CancelledException();
                     }
                     // 分段失败：清理后回退单连接从头下载，避免整次下载失败
                     cleanup(partFile);
+                    DownloadCheckpoint.delete(checkpointFile);
+                    activeCheckpoint = null;
                     downloaded.set(0);
                     bytesPerSecond = 0;
                     totalBytes = probe.total;
@@ -318,10 +392,15 @@ public final class MultiThreadDownloader {
                     notifyPrepared(listener, displayName, probe.total, false, 1);
                     downloadSimple(url, partFile, listener);
                 } catch (IOException ioe) {
+                    if (paused) {
+                        throw new PausedException();
+                    }
                     if (cancelled) {
                         throw new CancelledException();
                     }
                     cleanup(partFile);
+                    DownloadCheckpoint.delete(checkpointFile);
+                    activeCheckpoint = null;
                     downloaded.set(0);
                     bytesPerSecond = 0;
                     totalBytes = probe.total;
@@ -329,11 +408,14 @@ public final class MultiThreadDownloader {
                     connectionsUsed = 1;
                     notifyPrepared(listener, displayName, probe.total, false, 1);
                     downloadSimple(url, partFile, listener);
+                } finally {
+                    stopCheckpointSaver();
                 }
             } else {
                 downloadSimple(url, partFile, listener);
             }
             checkCancelled();
+            checkPaused();
 
             long size = partFile.exists() ? partFile.length() : -1;
             if (size < 0) {
@@ -363,6 +445,8 @@ public final class MultiThreadDownloader {
                 cleanup(partFile);
             }
             success = true;
+            DownloadCheckpoint.delete(checkpointFile);
+            activeCheckpoint = null;
             downloaded.set(size);
             totalBytes = size;
             stopMeter();
@@ -372,9 +456,18 @@ public final class MultiThreadDownloader {
                     probe.finalUrl, Math.max(0, System.currentTimeMillis() - startedAt));
         } finally {
             stopMeter();
-            if (!success) {
-                cleanup(partFile);
+            stopCheckpointSaver();
+            if (paused) {
+                keepPartial = true;
+                if (activeCheckpoint != null && checkpointFile != null) {
+                    activeCheckpoint.save(checkpointFile);
+                }
             }
+            if (!success && !keepPartial) {
+                cleanup(partFile);
+                DownloadCheckpoint.delete(checkpointFile);
+            }
+            activeCheckpoint = null;
         }
     }
 
@@ -514,6 +607,7 @@ public final class MultiThreadDownloader {
             throws IOException, DownloadException {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             checkCancelled();
+            checkPaused();
             Response resp = null;
             InputStream in = null;
             FileOutputStream out = null;
@@ -548,6 +642,7 @@ public final class MultiThreadDownloader {
                 int n;
                 while ((n = in.read(buffer)) != -1) {
                     checkCancelled();
+                    checkPaused();
                     out.write(buffer, 0, n);
                     written += n;
                     downloaded.set(written);
@@ -558,9 +653,14 @@ public final class MultiThreadDownloader {
                 }
                 totalBytes = written;
                 return;
+            } catch (PausedException pe) {
+                throw pe;
             } catch (CancelledException ce) {
                 throw ce;
             } catch (HttpStatusException hse) {
+                if (paused) {
+                    throw new PausedException();
+                }
                 if (cancelled) {
                     throw new CancelledException();
                 }
@@ -568,11 +668,17 @@ public final class MultiThreadDownloader {
                     throw hse;
                 }
             } catch (DownloadException de) {
+                if (paused) {
+                    throw new PausedException();
+                }
                 if (cancelled) {
                     throw new CancelledException();
                 }
                 throw de;
             } catch (IOException ioe) {
+                if (paused) {
+                    throw new PausedException();
+                }
                 if (cancelled) {
                     throw new CancelledException();
                 }
@@ -594,8 +700,13 @@ public final class MultiThreadDownloader {
 
     // ==================== 多线程分段下载 ====================
 
-    private void downloadSegmented(String url, File partFile, long total, int connections)
+    private void downloadSegmented(String url, File partFile, long total, int connections,
+                                   DownloadCheckpoint checkpoint)
             throws IOException, DownloadException {
+        if (checkpoint.isComplete()) {
+            downloaded.set(total);
+            return;
+        }
         RandomAccessFile raf = null;
         try {
             raf = new RandomAccessFile(partFile, "rw");
@@ -614,12 +725,16 @@ public final class MultiThreadDownloader {
             }
             final long end = Math.min(start + segmentSize - 1, fileTotal - 1);
             final int index = i;
+            final long already = checkpoint.getDone(index);
+            if (already >= end - start + 1) {
+                continue;
+            }
             final String targetUrl = url;
             Thread thread = new Thread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        downloadRange(targetUrl, partFile, start, end, fileTotal);
+                        downloadRange(targetUrl, partFile, start, end, fileTotal, index, checkpoint);
                     } catch (Throwable t) {
                         errors.add(t);
                     }
@@ -647,9 +762,13 @@ public final class MultiThreadDownloader {
             throw new CancelledException();
         }
         checkCancelled();
+        checkPaused();
         if (!errors.isEmpty()) {
             Throwable first = errors.get(0);
             for (Throwable t : errors) {
+                if (t instanceof PausedException) {
+                    throw new PausedException();
+                }
                 if (t instanceof CancelledException) {
                     throw new CancelledException();
                 }
@@ -678,9 +797,16 @@ public final class MultiThreadDownloader {
      */
     private void downloadRange(String url, File partFile, long start, long end, long expectedTotal)
             throws IOException, DownloadException {
-        long position = start;
+        downloadRange(url, partFile, start, end, expectedTotal, 0, null);
+    }
+
+    private void downloadRange(String url, File partFile, long start, long end, long expectedTotal,
+                               int index, DownloadCheckpoint checkpoint)
+            throws IOException, DownloadException {
+        long position = start + (checkpoint == null ? 0 : checkpoint.getDone(index));
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             checkCancelled();
+            checkPaused();
             Response resp = null;
             InputStream in = null;
             RandomAccessFile raf = null;
@@ -709,18 +835,27 @@ public final class MultiThreadDownloader {
                 int n;
                 while (position <= end && (n = in.read(buffer)) != -1) {
                     checkCancelled();
+                    checkPaused();
                     int allowed = (int) Math.min(n, end - position + 1);
                     raf.write(buffer, 0, allowed);
                     position += allowed;
                     downloaded.addAndGet(allowed);
+                    if (checkpoint != null) {
+                        checkpoint.setDone(index, position - start);
+                    }
                 }
                 if (position <= end) {
                     throw new IOException("连接提前结束");
                 }
                 return;
+            } catch (PausedException pe) {
+                throw pe;
             } catch (CancelledException ce) {
                 throw ce;
             } catch (HttpStatusException hse) {
+                if (paused) {
+                    throw new PausedException();
+                }
                 if (cancelled) {
                     throw new CancelledException();
                 }
@@ -728,11 +863,17 @@ public final class MultiThreadDownloader {
                     throw hse;
                 }
             } catch (DownloadException de) {
+                if (paused) {
+                    throw new PausedException();
+                }
                 if (cancelled) {
                     throw new CancelledException();
                 }
                 throw de;
             } catch (IOException ioe) {
+                if (paused) {
+                    throw new PausedException();
+                }
                 if (cancelled) {
                     throw new CancelledException();
                 }
@@ -769,6 +910,7 @@ public final class MultiThreadDownloader {
         String current = initialUrl;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
             checkCancelled();
+            checkPaused();
             HttpURLConnection connection = createConnection(current);
             if (rangeHeader != null) {
                 connection.setRequestProperty("Range", rangeHeader);
@@ -994,6 +1136,50 @@ public final class MultiThreadDownloader {
         if (cancelled || Thread.currentThread().isInterrupted()) {
             cancelled = true;
             throw new CancelledException();
+        }
+    }
+
+    private void checkPaused() throws PausedException {
+        if (paused) {
+            throw new PausedException();
+        }
+    }
+
+    private void startCheckpointSaver(final File file, final DownloadCheckpoint cp) {
+        checkpointRunning = true;
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                while (checkpointRunning) {
+                    try {
+                        Thread.sleep(700L);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                    if (!checkpointRunning) {
+                        break;
+                    }
+                    cp.save(file);
+                }
+                cp.save(file);
+            }
+        }, "wsdl-checkpoint");
+        t.setDaemon(true);
+        checkpointThread = t;
+        t.start();
+    }
+
+    private void stopCheckpointSaver() {
+        checkpointRunning = false;
+        Thread t = checkpointThread;
+        if (t != null) {
+            t.interrupt();
+            try {
+                t.join(800L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            checkpointThread = null;
         }
     }
 

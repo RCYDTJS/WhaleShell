@@ -45,6 +45,7 @@ import com.DR.RF.main.AppState;
 import com.DR.RF.main.BottomNavHelper;
 import com.DR.RF.page.DeepSeekClient;
 import com.DR.RF.terminal.AlpineExec;
+import com.DR.RF.terminal.AlpineStorage;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -286,6 +287,9 @@ public class WhaleActivity extends AppCompatActivity {
                 + "  其它 App 里「用 WhaleShell 打开 / 分享」也会送到这里，不需要我再去翻目录\n"
                 + "• 分头做事：遇到整理目录、批量分析这类任务，我会派子智能体去跑，只把结论带回来\n"
                 + "• 分析项目、写脚本\n"
+                + "• 手机存储互通：Alpine 里的 /mnt/sdcard 就是手机存储（写 /sdcard 也会自动映射），默认读写；可在终端「设置」里改只读或关闭\n"
+                + "• 装常用工具/换国内镜像源：终端「设置」→「Alpine 工具与镜像源…」；长任务可开启后台保活\n"
+                + "• 下载与网盘：给我直链可以加入后台队列（可暂停 / 继续）；夸克 / UC 分享链接可以解析、浏览并选文件下载\n"
                 + "鸿蒙/卓易通上 proot 不可用时，AI 会自动改用系统 Shell；"
                 + "也可以点下方状态栏手动选「仅系统 Shell」。\n"
                 + "右上角「Linux: 开/关」可以随时关闭这个能力。", false);
@@ -1248,6 +1252,11 @@ public class WhaleActivity extends AppCompatActivity {
             } else {
                 sb.append("首次调用时会自动准备环境（可能需要几秒解压 rootfs）。");
             }
+            sb.append("手机存储挂载：").append(AlpineStorage.describe(AlpineStorage.getMode(this)))
+                    .append("。Alpine 内手机存储路径是 /mnt/sdcard（/sdcard、/storage/emulated/0 是软链接）；")
+                    .append("run_linux_command 里可以直接写 /sdcard/... 或 /storage/emulated/0/...，会自动映射到 /mnt/sdcard；")
+                    .append("只读模式下 Alpine 内不能写手机存储（写入会被内核拒绝），不要尝试 chmod 绕过；")
+                    .append("关闭挂载或路径无法映射时命令会自动改用系统 Shell，返回的“后端”字段会注明。");
             sb.append("\n2) read_file / write_file：读写手机存储里的文本文件（~ 表示 /sdcard）。")
                     .append("\n3) list_dir：列出目录内容。")
                     .append("\n4) list_installed_apps：列出手机已安装的应用（应用名 + 包名 + 版本）。")
@@ -1282,6 +1291,12 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("\n25) install_apk / uninstall_app / open_app_settings：安装 APK 或卸载应用都会打开系统确认页，需要用户手动确认，你不能也不得绕过；")
                     .append("卸载会删应用数据，属于危险操作，执行前必须确认应用名和包名；不能卸载 WhaleShell 自身。open_app_settings 只是打开系统应用信息页。")
                     .append("\n26) system_status：查询电池、内存、存储（总量/可用/使用率/各卷）、网络（Wi-Fi/移动数据/以太网/未连接、IP、DNS、是否已验证联网/计费）与设备基础信息；只读，不读取 SSID/MAC/IMEI。")
+                    .append("\n27) download_url：把 http/https 直链加入后台下载队列（多线程分段、断点续传、暂停/继续、失败重试；可设文件名、保存目录、线程数、Referer、Cookie、UA）。")
+                    .append("list_downloads 查看当前任务/进度/排队；pause_download 保留分片暂停；resume_download 从断点继续；cancel_download 取消当前任务并清空队列。")
+                    .append("下载不阻塞对话；大文件下载前先向用户确认，保存目录要说明。不要自己编造下载进度，用 list_downloads 的实际结果。")
+                    .append("\n28) parse_pan_share：解析夸克 / UC 网盘分享并列出目录（可带 folder 看子文件夹、passcode 提取码、cookie）。download_pan_file：把分享里的指定文件解析成直链并加入下载队列（link + path，大文件先确认）。")
+                    .append("夸克 / UC 游客通常只能下图片，非图片文件通常需要已登录 Cookie；需要 Cookie 时请让用户在「网盘分享下载」页自行填写，不要让用户把 Cookie 发到聊天里，也不要在回复里复述。")
+                    .append("只下载用户有权访问的分享；网盘分享链接不要当直链传给 download_url。取链失败时如实说明原因（需要登录 / 提取码错误 / 文件过大 / 分享失效），不要假装已开始下载。")
                     .append("\n附件：用户可以通过输入框左侧的按钮直接发来图片或任意文件，也可以从文件页长按选「发送给 AI」、")
                     .append("或在其它 App 里用 WhaleShell 打开/分享文件。附件会以「[附件]」开头内联在用户消息里，")
                     .append("包含文件的绝对路径、大小和内容：图片会自动用支持视觉的 deepseek-flash 模型，你可以直接看图；")

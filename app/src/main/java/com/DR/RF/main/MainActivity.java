@@ -64,6 +64,7 @@ import com.DR.RF.filelogic.TrashRoots;
 import com.DR.RF.page.AboutActivity;
 import com.DR.RF.page.DownloadActivity;
 import com.DR.RF.page.DuplicateFilesActivity;
+import com.DR.RF.page.PanShareActivity;
 import com.DR.RF.page.FileEditorActivity;
 import com.DR.RF.page.FileSearchActivity;
 import com.DR.RF.page.InstalledAppsActivity;
@@ -515,6 +516,8 @@ if (fileListView != null) {
                     requestSafPermission();
                 } else if (id == R.id.nav_download) {
                     openDownloadActivity();
+                } else if (id == R.id.nav_pan_share) {
+                    startActivity(new Intent(MainActivity.this, PanShareActivity.class));
                 } else if (id == R.id.nav_trash) {
                     openTrash();
                 } else if (id == R.id.nav_duplicates) {
@@ -2389,7 +2392,9 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
             @Override
             protected UpdateChecker.Info doInBackground(Void... voids) {
                 try {
-                    return UpdateChecker.fetchLatest();
+                    String source = getSharedPreferences("settings", MODE_PRIVATE)
+                            .getString("update_source", UpdateChecker.SOURCE_GITCODE);
+                    return UpdateChecker.fetchLatest(source);
                 } catch (Exception e) {
                     e.printStackTrace();
                     return null;

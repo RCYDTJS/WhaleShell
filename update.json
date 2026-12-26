@@ -1,9 +1,21 @@
 {
   "schema": 1,
-  "tag": "V0.1.18.0",
-  "version": "0.1.18.0",
-  "updatedAt": "2026-12-20",
-  "notes": "本次更新（0.1.18.0，versionCode 46）：新增 MT 管理器式「旧 SAF 授权」回退、AI 回复复制（全部 / 选择部分复制），AI 工具从 23 个增加到 34 个（新增 11 个：压缩解压、文件搜索、文本精细编辑、图片/媒体处理、应用管理、系统状态）。\n\n· 旧 SAF 授权：设置 →「实验性功能」→「旧授权（Android/data）」可查看系统仍为 WhaleShell 保留的旧 SAF 树授权；文件页 ⋮ →「Android/data（β）」会自动按「已保存授权 → 旧授权」查找并打开，找不到时给出重新授权/查看旧授权的引导。只读旧授权只能查看文本，不能保存。注意：只能使用 WhaleShell 自己仍被系统保留的旧授权，不能借用 MT 管理器等其它 App 的授权；卸载、清除应用数据、撤销授权后无法恢复；新装且没有旧授权的用户不能靠它访问 Android/data。Android 16（API 37）模拟器上零宽 β 的新授权选择器已无法选中 Android/data；本轮实测了 WhaleShell 自己的旧 Documents 授权自动发现与打开，真正的 Android/data 旧授权因模拟器没有该旧授权而未实测。\n· AI 回复复制：每条 AI 回复下方新增「复制全部」「选择部分复制」；长按 AI 气泡也可弹出复制菜单。部分复制会打开可滚动对话框，长按文字并拖动两端手柄选择范围，再点「复制选中」；也可用系统「复制」菜单/「复制全部」。只复制到剪贴板，不提供导出文件或分享。\n· 压缩 / 解压：compress_files 可把文件或文件夹压缩为 zip / tar.gz；extract_archive 支持 zip / tar / tar.gz / tgz / tar.bz2 / tbz2 / 单文件 gz，内置 Zip Slip 防护，默认跳过已存在文件，不支持 rar / 7z，需 Android 8.0+。\n· 搜索：search_files 可按文件名（包含或 * ? 通配）、内容（字面文本，UTF-8/UTF-16/GB18030，返回行号与片段）、大小、修改时间递归查找；只读、不建索引、不搜二进制；内容搜索单文件超过 1MB 跳过、总量 64MB，最多 3 万文件、默认 50 条 / 20 秒，超限会注明。\n· 文本编辑：edit_file 支持 replace / append / insert_lines / replace_lines / delete_lines；字面替换（非正则），保留原编码与换行风格，默认先备份 <原名>.whale.bak，写回用临时文件并在失败时回滚；二进制、超过 2MB 或结果超过 2MB 会被拒绝。\n· 图片 / 媒体：process_image 支持压缩、等比缩放（不放大）、转换 jpeg / png / webp；按 EXIF 方向摆正并去除 EXIF；JPEG 透明处铺白、PNG 无损；默认生成 _compressed 新文件，不覆盖已有文件（原地替换需 overwrite=true）。media_info 只读查看图片 / 音频 / 视频的尺寸、时长、码率、采样率、声道、标签与轨道信息（图片为未旋转的存储尺寸；模拟器 1 帧录屏的 00:00 不代表真实长视频）。\n· 应用管理：get_app_info 查看版本、UID、安装来源、APK 路径与大小、权限及系统允许时的占用统计；install_apk 只打开系统安装确认页（需手动点 Install，未授权时先打开系统授权页）；uninstall_app 只打开系统卸载确认页（需手动点 Uninstall，拒绝卸载 WhaleShell 自身）；open_app_settings 打开系统应用信息页。新增普通权限 REQUEST_DELETE_PACKAGES（用于调起卸载确认页，不会静默卸载）。\n· 系统状态：system_status 只读查询电池、内存、存储总量/可用/使用率/各卷、网络（是否连接/已连接互联网/是否验证/计费/IP/DNS）、设备基础信息；不读取 SSID/MAC/IMEI；部分设备的电流/功率/验证状态等可能不可用，结果会注明。\n· 安全：系统提示词新增第 20–26 条与规则——修改/覆盖/安装/卸载前先确认；默认不覆盖已有文件；安装/卸载必须由用户在系统确认页手动确认；工具报错或截断要如实说明。\n· 验证：31 个测试类 / 430 个用例，0 失败 0 错误，2 个符号链接用例在 Windows 跳过；在 Android 16（API 37）模拟器逐项实测（Whale 工具通过直接调用工具执行逻辑验证，未发起真实 DeepSeek 调用），覆盖旧授权自动发现、复制全部/选部分、压缩/解压、搜索、编辑编码/换行保留、图片转换/EXIF/透明白底/原地覆盖、WAV 与录屏 MP4 媒体信息、测试 APK 的安装与卸载、系统状态等。\n· 直接覆盖安装即可，不清应用数据。完整说明与限制见 Release 页和 release notes。",
-  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.18.0/WhaleShell_Managet_0.1.18.0.apk",
-  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.18.0"
+  "tag": "V0.1.20.0",
+  "version": "0.1.20.0",
+  "updatedAt": "2026-12-26",
+  "notes": "本次更新（0.1.20.0，versionCode 48）：下载器升级（队列 / 暂停续传 / 取消清理 / 清空链接）、夸克与 UC 网盘分享下载、下载/网盘 AI 工具（34 → 41 个）、「检查更新」支持 GitCode 与 GitHub 双来源。\n\n· 下载器：支持下载队列，当前任务完成/取消后自动开始下一个；4 线程分段时暂停会保留临时分片与断点（不保存 Cookie），点继续从各段断点续传；取消并清理会删除临时分片和断点；下载页新增「清空」按钮。服务器不支持 Range 或单线程时继续会从头下载。\n· 夸克 / UC 网盘分享：侧边栏「网盘分享下载」粘贴分享链接（可带提取码、Cookie），解析后进入文件夹、多选文件并加入后台下载队列。UC 使用 detail 返回的最新 stoken 取链。游客可列目录；非图片文件取链通常需要登录 Cookie，页面会显示中文错误提示；Cookie 只在页面内存使用，不落盘、不上传、不写日志。带真实登录 Cookie 的成功下载未实测。\n· AI 工具（34 → 41）：download_url、list_downloads、pause_download、resume_download、cancel_download、parse_pan_share、download_pan_file；提示词补充下载/网盘用法与 Cookie 安全规则。未做真实 DeepSeek 调用（无 API Key），工具定义与底层逻辑已单测并通过界面实测。\n· 检查更新双来源：更新页可选择 GitCode（默认）或 GitHub，偏好保存在本机，启动静默检查同样使用；任一来源失败会自动切换另一个源，并标明实际来源与备用通道。GitHub 地址：https://github.com/RCYDTJS/WhaleShell/releases ；GitCode 地址：https://gitcode.com/Fantasm_s/WhaleShell/releases 。\n· 验证：39 个测试类 / 499 个用例，0 失败 0 错误，2 个符号链接用例在 Windows 跳过；模拟器实测下载 12 MB/36 MB 分段、44% 暂停 → 继续 → 完成且 SHA-256 一致；夸克/UC 解析与目录浏览、游客取链错误提示；带 Cookie 下载与真机 AI 调用未验证。\n· 直接覆盖安装即可，不清应用数据。完整说明与限制见 Release 页和 release notes。",
+  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
+  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.20.0",
+  "sources": {
+    "gitcode": {
+      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
+      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.20.0"
+    },
+    "github": {
+      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
+      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.20.0"
+    }
+  },
+  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.20.0/WhaleShell_Managet_0.1.20.0.apk",
+  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.20.0"
 }

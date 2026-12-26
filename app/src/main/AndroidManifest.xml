@@ -8,6 +8,9 @@
     <!-- 运行前台服务 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 
+    <!-- 0.1.19.0：后台保活服务在息屏后继续运行长任务（PARTIAL_WAKE_LOCK） -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+
     <!-- MANAGE_EXTERNAL_STORAGE -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
 
@@ -76,6 +79,18 @@
             android:name=".download.DownloadService"
             android:enabled="true"
             android:exported="false"/>
+
+        <!-- 0.1.19.0：后台保活（仅在用户打开开关时运行；低优先级常驻通知 + 唤醒锁） -->
+        <service
+            android:name=".terminal.AlpineKeepAliveService"
+            android:enabled="true"
+            android:exported="false"/>
+
+        <!-- 0.1.19.0：Alpine 工具与镜像源（一键安装常用命令 / 切换国内镜像） -->
+        <activity
+            android:name=".terminal.AlpineToolboxActivity"
+            android:exported="false"
+            android:label="Alpine 工具与镜像源" />
 
         <!-- configChanges：旋转/分屏不重建页面，压缩/解压后台任务不被中断（0.1.14.0） -->
         <activity
@@ -193,6 +208,14 @@
             android:exported="false"
             android:label="文件下载"
             android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 网盘分享下载（0.1.20.0）：夸克 / UC 分享解析、目录浏览、多选入队 -->
+        <activity
+            android:name=".page.PanShareActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:label="网盘分享下载"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- 回收站（0.1.17.0）：移入回收站的文件可恢复 / 彻底删除 -->

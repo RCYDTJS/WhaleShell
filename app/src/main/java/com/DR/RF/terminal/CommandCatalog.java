@@ -18,7 +18,10 @@ import java.util.Locale;
  * <ul>
  *   <li>Alpine（proot）：自带 busybox 与 apk；当前目录 /home 是终端自己的 home
  *       （App 私有目录 files/Linux/home，不是手机共享存储；卸载或清除 App 数据会一起删除）；
- *       看不到手机共享存储 /sdcard；默认以 root 运行。</li>
+ *       默认把手机共享存储 /storage/emulated/0 读写挂载到 /mnt/sdcard（/sdcard、
+ *       /storage/emulated/0、/storage/self/primary 在 Alpine 内是指向它的软链接）；
+ *       终端设置里还可选「只读挂载」（Landlock 禁止写入）或「关闭挂载」（涉及存储的命令
+ *       自动改走系统 Shell）；默认以 root 运行。</li>
  *   <li>系统 Shell（/system/bin/sh，Android 自带 toybox）：可以直接访问 /sdcard；
  *       以 App 的普通用户身份运行，没有 apk，也不能提权；命令和参数随 Android
  *       版本/机型不同而有差异。</li>
@@ -193,33 +196,38 @@ public final class CommandCatalog {
                 "ls -la",
                 "Alpine 与系统 Shell 都有（系统 Shell 是 Android 自带的 toybox 版本，参数比 GNU 少）；"
                         + "默认列出当前目录，Alpine 的当前目录是 /home，系统 Shell 的当前目录是终端 home。"
-                        + "`ls -la /sdcard/Download` 可查看手机存储（需系统 Shell，Alpine 看不到 /sdcard）。",
+                        + "`ls -la /sdcard/Download` 在 Alpine（默认读写/只读挂载时自动映射到 /mnt/sdcard）"
+                        + "与系统 Shell 里都能查看手机存储；关闭挂载后涉及存储的命令会自动改用系统 Shell。",
                 "列出", "列表", "目录", "文件", "查看目录", "list", "dir");
         add(list, "cd", FILE,
                 "切换当前目录",
                 "cd /sdcard/Download",
-                "示例只能在系统 Shell（能访问 /sdcard）里用；Alpine 里看不到手机存储，"
-                        + "请改用 `cd /home`、`cd ..` 或 `cd 子目录名`。不带参数时回到 home，`cd -` 返回上一个目录；"
-                        + "cd 是 shell 内置命令，两种环境都支持。",
+                "cd 是 shell 内置命令，两种环境都支持。默认读写/只读挂载时，在 Alpine 里 "
+                        + "`cd /sdcard/Download` 会进入 /mnt/sdcard/Download（/storage/emulated/0 同样能进）；"
+                        + "关闭挂载后，涉及手机存储的 cd 会自动改用系统 Shell。Alpine 的 /home 是终端自己的目录，"
+                        + "也可 `cd /home`、`cd ..` 或 `cd 子目录名`。不带参数时回到 home，`cd -` 返回上一个目录。",
                 "切换目录", "进入目录", "进入", "目录", "change directory", "跳转");
         add(list, "pwd", FILE,
                 "显示当前所在目录",
                 "pwd",
-                "shell 内置命令，两种环境都有。Alpine 里通常显示 /home（映射到 App 内部的 Linux/home）；"
-                        + "系统 Shell 里显示 App 内部 home 的完整路径。想看手机存储，请切到系统 Shell 后 `cd /sdcard` 再执行 pwd。",
+                "shell 内置命令，两种环境都有。Alpine 里在终端 home 时显示 /home（映射到 App 内部的 Linux/home）；"
+                        + "进入手机存储后会显示 /mnt/sdcard（如 `cd /sdcard` 后是 /mnt/sdcard）；"
+                        + "系统 Shell 里显示真实路径（App 内部 home 的完整路径，或 /storage/emulated/0/...）。",
                 "当前目录", "路径", "位置", "所在目录", "print working directory");
         add(list, "cp", FILE,
                 "复制文件或目录",
                 "cp notes.txt notes.bak",
                 "先有 notes.txt（可先 `touch notes.txt` 或 `echo hello > notes.txt`）；"
                         + "`cp -r docs docs_bak` 递归复制目录；两种环境都有（系统 Shell 是 toybox 版，参数较少）。"
-                        + "Alpine 看不到 /sdcard，系统 Shell 里可复制 `/sdcard/Download` 下的文件。",
+                        + "默认读写/只读挂载的 Alpine 里可以直接复制 `/sdcard/Download`（实际是 /mnt/sdcard）下的文件；"
+                        + "关闭挂载时涉及存储的命令会自动改走系统 Shell。",
                 "复制", "拷贝", "备份", "副本", "copy", "文件");
         add(list, "mv", FILE,
                 "移动或重命名文件/目录",
                 "mv notes.bak notes_old.txt",
                 "同一分区内移动很快；目标已存在会被直接覆盖，先确认；两种环境都有。"
-                        + "把文件移到手机存储（如 `mv notes.txt /sdcard/Download/`）需在系统 Shell 下执行，Alpine 里请移到 /home 下的目录。",
+                        + "把文件移到手机存储（如 `mv notes.txt /sdcard/Download/`）在默认读写挂载的 Alpine 与系统 Shell 里都可执行；"
+                        + "只读挂载下 Alpine 的写入会被 Landlock 拒绝（可改走系统 Shell 或切回读写），关闭挂载时涉及存储的命令会自动改用系统 Shell。",
                 "移动", "重命名", "改名", "剪切", "move", "rename");
         add(list, "rm", FILE,
                 "删除文件",
@@ -561,8 +569,9 @@ public final class CommandCatalog {
                 "下载文件/网页",
                 "wget -O index.html https://example.com",
                 "`-O index.html` 指定保存文件名；需先联网；内置 Alpine 的 busybox 自带 wget，默认下载到当前目录（Alpine 里是 /home）；"
-                        + "系统 Shell 一般没有 wget（toybox 不含）；Alpine 里看不到 /sdcard，要存到手机存储需系统 Shell 且有 wget，"
-                        + "或改用其它应用下载。",
+                        + "系统 Shell 一般没有 wget（toybox 不含）；Alpine 默认读写/只读挂载下可以把文件存到 `/sdcard/Download`"
+                        + "（实际是 /mnt/sdcard/Download；只读时写入会被拒绝，可改存 /home）；关闭挂载时涉及存储的命令会自动改用系统 Shell，"
+                        + "此时可改用其它应用下载，或开启挂载后再用 Alpine 的 wget。",
                 "下载", "网络", "网页", "http", "文件", "保存", "wget");
         add(list, "curl", NET,
                 "发送 HTTP 请求/下载文件",
@@ -610,7 +619,7 @@ public final class CommandCatalog {
                 "scp notes.txt root@192.168.1.10:/tmp/notes.txt",
                 "把当前目录的 notes.txt 复制到远程主机的 /tmp/notes.txt（示例 IP、用户名、路径请按实际修改）；"
                         + "需先 `apk add openssh-client`（仅 Alpine）；系统 Shell 一般没有 scp；"
-                        + "Alpine 里只能访问 /home 下的文件，看不到 /sdcard；输入密码需交互式 shell"
+                        + "Alpine 里可访问 /home 与 /mnt/sdcard（/sdcard、/storage/emulated/0 是软链，能否写入取决于存储挂载模式）；输入密码需交互式 shell"
                         + "（终端默认「自动」模式一般可用，「逐条命令」模式下无法交互）。",
                 "远程", "复制", "传输", "上传", "下载", "服务器", "openssh", "scp");
         add(list, "nc", NET,
@@ -785,7 +794,7 @@ public final class CommandCatalog {
                 "统计目录/文件占用空间",
                 "du -sh .",
                 "`-s` 只显示汇总、`-h` 易读单位；示例统计当前目录总大小（Alpine 的 /home 或系统 Shell 的终端 home）；"
-                        + "`du -sh /sdcard/Download` 可看手机存储里的目录（需系统 Shell）；内置 Alpine 与系统 Shell 通常都有。",
+                        + "`du -sh /sdcard/Download` 可看手机存储里的目录（Alpine 默认读写/只读挂载下映射到 /mnt/sdcard，关闭挂载时自动改用系统 Shell）；内置 Alpine 与系统 Shell 通常都有。",
                 "大小", "占用", "目录大小", "空间", "统计", "磁盘", "du");
         add(list, "mount", DISK,
                 "查看挂载信息",
@@ -819,7 +828,7 @@ public final class CommandCatalog {
                 "apk add git",
                 "仅 Alpine 可用（Alpine 的软件包管理器）；系统 Shell 没有 apk。常用：`apk update` 更新索引、"
                         + "`apk add 包名` 安装、`apk del 包名` 卸载、`apk search 关键字` 搜索、`apk info` 查看已装包；"
-                        + "本应用默认已把软件源换成清华镜像，安装需联网；装到 Alpine 里，不会影响手机系统。",
+                        + "本应用默认已把软件源换成阿里云镜像（也可切清华镜像 / USTC / 官方）；安装需联网；装到 Alpine 里，不会影响手机系统。",
                 "安装", "软件包", "包管理", "alpine", "安装软件", "卸载", "apk", "更新");
         add(list, "apk add", PKG,
                 "安装 Alpine 软件包",
@@ -892,7 +901,7 @@ public final class CommandCatalog {
                 "递归强制删除文件/目录（极危险）",
                 "rm -rf /sdcard/Download/temp",
                 "危险！`-r` 递归删除目录、`-f` 不询问直接删，删掉的文件通常无法恢复。示例只删除 Download 下的 temp 临时目录"
-                        + "（需在系统 Shell 下执行；Alpine 里 /sdcard 不存在，请改为 `/home/temp` 这类路径，并先确认是你自己的临时目录）；"
+                        + "（默认读写挂载的 Alpine 与系统 Shell 均可执行，Alpine 里写 /sdcard 同样会被危险命令确认拦截；只读挂载时可能写失败，关闭挂载时自动改走系统 Shell；也可改为 `/home/temp` 这类 Alpine 自己的临时目录，并先确认是你自己的目录）；"
                         + "`rm -rf /`、`rm -rf /sdcard`、`rm -rf /home`、`rm -rf ~` 等会被 WhaleShell 的危险命令确认拦截，"
                         + "但其它路径不会拦截，仍要自己确认路径；不确定时先 `ls` 看清楚再删。",
                 "删除", "强制删除", "递归删除", "删除目录", "删除文件", "危险", "清空", "remove", "force");

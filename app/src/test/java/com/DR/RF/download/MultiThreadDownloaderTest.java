@@ -555,6 +555,67 @@ public class MultiThreadDownloaderTest {
     }
 
     @Test
+    public void pauseKeepsPartAndCheckpointThenResumeContinuesToCompletion() throws Exception {
+        File dir = outDir("out-pause");
+        File part = new File(dir, ".wsdl-pause.part");
+        File ckpt = new File(dir, "pause.ckpt.json");
+        final MultiThreadDownloader first = new MultiThreadDownloader();
+        final CountDownLatch progressSeen = new CountDownLatch(1);
+        final AtomicReference<Throwable> firstError = new AtomicReference<Throwable>();
+        Thread runner = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    first.execute(new MultiThreadDownloader.Request(base + "/slow.bin", dir, "paused.bin", 4,
+                            null, null, null, part, ckpt), new MultiThreadDownloader.Listener() {
+                        @Override
+                        public void onPrepared(String fileName, long totalBytes, boolean rangeSupported, int connections) {
+                        }
+
+                        @Override
+                        public void onProgress(long downloaded, long totalBytes, long bytesPerSecond) {
+                            if (downloaded > 0) {
+                                progressSeen.countDown();
+                            }
+                        }
+                    });
+                    firstError.set(new AssertionError("暂停后不应正常返回"));
+                } catch (Throwable t) {
+                    firstError.set(t);
+                }
+            }
+        }, "test-pause-runner");
+        runner.start();
+        assertTrue("下载应在 8 秒内产生进度", progressSeen.await(8, TimeUnit.SECONDS));
+        first.pause();
+        runner.join(8000);
+        assertFalse("暂停后下载线程应及时退出", runner.isAlive());
+        assertTrue("应抛出 PausedException，实际：" + firstError.get(),
+                firstError.get() instanceof MultiThreadDownloader.PausedException);
+        // 分段下载会先 setLength(total) 预分配 .part，所以长度应等于总大小；是否续传由断点表决定。
+        assertTrue(".part 应保留且长度等于总大小（预分配）",
+                part.isFile() && part.length() == PAYLOAD_SIZE);
+        DownloadCheckpoint ck = DownloadCheckpoint.load(ckpt, base + "/slow.bin", PAYLOAD_SIZE, 4);
+        assertNotNull("暂停后应保留可读的断点文件", ck);
+        long savedDone = ck.totalDone();
+        assertTrue("断点进度应大于 0", savedDone > 0);
+        assertTrue("断点进度应小于总大小", savedDone < PAYLOAD_SIZE);
+        assertFalse("目标文件不应出现", new File(dir, "paused.bin").exists());
+
+        RecordingListener second = new RecordingListener();
+        MultiThreadDownloader.Result result = new MultiThreadDownloader().execute(
+                new MultiThreadDownloader.Request(base + "/slow.bin", dir, "paused.bin", 4,
+                        null, null, null, part, ckpt), second);
+        assertEquals(PAYLOAD_SIZE, result.totalBytes);
+        assertTrue(result.rangeSupported);
+        assertArrayEquals("续传后文件内容应与原始数据完全一致", payload,
+                Files.readAllBytes(result.file.toPath()));
+        assertNoPartFiles(dir);
+        assertFalse("完成后断点文件应被删除", ckpt.exists());
+        assertTrue("应报告过进度", second.maxDone.get() >= PAYLOAD_SIZE);
+    }
+
+    @Test
     public void rejectsHtmlPageWithHelpfulMessage() throws Exception {
         File dir = outDir("out-html");
         try {

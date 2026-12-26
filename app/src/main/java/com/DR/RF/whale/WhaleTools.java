@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Environment;
 import android.webkit.MimeTypeMap;
 
 import androidx.core.content.FileProvider;
@@ -27,8 +28,19 @@ import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.filelogic.TextEditEngine;
 import com.DR.RF.filelogic.TrashManager;
 import com.DR.RF.filelogic.TrashRoots;
+import com.DR.RF.download.DownloadCenter;
+import com.DR.RF.download.DownloadService;
+import com.DR.RF.download.DownloadUtils;
+import com.DR.RF.download.MultiThreadDownloader;
+import com.DR.RF.pan.PanClient;
+import com.DR.RF.pan.PanDownloadTarget;
+import com.DR.RF.pan.PanEntry;
+import com.DR.RF.pan.PanException;
+import com.DR.RF.pan.PanLink;
+import com.DR.RF.pan.PanShare;
 import com.DR.RF.terminal.AlpineExec;
 import com.DR.RF.terminal.AlpineRuntime;
+import com.DR.RF.terminal.AlpineStorage;
 import com.DR.RF.terminal.DangerGuard;
 
 import org.json.JSONArray;
@@ -93,6 +105,13 @@ public final class WhaleTools {
     public static final String TOOL_UNINSTALL_APP = "uninstall_app";
     public static final String TOOL_OPEN_APP_SETTINGS = "open_app_settings";
     public static final String TOOL_SYSTEM_STATUS = "system_status";
+    public static final String TOOL_DOWNLOAD_URL = "download_url";
+    public static final String TOOL_LIST_DOWNLOADS = "list_downloads";
+    public static final String TOOL_PAUSE_DOWNLOAD = "pause_download";
+    public static final String TOOL_RESUME_DOWNLOAD = "resume_download";
+    public static final String TOOL_CANCEL_DOWNLOAD = "cancel_download";
+    public static final String TOOL_PARSE_PAN_SHARE = "parse_pan_share";
+    public static final String TOOL_DOWNLOAD_PAN_FILE = "download_pan_file";
 
     /** 子智能体最多几轮“思考 + 工具调用” */
     private static final int MAX_SUBAGENT_ROUNDS = 6;
@@ -148,14 +167,18 @@ public final class WhaleTools {
 
         JSONObject runParams = schemaObject();
         putObject(runParams, "properties", object(
-                "command", stringProperty("要执行的 shell 命令。可以直接用 apk、python3、gcc、ls、cat 等 Alpine 里的命令。"),
-                "cwd", stringProperty("工作目录（Alpine 内路径，如 /home、/etc、/tmp）。不填则沿用上次目录，首次为 /home。"),
+                "command", stringProperty("要执行的 shell 命令。可以直接用 apk、python3、gcc、ls、cat 等 Alpine 里的命令；"
+                        + "手机存储路径可写 /mnt/sdcard/...，也可直接写 /sdcard/... 或 /storage/emulated/0/...（会自动映射）。"),
+                "cwd", stringProperty("工作目录（Alpine 内路径，如 /home、/etc、/tmp、/mnt/sdcard/Download；/sdcard 别名也可用）。不填则沿用上次目录，首次为 /home。"),
                 "timeout_seconds", integerProperty("超时时间（秒），默认 120，范围 5-600。")
         ));
         putArray(runParams, "required", arrayOf("command"));
         tools.put(tool(TOOL_RUN_COMMAND,
                 "在内置的 Alpine Linux 虚拟机（proot）里执行一条 shell 命令，返回退出码、工作目录和输出。"
-                        + "适合查看环境、处理文本、安装软件包（apk add）、运行脚本等。若 Alpine 不可用会自动改用系统 Shell。",
+                        + "适合查看环境、处理文本、安装软件包（apk add）、运行脚本、读写手机存储等。"
+                        + "手机主存储默认读写挂载在 Alpine 的 /mnt/sdcard，/sdcard 与 /storage/emulated/0 是它的软链接，"
+                        + "命令里写 /sdcard/... 会自动映射；只读模式下 Alpine 的写入会被拒绝；"
+                        + "关闭存储挂载或路径无法映射时会自动改用系统 Shell（返回的“后端”字段会注明）。若 Alpine 不可用也会改用系统 Shell。",
                 runParams));
 
         JSONObject listParams = schemaObject();
@@ -545,6 +568,67 @@ public final class WhaleTools {
                     subParams));
         }
 
+        JSONObject dlParams = schemaObject();
+        JSONObject dlProps = new JSONObject();
+        put(dlProps, "url", stringProperty("要下载的 http/https 直链。"));
+        put(dlProps, "filename", stringProperty("可选：保存的文件名（含扩展名）。不填则按响应头或 URL 推断。"));
+        put(dlProps, "directory", stringProperty("可选：保存目录，默认 /sdcard/Download（也可写 ~/Download）。"));
+        put(dlProps, "threads", integerProperty("并行连接数，默认 4，范围 1-8。支持 Range 的服务器会多线程分段下载。"));
+        put(dlProps, "referer", stringProperty("可选：Referer 请求头。"));
+        put(dlProps, "cookie", stringProperty("可选：Cookie 请求头。仅本次下载使用，不保存。"));
+        put(dlProps, "user_agent", stringProperty("可选：User-Agent 请求头。"));
+        putObject(dlParams, "properties", dlProps);
+        putArray(dlParams, "required", arrayOf("url"));
+        tools.put(tool(TOOL_DOWNLOAD_URL,
+                "把 http/https 直链加入手机上的后台下载队列（支持多线程分段、断点续传、暂停/继续、失败重试）。"
+                        + "任务不阻塞：加入后用 list_downloads 查看进度；大文件先和用户确认再下载。"
+                        + "只负责下载；网盘分享链接请用 download_pan_file，不要直接当直链传进来。"
+                        + "如果用户给了 Cookie，不要在回复里复述 Cookie。",
+                dlParams));
+
+        JSONObject emptyParams = schemaObject();
+        putObject(emptyParams, "properties", new JSONObject());
+        putArray(emptyParams, "required", arrayOf());
+        tools.put(tool(TOOL_LIST_DOWNLOADS,
+                "查看当前下载状态、正在下载的文件、进度和排队中的任务列表。", emptyParams));
+        tools.put(tool(TOOL_PAUSE_DOWNLOAD,
+                "暂停当前正在进行的下载：保留已下载的分段和断点，之后可以 resume_download 继续。", emptyParams));
+        tools.put(tool(TOOL_RESUME_DOWNLOAD,
+                "继续之前暂停的下载（队列会从断点自动接着下）。", emptyParams));
+        tools.put(tool(TOOL_CANCEL_DOWNLOAD,
+                "取消当前下载并清空下载队列，同时删除这次任务的临时分片和断点文件；已下载完成的其他文件不受影响。"
+                        + "执行前先向用户确认。", emptyParams));
+
+        JSONObject parsePanParams = schemaObject();
+        JSONObject parsePanProps = new JSONObject();
+        put(parsePanProps, "link", stringProperty("夸克或 UC 的分享链接（可以带文字/提取码）。"));
+        put(parsePanProps, "passcode", stringProperty("可选：提取码；链接里已带就不用填。"));
+        put(parsePanProps, "folder", stringProperty("可选：要查看的子文件夹路径，如「数学」或「软件/驱动」；不填就看根目录。"));
+        put(parsePanProps, "cookie", stringProperty("可选：已登录的 pan.quark.cn 或 drive.uc.cn Cookie。夸克/UC 游客通常只能下图片，非图片文件需要登录 Cookie；Cookie 只用于本次调用，不保存。"));
+        putObject(parsePanParams, "properties", parsePanProps);
+        putArray(parsePanParams, "required", arrayOf("link"));
+        tools.put(tool(TOOL_PARSE_PAN_SHARE,
+                "解析夸克 / UC 网盘分享链接并列出目录内容（名称、大小、是否文件夹、路径）。只读，不下载。"
+                        + "看不到内容时可以带 cookie 再试；不要把 Cookie 回显给用户。",
+                parsePanParams));
+
+        JSONObject panDlParams = schemaObject();
+        JSONObject panDlProps = new JSONObject();
+        put(panDlProps, "link", stringProperty("夸克或 UC 的分享链接。"));
+        put(panDlProps, "path", stringProperty("要下载的文件：写文件名（在根目录或当前 folder 下），或从根目录开始的斜杠路径，如「数学/线性代数.pdf」。"));
+        put(panDlProps, "folder", stringProperty("可选：先进入的子文件夹路径；与 path 里的文件名配合。"));
+        put(panDlProps, "passcode", stringProperty("可选：提取码。"));
+        put(panDlProps, "cookie", stringProperty("可选：已登录 Cookie；夸克/UC 非图片文件通常需要它。仅本次使用，不保存。"));
+        put(panDlProps, "threads", integerProperty("并行连接数，默认 4，范围 1-8。"));
+        put(panDlProps, "directory", stringProperty("可选：保存目录，默认 /sdcard/Download。"));
+        putObject(panDlParams, "properties", panDlProps);
+        putArray(panDlParams, "required", arrayOf("link", "path"));
+        tools.put(tool(TOOL_DOWNLOAD_PAN_FILE,
+                "解析夸克 / UC 分享链接，把其中指定文件解析成下载直链并加入后台下载队列（支持暂停/继续、多线程、断点续传）。"
+                        + "先用 parse_pan_share 确认文件和大小，再下载；大文件先和用户确认。"
+                        + "取链失败时会返回具体原因（例如需要登录 Cookie、分享失效、文件过大）。只下载用户有权访问的分享内容。",
+                panDlParams));
+
         android.util.Log.d("WhaleTools", "tool definitions: " + tools.length());
         return tools;
     }
@@ -663,6 +747,27 @@ public final class WhaleTools {
             }
             if (TOOL_SYSTEM_STATUS.equals(name)) {
                 return systemStatus(arguments);
+            }
+            if (TOOL_DOWNLOAD_URL.equals(name)) {
+                return downloadUrl(arguments);
+            }
+            if (TOOL_LIST_DOWNLOADS.equals(name)) {
+                return listDownloads(arguments);
+            }
+            if (TOOL_PAUSE_DOWNLOAD.equals(name)) {
+                return pauseDownload(arguments);
+            }
+            if (TOOL_RESUME_DOWNLOAD.equals(name)) {
+                return resumeDownload(arguments);
+            }
+            if (TOOL_CANCEL_DOWNLOAD.equals(name)) {
+                return cancelDownload(arguments);
+            }
+            if (TOOL_PARSE_PAN_SHARE.equals(name)) {
+                return parsePanShare(arguments);
+            }
+            if (TOOL_DOWNLOAD_PAN_FILE.equals(name)) {
+                return downloadPanFile(arguments);
             }
             if (TOOL_RUN_SUBAGENT.equals(name)) {
                 return runSubAgent(arguments);
@@ -1192,9 +1297,12 @@ public final class WhaleTools {
         } else {
             backend = "首次执行命令时自动准备（优先 Alpine，失败回退系统 Shell）";
         }
+        String storageMode = context == null ? AlpineStorage.MODE_RW : AlpineStorage.getMode(context);
         return "运行环境：Android API " + android.os.Build.VERSION.SDK_INT
                 + "；手机存储根目录 " + AlpineExec.externalRoot().getAbsolutePath()
-                + "（文件工具里 ~ 就表示它）；命令后端：" + backend + "。";
+                + "（文件工具里 ~ 就表示它）；命令后端：" + backend + "。"
+                + "手机存储挂载：" + AlpineStorage.describe(storageMode)
+                + "；Alpine 内手机存储是 /mnt/sdcard（/sdcard、/storage/emulated/0 是软链接，run_linux_command 会自动映射或回退系统 Shell）。";
     }
 
     /** 目标参数是已存在的目录时，保留源文件名 */
@@ -2417,6 +2525,295 @@ public final class WhaleTools {
             return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
         } catch (Exception e) {
             return "读取网页失败：" + e.getMessage();
+        }
+    }
+
+    // ==================== 下载 / 网盘工具 ====================
+
+    private static final class PanView {
+        PanShare share;
+        List<PanEntry> entries;
+        long total;
+        String title;
+        String folder;
+    }
+
+    private static String normalizeFolder(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim().replace('\\', '/');
+        while (s.startsWith("/")) s = s.substring(1);
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s;
+    }
+
+    private static PanEntry findEntry(List<PanEntry> entries, String name, boolean wantDir) {
+        for (PanEntry e : entries) {
+            if (e.dir == wantDir && e.name.equals(name)) return e;
+        }
+        for (PanEntry e : entries) {
+            if (e.dir == wantDir && e.name.equalsIgnoreCase(name)) return e;
+        }
+        return null;
+    }
+
+    private PanView browsePan(String linkText, String passcode, String cookie, String folderRaw)
+            throws Exception {
+        PanShare cur = PanClient.resolve(linkText, passcode == null ? "" : passcode.trim(), cookie);
+        List<PanEntry> entries = cur.entries;
+        long total = cur.total;
+        String title = cur.title;
+        String folder = normalizeFolder(folderRaw);
+        if (!folder.isEmpty()) {
+            for (String seg : folder.split("/")) {
+                if (seg.isEmpty()) continue;
+                PanEntry dir = findEntry(entries, seg, true);
+                if (dir == null) {
+                    throw new PanException("找不到子文件夹「" + seg + "」。可以先用 parse_pan_share 查看当前目录。");
+                }
+                PanClient.Listing listing = PanClient.listAll(cur.provider, cur.pwdId,
+                        cur.stoken, dir.fid, cookie);
+                cur = cur.withStoken(listing.stoken);
+                entries = listing.entries;
+                total = listing.total;
+                if (listing.title != null && !listing.title.isEmpty()) title = listing.title;
+            }
+        }
+        PanView v = new PanView();
+        v.share = cur;
+        v.entries = entries;
+        v.total = total;
+        v.title = title;
+        v.folder = folder;
+        return v;
+    }
+
+    private static String describePanError(PanException e) {
+        String msg = e.getMessage() == null ? "网盘操作失败" : e.getMessage();
+        if (e.needLogin) {
+            msg += "\n这个文件需要登录 Cookie。请让用户在「网盘分享下载」页填写已登录的 "
+                    + "pan.quark.cn 或 drive.uc.cn Cookie（不要把 Cookie 发到聊天里），或由用户手动下载。";
+        }
+        return msg;
+    }
+
+    private static String panProviderLabel(String provider) {
+        return PanLink.QUARK.equals(provider) ? "夸克网盘" : "UC 网盘";
+    }
+
+    private String parsePanShare(JSONObject args) {
+        String link = args.optString("link", "").trim();
+        if (link.isEmpty()) return "缺少 link 参数。";
+        String passcode = args.optString("passcode", "");
+        String cookie = args.optString("cookie", "").trim();
+        String folder = args.optString("folder", "");
+        try {
+            PanView v = browsePan(link, passcode, cookie, folder);
+            StringBuilder sb = new StringBuilder();
+            sb.append(panProviderLabel(v.share.provider)).append(" · ").append(v.title).append('\n');
+            sb.append("当前目录：").append(v.folder.isEmpty() ? "根目录" : v.folder).append('\n');
+            sb.append("条目：").append(v.entries.size()).append(" 项");
+            if (v.total > v.entries.size()) sb.append("（分享总计约 ").append(v.total).append(" 项）");
+            sb.append('\n');
+            int limit = Math.min(v.entries.size(), 100);
+            for (int i = 0; i < limit; i++) {
+                PanEntry e = v.entries.get(i);
+                if (e.dir) {
+                    sb.append(" [文件夹] ").append(e.name).append('\n');
+                } else {
+                    sb.append(" - ").append(e.name).append("  (").append(DownloadUtils.formatBytes(e.size))
+                            .append(")\n");
+                }
+            }
+            if (v.entries.size() > limit) {
+                sb.append(" …还有 ").append(v.entries.size() - limit).append(" 项未显示。\n");
+            }
+            sb.append("\n下载某个文件请调用 download_pan_file（link + path）；path 可写文件名，也可写「文件夹/文件名」；")
+                    .append("要查看子文件夹请用 parse_pan_share 的 folder 参数。夸克 / UC 非图片文件通常需要登录 Cookie。");
+            return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+        } catch (PanException e) {
+            return describePanError(e);
+        } catch (Exception e) {
+            return "解析分享失败：" + e.getMessage();
+        }
+    }
+
+    private File resolveDownloadDir(String raw) {
+        File root = AlpineExec.externalRoot();
+        String d = raw == null ? "" : raw.trim();
+        if (d.isEmpty()) {
+            d = new File(root, Environment.DIRECTORY_DOWNLOADS).getAbsolutePath();
+        } else if ("/sdcard".equals(d)) {
+            d = root.getAbsolutePath();
+        } else if (d.startsWith("/sdcard/")) {
+            d = new File(root, d.substring("/sdcard/".length())).getAbsolutePath();
+        } else if (d.startsWith("~/")) {
+            d = new File(root, d.substring(2)).getAbsolutePath();
+        } else if (!d.startsWith("/")) {
+            d = new File(root, d).getAbsolutePath();
+        }
+        File dir = new File(d);
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) return null;
+        return dir;
+    }
+
+    private String startDownloadServiceNote() {
+        try {
+            DownloadService.start(context);
+            return "";
+        } catch (Exception e) {
+            return "\n（提示：前置保活服务启动失败，请保持应用在前台，或重新打开文件下载页）";
+        }
+    }
+
+    private String downloadUrl(JSONObject args) {
+        String raw = args.optString("url", "").trim();
+        String url = DownloadUtils.extractUrl(raw);
+        if (url == null || !DownloadUtils.isHttpUrl(url)) {
+            return "url 不是有效的 http/https 链接。网盘分享链接请用 download_pan_file。";
+        }
+        String name = args.optString("filename", "").trim();
+        if (!name.isEmpty()) {
+            String problem = DownloadUtils.validateUserFileName(name);
+            if (problem != null) return "filename 不合法：" + problem;
+        }
+        File dir = resolveDownloadDir(args.optString("directory", ""));
+        if (dir == null) return "保存目录不存在且无法创建。";
+        String referer = args.optString("referer", "").trim();
+        if (!referer.isEmpty() && !DownloadUtils.isHttpUrl(referer)) return "referer 不是有效的 http/https 链接。";
+        String cookie = args.optString("cookie", "").trim();
+        String ua = args.optString("user_agent", "").trim();
+        int threads = DownloadUtils.normalizeThreads(args.optInt("threads", DownloadUtils.DEFAULT_THREADS));
+        MultiThreadDownloader.Request request = new MultiThreadDownloader.Request(url, dir,
+                name.isEmpty() ? null : name, threads,
+                referer.isEmpty() ? null : referer,
+                cookie.isEmpty() ? null : cookie,
+                ua.isEmpty() ? null : ua);
+        DownloadCenter center = DownloadCenter.get();
+        center.init(context);
+        if (!center.enqueue(request)) return "加入下载队列失败（当前任务状态不允许，或链接无效）。";
+        String note = startDownloadServiceNote();
+        DownloadCenter.Snapshot s = center.getSnapshot();
+        return "已加入下载队列。\n保存目录：" + dir.getAbsolutePath()
+                + "\n文件名：" + (name.isEmpty() ? "按响应头/URL 自动确定" : name)
+                + "\n线程：" + threads + "\n当前状态：" + s.state + "；排队 " + s.queued + " 项" + note
+                + "\n用 list_downloads 查看进度；pause_download / resume_download / cancel_download 控制。";
+    }
+
+    private String listDownloads(JSONObject args) {
+        DownloadCenter center = DownloadCenter.get();
+        center.init(context);
+        List<DownloadCenter.TaskInfo> tasks = center.getTaskInfos();
+        DownloadCenter.Snapshot s = center.getSnapshot();
+        if (tasks.isEmpty() && s.state == DownloadCenter.State.IDLE) {
+            return "下载队列为空（没有进行中或排队的任务）。";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("总体状态：").append(s.state)
+                .append("；排队：").append(s.queued).append(" 项\n");
+        if (s.error != null && !s.error.isEmpty()) sb.append("最近错误：").append(s.error).append('\n');
+        if (tasks.isEmpty()) {
+            sb.append("当前：").append(s.fileName == null ? "（准备中）" : s.fileName)
+                    .append("  ").append(DownloadUtils.formatBytes(s.downloaded));
+            if (s.total > 0) sb.append(" / ").append(DownloadUtils.formatBytes(s.total));
+            sb.append("  ").append(s.speed > 0 ? DownloadUtils.formatSpeed(s.speed) : "");
+        } else {
+            for (int i = 0; i < tasks.size(); i++) {
+                DownloadCenter.TaskInfo t = tasks.get(i);
+                sb.append(i + 1).append(". [").append(t.status).append("] ").append(t.name)
+                        .append("  ").append(DownloadUtils.formatBytes(t.downloaded));
+                if (t.total > 0) sb.append(" / ").append(DownloadUtils.formatBytes(t.total));
+                sb.append("  → ").append(t.dirPath).append('\n');
+            }
+        }
+        return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String pauseDownload(JSONObject args) {
+        DownloadCenter center = DownloadCenter.get();
+        center.init(context);
+        DownloadCenter.State st = center.getSnapshot().state;
+        if (center.isPaused() || st == DownloadCenter.State.PAUSED) return "当前下载已经处于暂停状态。";
+        if (!center.isActive()) return "当前没有正在进行的下载，无法暂停（状态：" + st + "）。";
+        center.pause();
+        return "已请求暂停下载：会保留已下载的分段和断点，之后可用 resume_download 继续。";
+    }
+
+    private String resumeDownload(JSONObject args) {
+        DownloadCenter center = DownloadCenter.get();
+        center.init(context);
+        DownloadCenter.State st = center.getSnapshot().state;
+        if (center.isActive()) return "当前正在下载中，无需继续。";
+        if (!center.isPaused()) return "没有已暂停的任务可继续（状态：" + st + "）。";
+        boolean ok = center.resume();
+        if (!ok) return "继续下载失败：没有可恢复的暂停任务。";
+        String note = startDownloadServiceNote();
+        return "已继续下载，将从断点接着下。" + note;
+    }
+
+    private String cancelDownload(JSONObject args) {
+        DownloadCenter center = DownloadCenter.get();
+        center.init(context);
+        DownloadCenter.State st = center.getSnapshot().state;
+        if (st == DownloadCenter.State.IDLE) return "当前没有可取消的下载任务。";
+        center.cancel();
+        return "已请求取消当前下载并清空队列，同时清理这次任务的临时分片和断点文件。已完成的其它文件不受影响。";
+    }
+
+    private String downloadPanFile(JSONObject args) {
+        String link = args.optString("link", "").trim();
+        if (link.isEmpty()) return "缺少 link 参数。";
+        String path = args.optString("path", "").trim().replace('\\', '/');
+        if (path.isEmpty()) return "缺少 path 参数（文件名或 文件夹/文件名）。";
+        while (path.startsWith("/")) path = path.substring(1);
+        while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        String folder = args.optString("folder", "");
+        int slash = path.lastIndexOf('/');
+        String fileName = path;
+        if (slash >= 0) {
+            String extra = path.substring(0, slash);
+            folder = folder.trim().isEmpty() ? extra : (normalizeFolder(folder) + "/" + extra);
+            fileName = path.substring(slash + 1);
+        }
+        if (fileName.isEmpty()) return "path 需要以文件名结尾。";
+        String passcode = args.optString("passcode", "");
+        String cookie = args.optString("cookie", "").trim();
+        File dir = resolveDownloadDir(args.optString("directory", ""));
+        if (dir == null) return "保存目录不存在且无法创建。";
+        try {
+            PanView v = browsePan(link, passcode, cookie, folder);
+            PanEntry file = findEntry(v.entries, fileName, false);
+            if (file == null) {
+                StringBuilder names = new StringBuilder();
+                int n = 0;
+                for (PanEntry e : v.entries) {
+                    if (e.dir || n >= 12) continue;
+                    if (names.length() > 0) names.append("、");
+                    names.append(e.name);
+                    n++;
+                }
+                return "在目录「" + (normalizeFolder(folder).isEmpty() ? "根目录" : normalizeFolder(folder))
+                        + "」里找不到文件「" + fileName + "」。"
+                        + (names.length() == 0 ? "该目录下没有文件，可能是子文件夹，请用 parse_pan_share 查看 folder。"
+                        : "该目录下的文件有：" + names + "。");
+            }
+            PanDownloadTarget target = PanClient.resolveDownload(v.share, file, cookie);
+            String safeName = DownloadUtils.sanitizeFileName(file.name);
+            if (safeName == null || safeName.trim().isEmpty()) safeName = "download.bin";
+            int threads = DownloadUtils.normalizeThreads(args.optInt("threads", DownloadUtils.DEFAULT_THREADS));
+            MultiThreadDownloader.Request request = new MultiThreadDownloader.Request(
+                    target.url, dir, safeName, threads, target.referer, target.cookie, target.userAgent);
+            DownloadCenter center = DownloadCenter.get();
+            center.init(context);
+            if (!center.enqueue(request)) return "加入下载队列失败（当前任务状态不允许，或直链无效）。";
+            String note = startDownloadServiceNote();
+            return "已把网盘文件加入下载队列。\n文件：" + file.name + "（" + DownloadUtils.formatBytes(file.size) + "）"
+                    + "\n来源：" + panProviderLabel(v.share.provider) + " · " + v.title
+                    + "\n保存目录：" + dir.getAbsolutePath() + "\n当前状态：" + center.getSnapshot().state + note
+                    + "\n用 list_downloads 查看进度；pause_download / resume_download / cancel_download 控制。";
+        } catch (PanException e) {
+            return "网盘取链失败：" + describePanError(e);
+        } catch (Exception e) {
+            return "网盘下载失败：" + e.getMessage();
         }
     }
 

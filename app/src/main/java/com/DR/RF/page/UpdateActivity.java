@@ -2,6 +2,7 @@ package com.DR.RF.page;
 
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -11,6 +12,8 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -51,8 +54,13 @@ public class UpdateActivity extends AppCompatActivity {
     private LinearLayout progressBox;
     private Button btnCheck;
     private Button btnAction;
+    private RadioGroup rgSource;
+    private RadioButton rbGitCode;
+    private RadioButton rbGitHub;
 
     private int state = STATE_IDLE;
+    private int checkGeneration = 0;
+    private String preferredSource = UpdateChecker.SOURCE_GITCODE;
     private UpdateChecker.Info info;
     private File apkFile;
     private File pendingApk;
@@ -113,6 +121,31 @@ public class UpdateActivity extends AppCompatActivity {
         progressBox = findViewById(R.id.update_progress_box);
         btnCheck = findViewById(R.id.btn_update_check);
         btnAction = findViewById(R.id.btn_update_action);
+        rgSource = findViewById(R.id.rg_update_source);
+        rbGitCode = findViewById(R.id.rb_update_gitcode);
+        rbGitHub = findViewById(R.id.rb_update_github);
+        preferredSource = UpdateChecker.normalizeSource(getSharedPreferences("settings",
+                MODE_PRIVATE).getString("update_source", UpdateChecker.SOURCE_GITCODE));
+        rbGitCode.setChecked(UpdateChecker.SOURCE_GITCODE.equals(preferredSource));
+        rbGitHub.setChecked(UpdateChecker.SOURCE_GITHUB.equals(preferredSource));
+        rgSource.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                String next = checkedId == R.id.rb_update_github
+                        ? UpdateChecker.SOURCE_GITHUB : UpdateChecker.SOURCE_GITCODE;
+                if (next.equals(preferredSource)) {
+                    return;
+                }
+                preferredSource = next;
+                SharedPreferences.Editor editor = getSharedPreferences("settings",
+                        MODE_PRIVATE).edit();
+                editor.putString("update_source", next);
+                editor.apply();
+                if (state != STATE_DOWNLOADING && state != STATE_READY) {
+                    checkNow();
+                }
+            }
+        });
 
         tvCurrentVersion.setText(currentVersion());
         tvLatestVersion.setText("最新版本：—");
@@ -217,6 +250,8 @@ public class UpdateActivity extends AppCompatActivity {
         if (UpdateDownloader.get().isRunning()) {
             return;
         }
+        final int generation = ++checkGeneration;
+        final String source = preferredSource;
         state = STATE_CHECKING;
         applyState();
         // 新一轮检查：清掉上一次结果，出错时「浏览器打开发布页」才不会沿用旧版本链接
@@ -231,10 +266,13 @@ public class UpdateActivity extends AppCompatActivity {
             @Override
             public void run() {
                 try {
-                    final UpdateChecker.Info fetched = UpdateChecker.fetchLatest();
+                    final UpdateChecker.Info fetched = UpdateChecker.fetchLatest(source);
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            if (generation != checkGeneration || isFinishing()) {
+                                return;
+                            }
                             applyInfo(fetched);
                         }
                     });
@@ -242,6 +280,9 @@ public class UpdateActivity extends AppCompatActivity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            if (generation != checkGeneration || isFinishing()) {
+                                return;
+                            }
                             state = STATE_ERROR;
                             applyState();
                             // UpdateChecker 的失败文案已自带「更新检查失败… / GitCode 接口限流…」，不要重复加前缀
@@ -249,7 +290,10 @@ public class UpdateActivity extends AppCompatActivity {
                             if (message == null || message.trim().isEmpty()) {
                                 message = "未知错误";
                             }
-                            if (!message.startsWith("更新检查失败") && !message.startsWith("GitCode")) {
+                            if (!message.startsWith("更新检查失败")
+                                    && !message.contains("接口限流")
+                                    && !message.startsWith("GitCode")
+                                    && !message.startsWith("GitHub")) {
                                 message = "检查失败：" + message;
                             }
                             tvStatus.setText(message);
@@ -272,8 +316,9 @@ public class UpdateActivity extends AppCompatActivity {
         tvReleaseNotes.setText(fetched.notes == null || fetched.notes.trim().isEmpty()
                 ? "（该版本没有填写更新说明）" : fetched.notes);
 
-        // 主 API 被限流（429）时会自动改走备用清单；在状态里如实标出，避免用户以为没生效
-        String via = fetched.fallback ? "（备用通道）" : "";
+        // 如实标出这次结果实际来自哪个源、是否走了备用通道（自动切换 / 清单 / git refs）
+        String via = "（来源：" + UpdateChecker.sourceLabel(fetched.source)
+                + (fetched.fallback ? "，备用通道" : "") + "）";
         if (UpdateChecker.compareVersions(fetched.tag, current) > 0) {
             if (fetched.apkUrl != null) {
                 state = STATE_UPDATE_AVAILABLE;
@@ -293,6 +338,10 @@ public class UpdateActivity extends AppCompatActivity {
     private void applyState() {
         boolean downloading = state == STATE_DOWNLOADING;
         btnCheck.setEnabled(!downloading && state != STATE_CHECKING);
+        boolean canSwitchSource = !downloading && state != STATE_CHECKING;
+        rgSource.setEnabled(canSwitchSource);
+        rbGitCode.setEnabled(canSwitchSource);
+        rbGitHub.setEnabled(canSwitchSource);
         btnAction.setVisibility(state == STATE_UPDATE_AVAILABLE || state == STATE_NO_APK
                 || state == STATE_READY || state == STATE_DOWNLOADING || state == STATE_ERROR
                 ? View.VISIBLE : View.GONE);
@@ -354,7 +403,8 @@ public class UpdateActivity extends AppCompatActivity {
     }
 
     private void openReleasePage() {
-        String url = info != null ? info.pageUrl : UpdateChecker.RELEASES_PAGE;
+        String url = info != null ? info.pageUrl
+                : UpdateChecker.releasesPageFor(preferredSource);
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception e) {
@@ -364,7 +414,8 @@ public class UpdateActivity extends AppCompatActivity {
 
     /** 应用内下载慢时的备用方案：交给浏览器（支持多线程 / 断点续传） */
     private void openApkInBrowser() {
-        String url = info != null && info.apkUrl != null ? info.apkUrl : UpdateChecker.RELEASES_PAGE;
+        String url = info != null && info.apkUrl != null ? info.apkUrl
+                : UpdateChecker.releasesPageFor(preferredSource);
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception e) {

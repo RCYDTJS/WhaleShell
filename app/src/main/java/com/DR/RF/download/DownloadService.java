@@ -60,6 +60,7 @@ public class DownloadService extends Service implements DownloadCenter.Listener 
     public void onCreate() {
         super.onCreate();
         ensureChannel();
+        DownloadCenter.get().init(this);
         DownloadCenter.get().addListener(this);
         // startForegroundService 要求在 5 秒内进入前台；这里先用当前快照发一条通知。
         try {
@@ -105,6 +106,10 @@ public class DownloadService extends Service implements DownloadCenter.Listener 
                 break;
             case FAILED:
                 finishWithResult(snapshot, false);
+                break;
+            case PAUSED:
+                // 暂停时保留临时文件与断点，退出前台；用户回到下载页点「继续」时会重新启动本服务。
+                finishQuietly();
                 break;
             case CANCELLED:
             case IDLE:

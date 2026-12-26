@@ -159,6 +159,60 @@
                     android:text="准备检查…"
                     android:textColor="@color/ui_set_pill_text"
                     android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="更新源"
+                        android:textColor="@color/app_text_secondary"
+                        android:textSize="12sp" />
+
+                    <RadioGroup
+                        android:id="@+id/rg_update_source"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/rb_update_gitcode"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/app_accent"
+                            android:checked="true"
+                            android:paddingEnd="10dp"
+                            android:paddingStart="4dp"
+                            android:text="GitCode"
+                            android:textColor="@color/app_text_primary"
+                            android:textSize="13sp" />
+
+                        <RadioButton
+                            android:id="@+id/rb_update_github"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/app_accent"
+                            android:text="GitHub"
+                            android:textColor="@color/app_text_primary"
+                            android:textSize="13sp" />
+                    </RadioGroup>
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="GitCode 国内访问更稳；GitHub 作为海外备用。所选源不可用时会自动切换另一个源。"
+                    android:textColor="@color/app_text_muted"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <!-- ===== 更新内容 ===== -->

@@ -218,14 +218,29 @@ public final class AlpineExec {
         String marker = newMarker();
         long start = System.currentTimeMillis();
         Result result;
+        String externalRoot = externalRoot().getAbsolutePath();
+        String homeRoot = AlpineRuntime.getHomeDir(context).getAbsolutePath();
+        String routeNote = "";
         if (alpineUsable) {
-            String backend = backendLabel;
-            result = runWithVariant(spec, variant, buildCommandScript(command, marker), target,
-                    timeoutMs, marker, backend);
+            // 手机存储路由：可映射时在 Alpine 内走 /mnt/sdcard；否则（或挂载关闭时）回退系统 Shell
+            AlpinePathRouter.Plan plan = AlpinePathRouter.plan(
+                    command, target, AlpineStorage.getMode(context), externalRoot, homeRoot);
+            routeNote = plan.note;
+            if (plan.useSystemShell) {
+                String backend = backendLabel + " → 系统 Shell（存储回退）";
+                result = runSystemShell(buildSystemScript(plan.command, marker),
+                        resolveSystemCwd(plan.cwd), timeoutMs, marker, backend);
+            } else {
+                String backend = backendLabel;
+                result = runWithVariant(spec, variant, buildCommandScript(plan.command, marker), plan.cwd,
+                        timeoutMs, marker, backend);
+            }
         } else {
+            // 没有 Alpine 时始终是系统 Shell：把 /mnt/sdcard、/sdcard、/home 等统一改写成真实路径
+            String systemCommand = AlpinePathRouter.rewriteForSystem(command, externalRoot, homeRoot);
             File dir = resolveSystemCwd(target);
             String backend = backendLabel;
-            result = runSystemShell(buildSystemScript(command, marker), dir, timeoutMs, marker, backend);
+            result = runSystemShell(buildSystemScript(systemCommand, marker), dir, timeoutMs, marker, backend);
         }
         if (result.completed && result.cwd != null && !result.cwd.isEmpty()) {
             synchronized (this) {
@@ -233,7 +248,11 @@ public final class AlpineExec {
             }
         }
         // 用最终耗时重建结果，避免把读循环里的时间算漏
-        return new Result(result.completed, result.timedOut, result.exitCode, result.output,
+        String output = result.output == null ? "" : result.output;
+        if (routeNote != null && !routeNote.isEmpty()) {
+            output = "[路由] " + routeNote + "\n" + output;
+        }
+        return new Result(result.completed, result.timedOut, result.exitCode, output,
                 result.cwd, result.backend, System.currentTimeMillis() - start);
     }
 
@@ -388,7 +407,7 @@ public final class AlpineExec {
         }
     }
 
-    /** 系统 Shell 下把 guest 风格路径（/home）映射到手机真实路径 */
+    /** 系统 Shell 下把 guest / 存储路径（/home、/mnt/sdcard、/sdcard 等）映射到手机真实路径 */
     private File resolveSystemCwd(String requested) {
         File home = AlpineRuntime.getHomeDir(context);
         if (!home.exists()) {
@@ -397,16 +416,17 @@ public final class AlpineExec {
         if (requested == null || requested.trim().isEmpty()) {
             return home;
         }
-        String path = requested.trim();
-        if ("/home".equals(path)) {
-            return home;
-        }
-        if (path.startsWith("/home/")) {
-            return new File(home, path.substring("/home/".length()));
-        }
+        String path = AlpinePathRouter.toSystemPath(requested.trim(),
+                externalRoot().getAbsolutePath(), home.getAbsolutePath());
         File direct = new File(path);
         if (direct.isDirectory()) {
             return direct;
+        }
+        // 目录不存在（比如刚删掉）：回退到手机存储根或 Alpine home，避免 ProcessBuilder 直接失败
+        File ext = externalRoot();
+        if (ext.isDirectory() && (path.equals(AlpinePathRouter.HOST_ROOT)
+                || path.startsWith(AlpinePathRouter.HOST_ROOT + "/"))) {
+            return ext;
         }
         return home;
     }

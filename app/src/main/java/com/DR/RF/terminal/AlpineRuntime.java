@@ -526,7 +526,9 @@ public final class AlpineRuntime {
                 writeFile(abiMarker, abi + "\n");
             }
             ensureResolvConf(root);
-            ensureAlpineRepos(root);
+            ensureAlpineRepos(root, AlpineMirrors.getId(context));
+            String storageMode = AlpineStorage.getMode(context);
+            AlpineStorage.ensureGuestLayout(root, storageMode);
 
             File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
             File proot = new File(nativeDir, "libproot.so");
@@ -563,30 +565,59 @@ public final class AlpineRuntime {
             }
 
             // 注意：/dev/pts 在部分兼容层（如鸿蒙卓易通）不可 bind，这里不再绑定
-            String[] prootArgs = new String[]{
-                    "--kill-on-exit",
-                    "--link2symlink",
-                    "-0",
-                    "-r", root.getAbsolutePath(),
-                    "-b", "/dev",
-                    "-b", "/proc",
-                    "-b", "/sys",
-                    "-b", home.getAbsolutePath() + ":/home",
-                    "-w", "/home",
-                    "/usr/bin/env", "-i",
-                    "HOME=/home",
-                    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                    "TERM=xterm-256color",
-                    "LANG=C.UTF-8",
-                    "PS1=WSM \\[\\e[1;36m\\]\\t \\[\\e[1;32m\\]$? \\[\\e[1;34m\\]\\w \\[\\e[1;31m\\]\\$\\[\\e[0m\\] ",
-                    "/bin/sh", "-l"
-            };
+            List<String> argList = new ArrayList<>();
+            argList.add("--kill-on-exit");
+            argList.add("--link2symlink");
+            argList.add("-0");
+            argList.add("-r");
+            argList.add(root.getAbsolutePath());
+            argList.add("-b");
+            argList.add("/dev");
+            argList.add("-b");
+            argList.add("/proc");
+            argList.add("-b");
+            argList.add("/sys");
+            // 手机存储 → Alpine 的 /mnt/sdcard（读写或只读；off 时不绑定）
+            if (AlpineStorage.isMounted(storageMode)) {
+                argList.add("-b");
+                argList.add(AlpineStorage.getExternalRoot().getAbsolutePath()
+                        + ":" + AlpinePathRouter.GUEST_ROOT);
+            }
+            argList.add("-b");
+            argList.add(home.getAbsolutePath() + ":/home");
+            argList.add("-w");
+            argList.add("/home");
+            argList.add("/usr/bin/env");
+            argList.add("-i");
+            argList.add("HOME=/home");
+            argList.add("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+            argList.add("TERM=xterm-256color");
+            argList.add("LANG=C.UTF-8");
+            argList.add("PS1=WSM \\[\\e[1;36m\\]\\t \\[\\e[1;32m\\]$? \\[\\e[1;34m\\]\\w \\[\\e[1;31m\\]\\$\\[\\e[0m\\] ");
+            argList.add("/bin/sh");
+            argList.add("-l");
+            String[] prootArgs = argList.toArray(new String[0]);
+
+            // 只读模式：先经过 Landlock 包装器（强制只读），再 exec 真正的 proot。
+            // 包装器缺失或内核不支持时直接失败，绝不悄悄以可写方式运行。
+            String launchPath = proot.getAbsolutePath();
+            if (AlpineStorage.isReadOnly(storageMode)) {
+                File wrapper = new File(nativeDir, "liblandlockwrap.so");
+                if (!wrapper.isFile()) {
+                    fail(progress, "只读挂载需要 Landlock 沙箱组件（liblandlockwrap.so），"
+                            + "但当前安装包缺少该文件。请重新安装 APK，或把存储挂载改为「读写 / 关闭」");
+                    return null;
+                }
+                launchPath = wrapper.getAbsolutePath();
+                env.put("WHALE_PROOT_REAL", proot.getAbsolutePath());
+                env.put("WHALE_LANDLOCK_RW", AlpineStorage.buildLandlockRwPaths(context));
+            }
 
             String version = readFirstLineOrEmpty(release);
             if (version.isEmpty()) {
                 version = "?";
             }
-            return new ExecSpec(proot.getAbsolutePath(), prootArgs, env, abi,
+            return new ExecSpec(launchPath, prootArgs, env, abi,
                     "Alpine Linux " + version + " (" + abi + " · proot)", root, home);
         } catch (Exception e) {
             fail(progress, "Alpine 初始化异常：" + e);
@@ -742,25 +773,11 @@ public final class AlpineRuntime {
     }
 
     /**
-     * 默认软件源指向 dl-cdn.alpinelinux.org，国内经常很慢或连不上，
-     * 这里在没有自定义源时换成清华镜像（只改默认源，用户自己改过的不动）。
+     * 按用户在「Alpine 工具与镜像源」里选择的镜像重写 /etc/apk/repositories。
+     * 默认阿里云（模拟器实测清华 TUNA 的 apk 索引会 Permission denied）；切换后新开的会话/工具箱安装会使用新源（旧会话重启后生效）。
      */
-    private static void ensureAlpineRepos(File root) {
-        File repos = new File(root, "etc/apk/repositories");
-        String current = readFileContent(repos).trim();
-        if (!current.isEmpty() && !current.contains("dl-cdn.alpinelinux.org")) {
-            return;
-        }
-        String version = readFirstLineOrEmpty(new File(root, "etc/alpine-release"));
-        String branch = "v3.20";
-        if (!version.isEmpty()) {
-            String[] parts = version.split("\\.");
-            if (parts.length >= 2) {
-                branch = "v" + parts[0] + "." + parts[1];
-            }
-        }
-        String base = "https://mirrors.tuna.tsinghua.edu.cn/alpine/" + branch;
-        writeFile(repos, base + "/main\n" + base + "/community\n");
+    private static void ensureAlpineRepos(File root, String mirrorId) {
+        AlpineMirrors.writeRepos(root, mirrorId);
     }
 
     private static String readFileContent(File file) {

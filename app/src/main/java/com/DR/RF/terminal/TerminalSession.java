@@ -59,6 +59,7 @@ public class TerminalSession {
     /** 自检命令：用 shell 内置命令汇报，检查外部命令 ls 与绝对路径是否正常 */
     private static final String SELFTEST_COMMAND =
             "echo __DFM_ST_BEGIN__; "
+            + "cd / && echo __DFM_ST_CD_OK__; "
             + "/bin/ls / >/tmp/.dfm_st 2>&1; echo \"__DFM_ST_LSRC__=$?\"; "
             + "printf \"%s%s%s%s\\n\" \"" + MARKER + "\" \"$?\" \"" + PWD_MARK + "\" \"$PWD\"";
 
@@ -119,6 +120,10 @@ public class TerminalSession {
     private volatile int commandGeneration = 0;
     private String commandModeCwd = "/home";
     private final Map<String, String> commandEnv = new java.util.LinkedHashMap<>();
+    /** 交互式 shell 在系统 Shell 回退后，Alpine 常驻 shell 的实际目录与逻辑目录不一致，下一条需要先 cd 同步 */
+    private volatile boolean interactiveNeedsSync = false;
+    /** 当前这条命令是交互式会话用一次性系统 Shell 回退执行的：不要用宿主机 cwd 覆盖 Alpine 逻辑目录 */
+    private volatile boolean interactiveSystemFallback = false;
 
     public TerminalSession(Context context) {
         this(context, false);
@@ -168,6 +173,12 @@ public class TerminalSession {
                 shellLabel = execSpec.shellName;
                 abi = execSpec.abi;
                 initialCwd = "/home";
+                String storageMode = AlpineStorage.getMode(appContext);
+                String storageLine = "手机存储：" + AlpineStorage.describe(storageMode);
+                if (AlpineStorage.isMounted(storageMode)) {
+                    storageLine += "；Alpine 内路径为 /mnt/sdcard（/sdcard 与 /storage/emulated/0 是软链接）";
+                }
+                emit("[*] " + storageLine + "\n");
                 String execMode = AlpineRuntime.getExecMode(appContext);
                 boolean autoMode = AlpineRuntime.EXEC_MODE_AUTO.equals(execMode);
                 boolean commandModeOnly = AlpineRuntime.EXEC_MODE_COMMAND.equals(execMode);
@@ -652,7 +663,20 @@ public class TerminalSession {
             finishCommand(-1, commandModeCwd);
             return;
         }
-        runCommandScript(buildCommandModeScript(command), commandModeCwd, 300_000);
+        String mode = AlpineStorage.getMode(appContext);
+        String ext = AlpineExec.externalRoot().getAbsolutePath();
+        String home = AlpineRuntime.getHomeDir(appContext).getAbsolutePath();
+        AlpinePathRouter.Plan plan = AlpinePathRouter.plan(command, commandModeCwd, mode, ext, home);
+        if (!plan.note.isEmpty()) {
+            emit("[*] " + plan.note + "\n");
+        }
+        if (plan.useSystemShell) {
+            // 挂载关闭 / 路径 Alpine 映射不了：本次命令单独起一个系统 Shell，不污染 Alpine
+            runCommandScript(buildSystemCommandModeScript(plan.command),
+                        resolveSystemDir(plan.cwd).getAbsolutePath(), 300_000, true);
+        } else {
+            runCommandScript(buildCommandModeScript(plan.command), plan.cwd, 300_000, false);
+        }
     }
 
     /**
@@ -662,6 +686,12 @@ public class TerminalSession {
      */
     static String buildCommandModeScript(String command) {
         return "/bin/sh -c " + shellSingleQuote(command) + "; __dfm_ec=$?; "
+                + "printf \"\\n" + MARKER + "%s" + PWD_MARK + "%s\\n\" \"$__dfm_ec\" \"$PWD\"";
+    }
+
+    /** 系统 Shell 回退版本：Android 上 /bin/sh 不一定存在，用 PATH 里的 sh */
+    static String buildSystemCommandModeScript(String command) {
+        return "sh -c " + shellSingleQuote(command) + "; __dfm_ec=$?; "
                 + "printf \"\\n" + MARKER + "%s" + PWD_MARK + "%s\\n\" \"$__dfm_ec\" \"$PWD\"";
     }
 
@@ -680,7 +710,8 @@ public class TerminalSession {
         }
     }
 
-    private void runCommandScript(final String script, final String workingDir, final long timeoutMs) {
+    private void runCommandScript(final String script, final String workingDir, final long timeoutMs,
+                                  final boolean useSystemShell) {
         final int generation = ++commandGeneration;
         commandRunning = true;
         new Thread(new Runnable() {
@@ -688,14 +719,25 @@ public class TerminalSession {
             public void run() {
                 Process p = null;
                 try {
-                    String[] args = AlpineRuntime.buildCommandArgs(spec, variant, script, commandEnv, workingDir);
-                    String[] command = new String[1 + args.length];
-                    command[0] = spec.prootPath;
-                    System.arraycopy(args, 0, command, 1, args.length);
-                    ProcessBuilder pb = new ProcessBuilder(command);
-                    pb.environment().putAll(variant.environment);
+                    ProcessBuilder pb;
+                    if (useSystemShell) {
+                        pb = new ProcessBuilder("/system/bin/sh", "-c", script);
+                        pb.environment().put("PATH",
+                                "/sbin:/system/sbin:/system/bin:/system/xbin:/vendor/bin");
+                        pb.environment().put("HOME", workingDir);
+                        pb.environment().put("TERM", "xterm");
+                        File dir = new File(workingDir);
+                        pb.directory(dir.isDirectory() ? dir : appContext.getFilesDir());
+                    } else {
+                        String[] args = AlpineRuntime.buildCommandArgs(spec, variant, script, commandEnv, workingDir);
+                        String[] command = new String[1 + args.length];
+                        command[0] = spec.prootPath;
+                        System.arraycopy(args, 0, command, 1, args.length);
+                        pb = new ProcessBuilder(command);
+                        pb.environment().putAll(variant.environment);
+                        pb.directory(appContext.getFilesDir());
+                    }
                     pb.redirectErrorStream(true);
-                    pb.directory(appContext.getFilesDir());
                     p = pb.start();
                     commandProcess = p;
                     final Process running = p;
@@ -762,7 +804,10 @@ public class TerminalSession {
         } catch (Exception e) {
             exitCode = -1;
         }
-        if (!cwd.isEmpty() && cwd.startsWith("/")) {
+        if (interactiveSystemFallback) {
+            interactiveSystemFallback = false;
+            cwd = commandModeCwd;
+        } else if (!cwd.isEmpty() && cwd.startsWith("/")) {
             commandModeCwd = cwd;
         } else {
             cwd = commandModeCwd;
@@ -783,11 +828,38 @@ public class TerminalSession {
     }
 
     private void handleCd(final String target) {
-        final String newPath = resolveGuestPath(commandModeCwd, target);
-        File host = guestToHost(newPath);
+        String mode = AlpineStorage.getMode(appContext);
+        String ext = AlpineExec.externalRoot().getAbsolutePath();
+        String homeRoot = AlpineRuntime.getHomeDir(appContext).getAbsolutePath();
+        String rawPath = resolveGuestPath(commandModeCwd, target);
+        final String newPath;
+        File host;
+        if (AlpineStorage.MODE_OFF.equals(mode)) {
+            // 未挂载：cd 到手机存储时逻辑目录用真实路径，下一条命令会自动走系统 Shell
+            newPath = AlpinePathRouter.toSystemPath(rawPath, ext, homeRoot);
+            host = new File(newPath);
+        } else {
+            String alpinePath = AlpinePathRouter.toAlpinePath(rawPath);
+            if (alpinePath != null) {
+                newPath = alpinePath;
+                host = guestToHost(alpinePath);
+            } else {
+                newPath = rawPath;
+                host = guestToHost(rawPath);
+            }
+        }
         if (host != null && host.isDirectory()) {
+            if (!newPath.equals(rawPath)) {
+                emit("[*] 已进入 Alpine 路径：" + newPath + "（对应手机存储）\n");
+            }
             commandModeCwd = newPath;
             finishCommand(0, newPath);
+            return;
+        }
+        if (AlpineStorage.MODE_OFF.equals(mode)) {
+            emit("cd: " + (target == null || target.isEmpty() ? "/home" : target)
+                    + ": No such file or directory\n");
+            finishCommand(1, commandModeCwd);
             return;
         }
         // 本地映射判断失败时，用真实的 proot 目录切换验证一次（避免路径映射误判）
@@ -926,6 +998,14 @@ public class TerminalSession {
                     || "/proc".equals(guestPath) || guestPath.startsWith("/proc/")
                     || "/sys".equals(guestPath) || guestPath.startsWith("/sys/")) {
                 return new File(guestPath);
+            }
+            if ("/mnt/sdcard".equals(guestPath) || guestPath.startsWith("/mnt/sdcard/")
+                    || "/sdcard".equals(guestPath) || guestPath.startsWith("/sdcard/")
+                    || guestPath.startsWith("/storage/")) {
+                String mapped = AlpinePathRouter.toSystemPath(guestPath,
+                        AlpineExec.externalRoot().getAbsolutePath(),
+                        AlpineRuntime.getHomeDir(appContext).getAbsolutePath());
+                return new File(mapped);
             }
             File root = AlpineRuntime.getRootfsDir(appContext);
             String relative = guestPath.startsWith("/") ? guestPath.substring(1) : guestPath;
@@ -1099,12 +1179,22 @@ public class TerminalSession {
         String rest = text.substring(markerIndex + MARKER.length());
         int pwdIndex = rest.indexOf(PWD_MARK);
         String exitString = pwdIndex >= 0 ? rest.substring(0, pwdIndex) : rest;
-        final String cwd = pwdIndex >= 0 ? rest.substring(pwdIndex + PWD_MARK.length()) : "";
+        final String reportedCwd = pwdIndex >= 0 ? rest.substring(pwdIndex + PWD_MARK.length()) : "";
         final int exitCode;
         try {
             exitCode = Integer.parseInt(exitString.trim());
         } catch (Exception e) {
             return;
+        }
+        final String cwd;
+        if (interactiveSystemFallback) {
+            interactiveSystemFallback = false;
+            cwd = commandModeCwd;
+        } else {
+            cwd = reportedCwd;
+            if (cwd != null && cwd.startsWith("/")) {
+                commandModeCwd = cwd;
+            }
         }
         mainHandler.post(new Runnable() {
             @Override
@@ -1139,15 +1229,64 @@ public class TerminalSession {
         if (writer == null) {
             return;
         }
+        if (commandRunning) {
+            emit("[!] 上一条命令还在执行，请等它结束（或点「重启」强制结束）。\n");
+            finishCommand(-1, commandModeCwd);
+            return;
+        }
+        // 手机存储路由：可映射时改写路径后在常驻 Alpine 里执行；需要时用一次性系统 Shell 回退
+        AlpinePathRouter.Plan plan = AlpinePathRouter.plan(command, commandModeCwd,
+                AlpineStorage.getMode(appContext),
+                AlpineExec.externalRoot().getAbsolutePath(),
+                AlpineRuntime.getHomeDir(appContext).getAbsolutePath());
+        if (!plan.note.isEmpty()) {
+            emit("[*] " + plan.note + "\n");
+        }
+        if (plan.useSystemShell) {
+            interactiveNeedsSync = true;
+            interactiveSystemFallback = true;
+            runCommandScript(buildSystemCommandModeScript(plan.command),
+                    resolveSystemDir(plan.cwd).getAbsolutePath(), 300_000, true);
+            return;
+        }
         // 粘贴进来的多行内容合并成一行（我们的命令通道一次只处理一行）
-        String singleLine = command.replace("\r", "").replace("\n", " ; ");
+        String singleLine = plan.command.replace("\r", "").replace("\n", " ; ");
+        if (interactiveNeedsSync) {
+            // 之前走系统 Shell 时常驻 Alpine shell 没跟着 cd；先同步逻辑目录，再执行用户命令
+            singleLine = "cd " + shellSingleQuote(plan.cwd) + " && { " + singleLine + " ; }";
+        }
         try {
             writer.write(singleLine + "\n");
             writer.write("printf \"%s%s%s%s\\n\" \"" + MARKER + "\" \"$?\" \"" + PWD_MARK + "\" \"$PWD\"\n");
             writer.flush();
+            if (interactiveNeedsSync) {
+                interactiveNeedsSync = false;
+            }
         } catch (IOException e) {
             emit("[!] 写入命令失败：" + e.getMessage() + "\n");
         }
+    }
+
+    /** 系统 Shell 回退时的真实工作目录（把 /home、/mnt/sdcard、/sdcard 等映射到手机路径） */
+    private File resolveSystemDir(String requested) {
+        File home = AlpineRuntime.getHomeDir(appContext);
+        if (!home.exists()) {
+            home.mkdirs();
+        }
+        if (requested == null || requested.trim().isEmpty()) {
+            return home;
+        }
+        File ext = AlpineExec.externalRoot();
+        String path = AlpinePathRouter.toSystemPath(requested.trim(), ext.getAbsolutePath(), home.getAbsolutePath());
+        File direct = new File(path);
+        if (direct.isDirectory()) {
+            return direct;
+        }
+        if (ext.isDirectory() && (path.equals(AlpinePathRouter.HOST_ROOT)
+                || path.startsWith(AlpinePathRouter.HOST_ROOT + "/"))) {
+            return ext;
+        }
+        return home;
     }
 
     public void stop() {
@@ -1170,5 +1309,3 @@ public class TerminalSession {
         }
     }
 }
-
-

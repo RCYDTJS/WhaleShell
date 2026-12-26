@@ -86,6 +86,8 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
     private RadioGroup rgThreads;
     private Button btnStart;
     private Button btnCancel;
+    private Button btnPause;
+    private Button btnResume;
     private Button btnOpenFolder;
     private Button btnAgain;
     private ProgressBar progressBar;
@@ -109,6 +111,7 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_download);
         center = DownloadCenter.get();
+        center.init(this);
         homeDir = Environment.getExternalStorageDirectory();
 
         File initial = initialDirectory();
@@ -161,6 +164,8 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
         rgThreads = findViewById(R.id.rg_download_threads);
         btnStart = findViewById(R.id.btn_download_start);
         btnCancel = findViewById(R.id.btn_download_cancel);
+        btnPause = findViewById(R.id.btn_download_pause);
+        btnResume = findViewById(R.id.btn_download_resume);
         btnOpenFolder = findViewById(R.id.btn_download_open_folder);
         btnAgain = findViewById(R.id.btn_download_again);
         progressBar = findViewById(R.id.pb_download);
@@ -193,6 +198,20 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
             }
         });
 
+        View clear = findViewById(R.id.btn_download_clear);
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                etUrl.setText("");
+                etName.setText("");
+                etReferer.setText("");
+                etCookie.setText("");
+                etUserAgent.setText("");
+                etUrl.requestFocus();
+                Toast.makeText(DownloadActivity.this, "已清空输入内容", Toast.LENGTH_SHORT).show();
+            }
+        });
+
         View choose = findViewById(R.id.btn_download_choose_dir);
         choose.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -219,10 +238,36 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
             @Override
             public void onClick(View v) {
                 DownloadCenter.Snapshot s = center.getSnapshot();
-                if (s.state == DownloadCenter.State.PREPARING || s.state == DownloadCenter.State.RUNNING) {
+                if (s.state == DownloadCenter.State.PAUSED) {
+                    center.cancel();
+                } else if (s.state == DownloadCenter.State.PREPARING || s.state == DownloadCenter.State.RUNNING) {
                     if (!s.cancelling) {
                         center.cancel();
                     }
+                }
+            }
+        });
+
+        btnPause.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                DownloadCenter.Snapshot s = center.getSnapshot();
+                if (s.state == DownloadCenter.State.PREPARING || s.state == DownloadCenter.State.RUNNING) {
+                    center.pause();
+                }
+            }
+        });
+
+        btnResume.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (center.resume()) {
+                    try {
+                        DownloadService.start(DownloadActivity.this);
+                    } catch (Exception e) {
+                        Toast.makeText(DownloadActivity.this, "后台保活启动失败，请保持本页面在前台", Toast.LENGTH_LONG).show();
+                    }
+                    render(center.getSnapshot());
                 }
             }
         });
@@ -359,6 +404,10 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
     // ==================== 开始下载 ====================
 
     private void startDownload() {
+        if (center.isPaused()) {
+            Toast.makeText(this, "有暂停的下载任务，请先在状态卡片里点「继续下载」或「取消下载」", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (center.isActive()) {
             Toast.makeText(this, "已有下载任务正在进行，请先等待完成或取消", Toast.LENGTH_SHORT).show();
             return;
@@ -690,6 +739,8 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
         tvMessage.setTextColor(secondary);
         btnOpenFolder.setVisibility(View.GONE);
         btnAgain.setVisibility(View.GONE);
+        btnPause.setVisibility(View.GONE);
+        btnResume.setVisibility(View.GONE);
         btnCancel.setVisibility(View.GONE);
         btnCancel.setEnabled(true);
         btnCancel.setText("取消下载");
@@ -711,6 +762,7 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
                     btnCancel.setVisibility(View.GONE);
                     statusActions.setVisibility(View.GONE);
                 } else {
+                    btnPause.setVisibility(View.VISIBLE);
                     btnCancel.setVisibility(View.VISIBLE);
                     btnCancel.setEnabled(true);
                     statusActions.setVisibility(View.VISIBLE);
@@ -737,6 +789,9 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
                     if (!eta.isEmpty()) {
                         detail = detail + " · " + eta;
                     }
+                    if (s.queued > 0) {
+                        detail = detail + " · 队列还有 " + s.queued + " 项";
+                    }
                     tvDetail.setText(detail);
                 } else {
                     progressBar.setIndeterminate(true);
@@ -749,10 +804,50 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
                     btnCancel.setVisibility(View.GONE);
                     statusActions.setVisibility(View.GONE);
                 } else {
+                    btnPause.setVisibility(View.VISIBLE);
                     btnCancel.setVisibility(View.VISIBLE);
                     btnCancel.setEnabled(true);
                     statusActions.setVisibility(View.VISIBLE);
                 }
+                break;
+            }
+            case PAUSED: {
+                tvStateTitle.setText("已暂停下载");
+                tvMode.setText(s.segmented ? (Math.max(1, s.connections) + " 线程分段 · 已暂停") : "已暂停");
+                tvMode.setTextColor(accent);
+                ivStateIcon.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+                tvStateTitle.setTextColor(primary);
+                if (s.total > 0) {
+                    long percent = Math.max(0, Math.min(100, s.downloaded * 100 / s.total));
+                    progressBar.setIndeterminate(false);
+                    progressBar.setProgress((int) percent);
+                    tvPercent.setText(percent + "%");
+                    tvDetail.setText(DownloadUtils.formatBytes(s.downloaded) + " / "
+                            + DownloadUtils.formatBytes(s.total));
+                } else {
+                    progressBar.setIndeterminate(false);
+                    progressBar.setProgress(0);
+                    tvPercent.setText("—");
+                    tvDetail.setText(s.downloaded > 0
+                            ? "已下载 " + DownloadUtils.formatBytes(s.downloaded) : "尚未开始传输");
+                }
+                tvSpeed.setText("已暂停");
+                tvMessage.setVisibility(View.VISIBLE);
+                StringBuilder pm = new StringBuilder();
+                pm.append("已保留已下载的临时文件和断点，点「继续下载」会从断点接着下，不会重新开始。");
+                if (s.total >= MultiThreadDownloader.MIN_SEGMENTED_SIZE && s.requestedThreads > 1) {
+                    pm.append("\n当前任务按分段记录断点；若服务器不支持 Range 或只有 1 线程，继续时会从头下载。");
+                }
+                if (s.queued > 0) {
+                    pm.append("\n后面还有 ").append(s.queued).append(" 项排队，继续并完成当前任务后会自动依次下载。");
+                }
+                pm.append("\n取消下载会删除临时文件和断点。若应用被系统回收，下次打开下载页也会显示为已暂停。");
+                tvMessage.setText(pm.toString());
+                tvMessage.setTextColor(secondary);
+                btnResume.setVisibility(View.VISIBLE);
+                btnCancel.setVisibility(View.VISIBLE);
+                btnCancel.setText("取消并清理");
+                statusActions.setVisibility(View.VISIBLE);
                 break;
             }
             case SUCCESS: {

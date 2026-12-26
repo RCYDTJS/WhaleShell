@@ -18,7 +18,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 检查 GitCode 上最新 Release 的纯逻辑（网络 + JSON），供更新界面和启动时静默检查共用。
+ * 检查 GitCode / GitHub 上最新 Release 的纯逻辑（网络 + JSON），供更新界面和启动时静默检查共用。
+ *
+ * <p>0.1.20.0 起提供两个更新源：用户可在「检查更新」页选择 GitCode（默认）或 GitHub。
+ * 首选源不可用（限流、超时、404 等）时自动切换另一个源；每个源内部还各自带备用通道：</p>
+ * <ul>
+ *   <li>GitCode：Release API → git 标签 + Release 清单附件；</li>
+ *   <li>GitHub：Releases API → main 分支原始 update.json 清单。</li>
+ * </ul>
  *
  * <p>0.1.15.1 起支持 429 兜底：GitCode 的公开 API 对匿名请求限流（HTTP 429）时，
  * 自动走「Git 标签 + Release 清单资产」备用通道：</p>
@@ -49,6 +56,17 @@ public final class UpdateChecker {
     /** Release 附件里的清单文件名（与仓库根目录 update.json 同一份内容） */
     public static final String MANIFEST_ASSET_NAME = "update.json";
 
+    public static final String SOURCE_GITCODE = "gitcode";
+    public static final String SOURCE_GITHUB = "github";
+    public static final String GITHUB_REPO = "RCYDTJS/WhaleShell";
+    public static final String GITHUB_RELEASES_API =
+            "https://api.github.com/repos/RCYDTJS/WhaleShell/releases/latest";
+    public static final String GITHUB_RELEASES_PAGE =
+            "https://github.com/RCYDTJS/WhaleShell/releases";
+    /** GitHub 没有可用的 Release API 时，用 main 分支的原始 update.json 当备用清单 */
+    public static final String GITHUB_MANIFEST_URL =
+            "https://raw.githubusercontent.com/RCYDTJS/WhaleShell/main/update.json";
+
     private static final int CONNECT_TIMEOUT_MS = 8000;
     private static final int READ_TIMEOUT_MS = 8000;
 
@@ -59,31 +77,94 @@ public final class UpdateChecker {
         public final String pageUrl;
         /** true 表示本次结果来自备用通道（主 API 失败 / 被限流） */
         public final boolean fallback;
+        /** 实际提供本次结果的更新源：{@link #SOURCE_GITCODE} 或 {@link #SOURCE_GITHUB} */
+        public final String source;
 
         Info(String tag, String notes, String apkUrl, String pageUrl) {
             this(tag, notes, apkUrl, pageUrl, false);
         }
 
         Info(String tag, String notes, String apkUrl, String pageUrl, boolean fallback) {
+            this(tag, notes, apkUrl, pageUrl, fallback, SOURCE_GITCODE);
+        }
+
+        Info(String tag, String notes, String apkUrl, String pageUrl, boolean fallback,
+             String source) {
             this.tag = tag;
             this.notes = notes;
             this.apkUrl = apkUrl;
             this.pageUrl = pageUrl;
             this.fallback = fallback;
+            this.source = normalizeSource(source);
         }
     }
 
     private UpdateChecker() {
     }
 
-    /**
-     * 查询最新版本。先走官方 API；失败（含 HTTP 429 限流）时自动走备用通道。
-     * 两条通道都失败才抛 IOException，消息已整理成用户能看懂的话。
-     */
+    /** 默认按 GitCode 优先查询（失败会尝试 GitHub）。 */
     public static Info fetchLatest() throws IOException {
+        return fetchLatest(SOURCE_GITCODE);
+    }
+
+    /** 把任意输入归一成两个受支持的更新源之一；未知值回落到 GitCode。 */
+    public static String normalizeSource(String source) {
+        if (source != null && SOURCE_GITHUB.equalsIgnoreCase(source.trim())) {
+            return SOURCE_GITHUB;
+        }
+        return SOURCE_GITCODE;
+    }
+
+    public static String otherSource(String source) {
+        return SOURCE_GITHUB.equals(normalizeSource(source)) ? SOURCE_GITCODE : SOURCE_GITHUB;
+    }
+
+    public static String sourceLabel(String source) {
+        return SOURCE_GITHUB.equals(normalizeSource(source)) ? "GitHub" : "GitCode";
+    }
+
+    /** 没有拿到具体 Release 信息时的默认发布页（跟随首选源）。 */
+    public static String releasesPageFor(String source) {
+        return SOURCE_GITHUB.equals(normalizeSource(source))
+                ? GITHUB_RELEASES_PAGE : RELEASES_PAGE;
+    }
+
+    /**
+     * 按首选源查询最新版本：首选源内部先走 API、失败走备用通道；仍失败就自动切到另一个源。
+     * 两个源都不可用才抛 IOException，消息里同时带上两边的失败原因。
+     */
+    public static Info fetchLatest(String preferredSource) throws IOException {
+        String first = normalizeSource(preferredSource);
+        String second = otherSource(first);
+        String firstError;
+        try {
+            return fetchFromSource(first, false);
+        } catch (Exception e) {
+            firstError = describe(e);
+        }
+        try {
+            return fetchFromSource(second, true);
+        } catch (Exception secondError) {
+            throw new IOException(describeDualFailure(first, firstError, second,
+                    describe(secondError)));
+        }
+    }
+
+    private static Info fetchFromSource(String source, boolean fromOtherSource) throws Exception {
+        if (SOURCE_GITHUB.equals(source)) {
+            return fetchGitHub(source, fromOtherSource);
+        }
+        return fetchGitCode(source, fromOtherSource);
+    }
+
+    /** GitCode：Release API → git 标签 + 清单附件。 */
+    private static Info fetchGitCode(String source, boolean fromOtherSource) throws IOException {
         String primaryError;
         try {
-            return fetchFromApi();
+            Info info = fetchFromApi();
+            return fromOtherSource
+                    ? new Info(info.tag, info.notes, info.apkUrl, info.pageUrl, true, source)
+                    : info;
         } catch (Exception e) {
             primaryError = describe(e);
         }
@@ -95,6 +176,27 @@ public final class UpdateChecker {
             throw new IOException("备用通道无法确定最新版本");
         } catch (Exception fallbackError) {
             throw new IOException(describeFailure(primaryError, describe(fallbackError)));
+        }
+    }
+
+    /** GitHub：Releases API → main 分支原始 update.json 清单。 */
+    private static Info fetchGitHub(String source, boolean fromOtherSource) throws IOException {
+        String apiError;
+        try {
+            Info info = fetchFromGitHubApi();
+            return fromOtherSource
+                    ? new Info(info.tag, info.notes, info.apkUrl, info.pageUrl, true, source)
+                    : info;
+        } catch (Exception e) {
+            apiError = describe(e);
+        }
+        try {
+            Info manifest = fetchFromGitHubManifest();
+            return new Info(manifest.tag, manifest.notes, manifest.apkUrl, manifest.pageUrl,
+                    true, source);
+        } catch (Exception manifestError) {
+            throw new IOException(describeFailure("GitHub API：" + apiError,
+                    "GitHub 清单：" + describe(manifestError)));
         }
     }
 
@@ -184,6 +286,116 @@ public final class UpdateChecker {
                     + pageUrl;
         }
         return new Info(latestTag, notes, apkUrl, pageUrl, true);
+    }
+
+    // ===================== GitHub：通道一 Release API =====================
+
+    private static Info fetchFromGitHubApi() throws Exception {
+        JSONObject json = new JSONObject(downloadText(GITHUB_RELEASES_API));
+        String tag = trimToNull(json.optString("tag_name", null));
+        if (tag == null) {
+            throw new IOException("GitHub Release 数据缺少版本号");
+        }
+        String notes = json.optString("body", "");
+        String apkUrl = null;
+        JSONArray assets = json.optJSONArray("assets");
+        if (assets != null) {
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject asset = assets.optJSONObject(i);
+                if (asset == null) {
+                    continue;
+                }
+                if (isApkName(asset.optString("name", ""))) {
+                    String url = trimToNull(asset.optString("browser_download_url", null));
+                    if (url != null) {
+                        apkUrl = url;
+                        break;
+                    }
+                }
+            }
+        }
+        String pageUrl = trimToNull(json.optString("html_url", null));
+        if (pageUrl == null) {
+            pageUrl = githubPageUrlForTag(tag);
+        }
+        return new Info(tag, notes, apkUrl, pageUrl, false, SOURCE_GITHUB);
+    }
+
+    // ===================== GitHub：通道二 main 分支 update.json =====================
+
+    private static Info fetchFromGitHubManifest() throws Exception {
+        JSONObject manifest = new JSONObject(downloadText(GITHUB_MANIFEST_URL));
+        String tag = firstNonEmpty(
+                manifest.optString("tag", null),
+                manifest.optString("tag_name", null),
+                manifest.optString("version", null));
+        if (tag == null) {
+            throw new IOException("GitHub 清单缺少版本号");
+        }
+        String notes = firstNonEmpty(
+                manifest.optString("notes", null),
+                manifest.optString("body", null),
+                manifest.optString("releaseNotes", null));
+        JSONObject sources = manifest.optJSONObject("sources");
+        JSONObject gh = sources == null ? null : sources.optJSONObject(SOURCE_GITHUB);
+        String apkUrl = gh == null ? null : firstNonEmpty(
+                gh.optString("apkUrl", null),
+                gh.optString("apk_url", null));
+        if (apkUrl == null) {
+            apkUrl = firstNonEmpty(manifest.optString("githubApkUrl", null),
+                    manifest.optString("github_apk_url", null));
+        }
+        if (apkUrl == null) {
+            apkUrl = githubApkUrlForTag(tag);
+        }
+        String pageUrl = gh == null ? null : firstNonEmpty(
+                gh.optString("pageUrl", null),
+                gh.optString("page_url", null));
+        if (pageUrl == null) {
+            pageUrl = firstNonEmpty(manifest.optString("githubPageUrl", null),
+                    manifest.optString("github_page_url", null));
+        }
+        if (pageUrl == null) {
+            pageUrl = githubPageUrlForTag(tag);
+        }
+        if (notes == null || notes.trim().isEmpty()) {
+            notes = "已从 GitHub 清单获取最新版本 " + tag + "。点击「立即更新」下载安装；详情见："
+                    + pageUrl;
+        }
+        return new Info(tag, notes, apkUrl, pageUrl, true, SOURCE_GITHUB);
+    }
+
+    private static String githubPageUrlForTag(String tag) {
+        return GITHUB_RELEASES_PAGE + "/tag/" + tag;
+    }
+
+    private static String githubApkUrlForTag(String tag) {
+        String version = tag;
+        while (version.startsWith("v") || version.startsWith("V")) {
+            version = version.substring(1);
+        }
+        return GITHUB_RELEASES_PAGE + "/download/" + tag + "/WhaleShell_Managet_" + version + ".apk";
+    }
+
+    /**
+     * 首选源和另一个源都失败时的用户提示：说明首选源与备用源各自的失败原因；
+     * 首选源被限流时点明「接口限流」。
+     */
+    static String describeDualFailure(String primarySource, String primaryError,
+                                      String secondarySource, String secondaryError) {
+        String firstLabel = sourceLabel(primarySource);
+        String secondLabel = sourceLabel(secondarySource);
+        String primary = primaryError == null || primaryError.trim().isEmpty()
+                ? "未知错误" : primaryError.trim();
+        String secondary = secondaryError == null || secondaryError.trim().isEmpty()
+                ? "未知错误" : secondaryError.trim();
+        String lower = primary.toLowerCase(Locale.ROOT);
+        if (primary.contains("429") || lower.contains("too many") || lower.contains("rate limit")) {
+            return firstLabel + " 接口限流，备用源 " + secondLabel + " 也不可用（" + secondary
+                    + "）。请稍后重试，或点下方用浏览器打开发布页";
+        }
+        return "更新检查失败（" + firstLabel + "：" + primary + "；备用源 " + secondLabel + "："
+                + secondary + "）。请稍后重试，或点下方用浏览器打开发布页";
     }
 
     /**

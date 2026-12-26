@@ -743,8 +743,20 @@ public class TerminalActivity extends AppCompatActivity {
                             ? " && ls -l " + shellQuote(target.getName()) : " && ls -l";
                     executeCommand("cd " + shellQuote(dir.getAbsolutePath()) + listing);
                 } else {
-                    appendOutput("[*] Alpine 内部看不到手机存储 " + dir.getAbsolutePath()
-                            + "（只有 /home 可用）。想看这个位置，可在设置 → 启动方式里切换到系统 Shell。\n");
+                    String mode = AlpineStorage.getMode(TerminalActivity.this);
+                    String guest = AlpinePathRouter.toAlpinePath(dir.getAbsolutePath());
+                    if (AlpineStorage.isMounted(mode) && guest != null) {
+                        String listing = target.isFile()
+                                ? " && ls -l " + shellQuote(target.getName()) : " && ls -l";
+                        executeCommand("cd " + shellQuote(guest) + listing);
+                    } else if (!AlpineStorage.isMounted(mode)) {
+                        appendOutput("[*] 手机存储挂载已关闭，Alpine 内访问不了 "
+                                + dir.getAbsolutePath() + "。可在 设置 → 手机存储挂载 里开启，"
+                                + "或把 设置 → 启动方式 切到系统 Shell 再打开。\n");
+                    } else {
+                        appendOutput("[*] 这个位置不在 Alpine 可映射的手机主存储内："
+                                + dir.getAbsolutePath() + "。可在 设置 → 启动方式 切换到系统 Shell 查看。\n");
+                    }
                 }
             } else {
                 appendOutput("[*] 目录不存在：" + path + "\n");
@@ -939,6 +951,9 @@ public class TerminalActivity extends AppCompatActivity {
                 "兼容模式（关闭 seccomp 加速）：" + (AlpineRuntime.isNoSeccompEnabled(this) ? "开" : "关"),
                 "启动方式：" + (AlpineRuntime.isSystemShellForced(this) ? "系统 Shell" : "Alpine (proot)"),
                 "执行模式：" + execModeLabel(),
+                "手机存储挂载：" + AlpineStorage.shortLabel(AlpineStorage.getMode(this)) + "（读写 / 只读 / 关闭）",
+                "后台保活：" + AlpineKeepAlive.label(AlpineKeepAlive.isEnabled(this)),
+                "Alpine 工具与镜像源…",
                 "proot 配置：" + variantLabel(variant) + "（点此重新探测）",
                 "运行兼容性诊断（外部命令 / apk）",
                 "查看存储路径",
@@ -975,16 +990,29 @@ public class TerminalActivity extends AppCompatActivity {
                         } else if (which == 3) {
                             showExecModeDialog();
                         } else if (which == 4) {
+                            showStorageModeDialog();
+                        } else if (which == 5) {
+                            boolean enabled = !AlpineKeepAlive.isEnabled(TerminalActivity.this);
+                            AlpineKeepAlive.setEnabled(TerminalActivity.this, enabled);
+                            if (enabled) {
+                                appendOutput("\n[*] 后台保活已开启：前台保活服务 + CPU 唤醒锁正在运行。"
+                                        + "切到别的 App 或熄屏后，AI 长任务、装包和长命令会尽量继续（通知栏会显示常驻通知）。\n");
+                            } else {
+                                appendOutput("\n[*] 后台保活已关闭：保活服务已停止，CPU 唤醒锁已释放。\n");
+                            }
+                        } else if (which == 6) {
+                            startActivity(new Intent(TerminalActivity.this, AlpineToolboxActivity.class));
+                        } else if (which == 7) {
                             AlpineRuntime.resetCachedVariantId(TerminalActivity.this);
                             AlpineRuntime.setInteractiveKnownGood(TerminalActivity.this, false);
                             AlpineRuntime.setAlpineAutoDisabled(TerminalActivity.this, false);
                             appendOutput("\n[*] 已清除缓存的 proot 配置，正在重新探测并重启终端…\n");
                             restartSession();
-                        } else if (which == 5) {
+                        } else if (which == 8) {
                             runDiagnostics();
-                        } else if (which == 6) {
+                        } else if (which == 9) {
                             showPathsDialog();
-                        } else if (which == 7) {
+                        } else if (which == 10) {
                             clearRootfs();
                         } else {
                             restartSession();
@@ -992,6 +1020,57 @@ public class TerminalActivity extends AppCompatActivity {
                     }
                 })
                 .setNegativeButton("关闭", null)
+                .setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(DialogInterface dialog) {
+                        focusInput();
+                    }
+                })
+                .show();
+    }
+
+    /** 手机存储挂载方式：读写 / 只读（Landlock 强制）/ 关闭（涉及存储的命令走系统 Shell） */
+    private void showStorageModeDialog() {
+        final String mode = AlpineStorage.getMode(this);
+        final String[] modes = {AlpineStorage.MODE_RW, AlpineStorage.MODE_RO, AlpineStorage.MODE_OFF};
+        String[] labels = {
+                "读写挂载（推荐）",
+                "只读挂载（Landlock 强制）",
+                "关闭挂载（涉及存储的命令走系统 Shell）"
+        };
+        int checked = 0;
+        for (int i = 0; i < modes.length; i++) {
+            if (modes[i].equals(mode)) {
+                checked = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("手机存储挂载")
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String selected = modes[which];
+                        dialog.dismiss();
+                        if (selected.equals(AlpineStorage.getMode(TerminalActivity.this))) {
+                            return;
+                        }
+                        AlpineStorage.setMode(TerminalActivity.this, selected);
+                        appendOutput("\n[*] 手机存储挂载已改为："
+                                + AlpineStorage.shortLabel(selected) + "，正在重启终端使设置生效…\n");
+                        if (AlpineStorage.MODE_RO.equals(selected)) {
+                            appendOutput("    只读模式由 Landlock 在内核层强制："
+                                    + "Alpine 可以读 /mnt/sdcard，但任何写入都会被拒绝。\n");
+                        } else if (AlpineStorage.MODE_OFF.equals(selected)) {
+                            appendOutput("    Alpine 内不挂载手机存储；涉及 /sdcard 的命令会自动改用系统 Shell 执行。\n");
+                        } else {
+                            appendOutput("    Alpine 内可用 /mnt/sdcard 读写手机主存储"
+                                    + "（/sdcard 与 /storage/emulated/0 指向同一位置）。\n");
+                        }
+                        restartSession();
+                    }
+                })
+                .setNegativeButton("取消", null)
                 .setOnDismissListener(new DialogInterface.OnDismissListener() {
                     @Override
                     public void onDismiss(DialogInterface dialog) {
