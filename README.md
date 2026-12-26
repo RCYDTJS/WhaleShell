@@ -5,7 +5,7 @@
 > 当前版本：**0.1.21.2（versionCode 51）正式版**（基于 0.1.21.1；深色修复 + 液态玻璃滑动导航）
 > 仓库地址：<https://gitcode.com/Fantasm_s/WhaleShell>
 > 用户手册：**[使用教程.md](使用教程.md)**（从安装到每个功能的完整操作步骤）
-> 本次发布：GitCode <https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.2> ｜ GitHub <https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.21.2>
+> 本次发布：GitCode <https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.21.2> ｜ GitHub 0.1.21.2 待补推（当前仍为 0.1.21.1）
 
 ---
 
@@ -961,7 +961,7 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 - 0.1.20.0 已发布的 APK 保持不动；本测试包需要覆盖安装 0.1.20.0 或更早版本（不清数据）。
 ## 0.1.21.2（正式发布）：深色模式全面修复 + 液态玻璃滑动导航
 
-> 基于 0.1.21.1；**0.1.21.2（versionCode 51）正式发布**。只做两件事：把 0.1.21.1 在深色下「白卡浅字」的对比度问题修好，以及把底部导航升级为真正跟手滑动的液态玻璃胶囊。GitCode 与 GitHub 双端 Release 已同步，`update.json` 已更新为 V0.1.21.2。
+> 基于 0.1.21.1；**0.1.21.2（versionCode 51）正式发布**。只做两件事：把 0.1.21.1 在深色下「白卡浅字」的对比度问题修好，以及把底部导航升级为真正跟手滑动的液态玻璃胶囊。GitCode Release 已发布并上传 `update.json`；GitHub 本次因登录/凭据受阻暂未同步（仍为 V0.1.21.1），请先使用 GitCode 更新源。
 
 ### 深色模式：为什么看不清字，怎么修的
 
@@ -999,7 +999,7 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 
 - 深色下逐页截图只覆盖了主文件页、设置、网盘分享、文件下载、Whale、终端；其余 30 多个使用同一套 `bg_card` / `bg_card_flat` 夜间资源的页面（关于、重复文件、存储分析、更新、应用列表、编辑器等）没有逐页重拍，建议测试时顺手看一眼，有问题立刻反馈。
 - 底部导航拖动只在模拟器上测过 Whale→终端；三页点击、终端→Whale→文件返回已实测。真机高刷新率下的跟手感需真机确认。
-- 发布后旧版本（0.1.21.1 及更早）检查到 V0.1.21.2 并下载安装的整条升级链路未在本次发布前重测；`update.json` 与双端 Release 资产已核对。
+- 发布后旧版本（0.1.21.1 及更早）检查到 V0.1.21.2 并下载安装的整条升级链路未在本次发布前重测；GitCode Release 资产与 `update.json` 已核对；GitHub 端 0.1.21.2 尚未发布（待补推）。
 
 ### 测试与构建
 
