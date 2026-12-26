@@ -904,7 +904,7 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
   - UC 分享 `https://drive.uc.cn/s/642341730a7a4?public=1`：解析成功，可进入「软件部署」并列出 `FrameGen-Manager-v1.3.2-setup.exe`（329.1 MB）。
   - **未登录（无 Cookie）取链**：夸克返回 401「require login [pc web guest only allows single image]」；UC 使用最新 stoken 后返回 401「require login ...」；页面分别显示中文提示。夸克游客下载 61.6 MB 图片返回 400「download file size limit」，说明游客仅支持很小的图片。
   - 因而**带真实登录 Cookie 的成功下载未实测**（没有可用账号 Cookie）；已验证链接解析、目录浏览、选择、错误提示、直链接口调用路径和队列接入。
-- 检查更新（发布后验证记录见 Release 说明）：更新页显示 GitCode / GitHub 单选；切换后使用所选来源检查并保存偏好；一端不可用时自动走备用通道/另一端。
+- 检查更新：模拟器实测默认 GitCode 来源显示「最新版本：V0.1.20.0 / 已是最新版本（来源：GitCode）」，切换到 GitHub 后显示「已是最新版本（来源：GitHub）」，偏好保存为本机 `update_source`；未触发真实的「发现新版本 → 下载 APK → 覆盖安装」流程，版本比较与双源回退由单测覆盖。
 
 ### 测试与构建
 
@@ -922,4 +922,4 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 - 暂停/继续实测为**同一进程内**；应用被系统杀进程后「重新打开显示暂停再续传」由 `DownloadCheckpointTest` / 单元测试覆盖，未做真机杀进程实测。
 - 单线程/不支持 Range 的服务器：暂停点在分段下载时有效；此类服务器继续会从头下载（页面已有说明）。
 - 0.1.19.0 的 Alpine 存储/工具箱/保活、arm64 Landlock 限制与之前相同（arm64 包装器已打包但未在真机验证）。
-- 0.1.20.0 已正式发布到 GitCode 与 GitHub（debug 签名；与之前版本相同的本地构建方式）；`update.json` 已同步为 0.1.20.0 并包含两个来源的地址。
+- 0.1.20.0 已正式发布到 GitCode 与 GitHub（debug 签名；与之前版本相同的本地构建方式）；`update.json` 已同步为 0.1.20.0 并包含两个来源的地址。两端 Release 资产和 `update.json` 直链已核对为 200，APK 大小为 20,601,419 字节。
