@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.21.2 液态玻璃底部导航：会滑动的蓝色水滴胶囊（顶层高光 + 透亮边缘） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#9E7FD4FF"
+                android:centerColor="#5C1687F8"
+                android:endColor="#331687F8" />
+            <corners android:radius="20dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#D9FFFFFF" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="90dp"
+                android:centerX="0.28"
+                android:centerY="0.0"
+                android:startColor="#B3FFFFFF"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="70dp"
+                android:centerX="0.82"
+                android:centerY="1.02"
+                android:startColor="#5549B6FF"
+                android:endColor="#0049B6FF" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</layer-list>

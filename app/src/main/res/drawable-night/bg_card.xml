@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.21.2 深色液态玻璃：通用卡片，深海蓝半透底 + 顶部冷光 + 右下折射，保证浅色文字可读 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#F2142941"
+                android:centerColor="#EE102238"
+                android:endColor="#E70C1A2C" />
+            <corners android:radius="18dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#334E6D" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="240dp"
+                android:centerX="0.12"
+                android:centerY="0.0"
+                android:startColor="#26BFE6FF"
+                android:endColor="#00BFE6FF" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="180dp"
+                android:centerX="0.92"
+                android:centerY="1.02"
+                android:startColor="#1F49B6FF"
+                android:endColor="#0049B6FF" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+</layer-list>
