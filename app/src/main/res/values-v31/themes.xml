@@ -15,7 +15,7 @@
         <item name="alertDialogTheme">@style/WS.Dialog</item>
         <item name="android:alertDialogTheme">@style/WS.Dialog</item>
         <item name="android:windowSplashScreenBackground">@color/app_header</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/icon_launcher</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="android:windowSplashScreenAnimationDuration">300</item>
     </style>
 </resources>

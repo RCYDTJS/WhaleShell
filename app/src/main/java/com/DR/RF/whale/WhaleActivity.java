@@ -58,8 +58,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Whale：与 DeepSeek AI 聊天的页面。
@@ -532,7 +534,23 @@ public class WhaleActivity extends AppCompatActivity {
         chatStore.purgeOlderThan(System.currentTimeMillis() - ChatStore.RETENTION_MS);
         final List<ChatStore.Conversation> items = chatStore.listConversations();
         if (items.isEmpty()) {
-            Toast.makeText(this, "还没有历史对话", Toast.LENGTH_SHORT).show();
+            new AlertDialog.Builder(this)
+                    .setTitle("近期对话（保留 30 天）")
+                    .setMessage("还没有历史对话。")
+                    .setPositiveButton("新对话", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int which) {
+                            startNewConversation();
+                        }
+                    })
+                    .setNeutralButton("AI 权限", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int which) {
+                            showAiSafetyDialog();
+                        }
+                    })
+                    .setNegativeButton("关闭", null)
+                    .show();
             return;
         }
         final ListView listView = new ListView(this);
@@ -553,6 +571,12 @@ public class WhaleActivity extends AppCompatActivity {
                     }
                 })
                 .setNegativeButton("关闭", null)
+                .setNeutralButton("AI 权限", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showAiSafetyDialog();
+                    }
+                })
                 .create();
         listView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
@@ -569,6 +593,150 @@ public class WhaleActivity extends AppCompatActivity {
             }
         });
         dialog.show();
+    }
+
+    // ===== 0.1.22.0 AI 操作权限 / 记录 / 撤销 =====
+
+    private String currentAiPermissionMode() {
+        return AiPermissionPolicy.normalizeMode(
+                AiOperationLog.prefs(this).getString("permission_mode", AiPermissionPolicy.MODE_CONFIRM));
+    }
+
+    private void setAiPermissionMode(String mode) {
+        AiOperationLog.prefs(this).edit()
+                .putString("permission_mode", AiPermissionPolicy.normalizeMode(mode)).apply();
+    }
+
+    /** 工作线程调用：在 UI 线程弹确认框并等待用户选择。180 秒未选视为拒绝。 */
+    private boolean askToolPermission(final DeepSeekClient.ToolCall call, final String mode) {
+        final boolean[] allow = {false};
+        final CountDownLatch latch = new CountDownLatch(1);
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isDestroyed()) {
+                    latch.countDown();
+                    return;
+                }
+                String msg = AiPermissionPolicy.preview(call.name, call.arguments)
+                        + "\n\n当前权限：" + AiPermissionPolicy.modeLabel(mode);
+                new AlertDialog.Builder(WhaleActivity.this)
+                        .setTitle("AI 请求执行操作")
+                        .setMessage(msg)
+                        .setPositiveButton("允许本次", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int which) {
+                                allow[0] = true;
+                                latch.countDown();
+                            }
+                        })
+                        .setNegativeButton("拒绝", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int which) {
+                                latch.countDown();
+                            }
+                        })
+                        .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                            @Override
+                            public void onCancel(DialogInterface d) {
+                                latch.countDown();
+                            }
+                        })
+                        .show();
+            }
+        });
+        try {
+            latch.await(180, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return allow[0];
+    }
+
+    private void showAiSafetyDialog() {
+        final String mode = currentAiPermissionMode();
+        final List<String> lines = AiOperationLog.readLines(this);
+        StringBuilder sb = new StringBuilder();
+        sb.append("当前权限：").append(AiPermissionPolicy.modeLabel(mode)).append("\n");
+        sb.append("记录只保存在本机，最多保留 40 条。\n");
+        if (lines.isEmpty()) {
+            sb.append("\n还没有 AI 操作记录。");
+        } else {
+            sb.append("\n最近记录（新→旧）：\n");
+            for (int i = 0; i < lines.size(); i++) {
+                sb.append("— ").append(lines.get(i)).append("\n");
+            }
+        }
+        String pending = AiUndoManager.pendingLabel(this);
+        if (!pending.isEmpty()) {
+            sb.append("\n可撤销：最近一次文件操作（").append(pending).append("）");
+        } else {
+            sb.append("\n可撤销：暂无（只记录普通文件的写入/重命名/移动/复制/删除；命令、下载、安装等不可撤销）");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("AI 权限与操作记录")
+                .setMessage(sb.toString())
+                .setPositiveButton("关闭", null)
+                .setNeutralButton("切换权限", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showAiPermissionChooser();
+                    }
+                })
+                .setNegativeButton("撤销最近一次", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        confirmAiUndo();
+                    }
+                })
+                .show();
+    }
+
+    private void showAiPermissionChooser() {
+        final String[] modes = {AiPermissionPolicy.MODE_READONLY,
+                AiPermissionPolicy.MODE_CONFIRM, AiPermissionPolicy.MODE_AUTO};
+        final String[] labels = {
+                AiPermissionPolicy.modeLabel(modes[0]) + "\n只允许读取和查询；写入、下载、安装、命令都会被拦截",
+                AiPermissionPolicy.modeLabel(modes[1]) + "\n每次写入、改文件、执行命令、下载或安装前弹窗，可拒绝",
+                AiPermissionPolicy.modeLabel(modes[2]) + "\n不弹窗，只留记录（旧行为，风险最高）"};
+        int checked = 1;
+        String cur = currentAiPermissionMode();
+        for (int i = 0; i < modes.length; i++) if (modes[i].equals(cur)) checked = i;
+        new AlertDialog.Builder(this)
+                .setTitle("AI 操作权限")
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        setAiPermissionMode(modes[which]);
+                        d.dismiss();
+                        Toast.makeText(WhaleActivity.this,
+                                "AI 权限已切换为：" + AiPermissionPolicy.modeLabel(modes[which]),
+                                Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void confirmAiUndo() {
+        if (!AiUndoManager.hasPending(this)) {
+            Toast.makeText(this, "没有可撤销的 AI 文件操作", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String label = AiUndoManager.pendingLabel(this);
+        new AlertDialog.Builder(this)
+                .setTitle("撤销最近一次 AI 文件操作")
+                .setMessage("将恢复被覆盖的旧文件，并删除由「" + label + "」刚创建的目标文件。继续吗？")
+                .setPositiveButton("撤销", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        String r = AiUndoManager.undoLast(WhaleActivity.this);
+                        Toast.makeText(WhaleActivity.this, r, Toast.LENGTH_LONG).show();
+                        showAiSafetyDialog();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void confirmDeleteConversation(final ChatStore.Conversation conversation,
@@ -932,11 +1100,39 @@ public class WhaleActivity extends AppCompatActivity {
                     final String action = describeToolCall(call);
                     postBubble("🛠 " + action, false, true);
                     String result;
+                    final String aiMode = currentAiPermissionMode();
+                    AiPermissionPolicy.Decision decision = AiPermissionPolicy.decide(aiMode, call.name);
+                    boolean allowed = decision != AiPermissionPolicy.Decision.DENY;
+                    String undoToken = "";
                     try {
-                        result = getWhaleTools().execute(call.name, call.arguments);
+                        if (decision == AiPermissionPolicy.Decision.DENY) {
+                            result = "【只读模式已拦截】工具 " + call.name
+                                    + " 需要写入文件、执行命令或变更系统状态；当前 AI 权限为「只读」。"
+                                    + "可在「对话 → AI 权限」里调整。";
+                        } else {
+                            if (decision == AiPermissionPolicy.Decision.CONFIRM) {
+                                allowed = askToolPermission(call, aiMode);
+                            }
+                            if (!allowed) {
+                                result = "【已取消】用户拒绝执行工具 " + call.name + "，本次未做任何改动。";
+                            } else {
+                                undoToken = AiUndoManager.captureBefore(this, call.name, call.arguments);
+                                try {
+                                    result = getWhaleTools().execute(call.name, call.arguments);
+                                } catch (Exception e) {
+                                    result = "工具执行异常：" + e.getMessage();
+                                    if (!undoToken.isEmpty()) {
+                                        AiUndoManager.discard(this);
+                                        undoToken = "";
+                                    }
+                                }
+                            }
+                        }
                     } catch (Exception e) {
                         result = "工具执行异常：" + e.getMessage();
                     }
+                    AiOperationLog.add(this, aiMode, call.name, call.arguments, allowed,
+                            result == null ? "" : result);
                     postBubble(result, false, true);
                     refreshLinuxStatus();
 

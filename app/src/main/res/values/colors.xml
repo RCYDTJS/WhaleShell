@@ -70,6 +70,15 @@
     <color name="type_video_icon">#4B6FE6</color>
     <color name="type_other_bg">#EEF2F7</color>
     <color name="type_other_icon">#7088A3</color>
+    <!-- 0.1.22.0：更细的文件类型配色（Markdown / 文本 / 代码 / 未知） -->
+    <color name="type_markdown_bg">#DFF6EE</color>
+    <color name="type_markdown_icon">#0B8F73</color>
+    <color name="type_text_bg">#EDF2F8</color>
+    <color name="type_text_icon">#516C8C</color>
+    <color name="type_code_bg">#ECE8FF</color>
+    <color name="type_code_icon">#5B4BD6</color>
+    <color name="type_unknown_bg">#F0F2F5</color>
+    <color name="type_unknown_icon">#8292A8</color>
 
     <!-- 底部导航（悬浮胶囊） -->
     <color name="nav_tab_accent">#1687F8</color>

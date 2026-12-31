@@ -56,6 +56,7 @@ import com.DR.RF.filelogic.FileInspector;
 import com.DR.RF.filelogic.FileInfo;
 import com.DR.RF.filelogic.FileScanner;
 import com.DR.RF.filelogic.FileSort;
+import com.DR.RF.filelogic.FileTypeCatalog;
 import com.DR.RF.filelogic.OpenWithHelper;
 import com.DR.RF.filelogic.PathInput;
 import com.DR.RF.filelogic.TextFile;
@@ -569,10 +570,6 @@ if (fileListView != null) {
         }
         if (id == R.id.menu_search) {
             openFileSearch();
-            return true;
-        }
-        if (id == R.id.menu_download) {
-            openDownloadActivity();
             return true;
         }
         if (id == R.id.menu_new_file) {
@@ -2645,35 +2642,7 @@ protected void onResume() {
 
         /** 文件类型：0 文件夹 / 1 文档 / 2 图片 / 3 压缩包 / 4 安装包 / 5 音频 / 6 视频 / 7 其它 */
         private int fileKind(File file) {
-            if (file.isDirectory()) {
-                return 0;
-            }
-            String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
-            int dot = lower.lastIndexOf('.');
-            String ext = dot >= 0 ? lower.substring(dot + 1) : "";
-            switch (ext) {
-                case "txt": case "md": case "log": case "json": case "xml":
-                case "csv": case "yml": case "yaml": case "ini": case "conf":
-                case "java": case "kt": case "py": case "js": case "ts":
-                case "html": case "css": case "sh": case "c": case "cpp": case "h":
-                    return 1;
-                case "png": case "jpg": case "jpeg": case "gif": case "webp":
-                case "bmp": case "svg": case "heic": case "ico":
-                    return 2;
-                case "zip": case "rar": case "7z": case "tar": case "gz":
-                case "bz2": case "xz": case "tgz": case "tbz2": case "jar":
-                    return 3;
-                case "apk": case "apks": case "xapk": case "aab":
-                    return 4;
-                case "mp3": case "wav": case "flac": case "aac": case "ogg":
-                case "m4a": case "amr": case "wma":
-                    return 5;
-                case "mp4": case "mkv": case "avi": case "mov": case "webm":
-                case "3gp": case "flv": case "m4v":
-                    return 6;
-                default:
-                    return 7;
-            }
+            return FileTypeCatalog.kindOf(file);
         }
 
         /** 给文件图标上色：彩色圆角方块底 + 同色系图标 */
@@ -2716,6 +2685,26 @@ protected void onResume() {
                     bgRes = R.drawable.bg_type_video;
                     iconRes = R.drawable.ic_type_video;
                     colorRes = R.color.type_video_icon;
+                    break;
+                case 7:
+                    bgRes = R.drawable.bg_type_markdown;
+                    iconRes = R.drawable.ic_type_markdown;
+                    colorRes = R.color.type_markdown_icon;
+                    break;
+                case 8:
+                    bgRes = R.drawable.bg_type_text;
+                    iconRes = R.drawable.ic_type_text;
+                    colorRes = R.color.type_text_icon;
+                    break;
+                case 9:
+                    bgRes = R.drawable.bg_type_code;
+                    iconRes = R.drawable.ic_type_code;
+                    colorRes = R.color.type_code_icon;
+                    break;
+                case 10:
+                    bgRes = R.drawable.bg_type_unknown;
+                    iconRes = R.drawable.ic_type_unknown;
+                    colorRes = R.color.type_unknown_icon;
                     break;
                 default:
                     bgRes = R.drawable.bg_type_other;

@@ -1,25 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.22.0 整理抽屉菜单：第一组「传输与清理」→ 第二组「空间与应用」→ 第三组「工具与设置」。
+     不常用动作（扫描变化 / 请求目录授权）和检查更新、教程、关于放到后面，日常入口前移。 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:id="@+id/nav_scan"
-        android:icon="@drawable/ic_scan"
-        android:title="扫描变化" />
-    <item
-        android:id="@+id/nav_authorize"
-        android:icon="@drawable/ic_folder_round"
-        android:title="请求目录授权" />
+    <!-- 传输与清理 -->
     <item
         android:id="@+id/nav_download"
         android:icon="@drawable/ic_download"
         android:title="文件下载" />
     <item
         android:id="@+id/nav_pan_share"
-        android:icon="@drawable/ic_download"
+        android:icon="@drawable/ic_cloud_download"
         android:title="网盘分享下载" />
     <item
         android:id="@+id/nav_trash"
         android:icon="@drawable/ic_trash"
         android:title="回收站" />
+    <!-- 空间与应用 -->
     <item
         android:id="@+id/nav_duplicates"
         android:icon="@drawable/ic_duplicate"
@@ -29,21 +25,30 @@
         android:icon="@drawable/ic_storage"
         android:title="存储空间分析" />
     <item
-        android:id="@+id/nav_update"
-        android:icon="@drawable/ic_update"
-        android:title="检查更新" />
-    <item
-        android:id="@+id/nav_process"
-        android:icon="@drawable/ic_process"
-        android:title="进程管理" />
-    <item
         android:id="@+id/nav_apps"
         android:icon="@drawable/ic_apps"
         android:title="已安装应用" />
     <item
+        android:id="@+id/nav_process"
+        android:icon="@drawable/ic_process"
+        android:title="进程管理" />
+    <!-- 工具与设置 -->
+    <item
+        android:id="@+id/nav_scan"
+        android:icon="@drawable/ic_scan"
+        android:title="扫描变化" />
+    <item
+        android:id="@+id/nav_authorize"
+        android:icon="@drawable/ic_folder_round"
+        android:title="请求目录授权" />
+    <item
         android:id="@+id/nav_tutorial"
         android:icon="@drawable/ic_help"
         android:title="使用教程" />
+    <item
+        android:id="@+id/nav_update"
+        android:icon="@drawable/ic_update"
+        android:title="检查更新" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@drawable/ic_settings"
