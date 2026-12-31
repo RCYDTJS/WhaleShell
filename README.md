@@ -845,7 +845,7 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 
 ---
 
-## 0.1.19.0（测试中，未发布）
+## 0.1.19.0（已发布）
 
 - **Alpine 与手机存储互通**：默认把手机 `/storage/emulated/0` 挂到 Alpine 的 `/mnt/sdcard`，并建好 `/sdcard`、`/storage/emulated/0`、`/storage/self/primary` 软链接。终端 → 设置 →「手机存储挂载」可切换：读写（默认）/ 只读（Landlock 强制）/ 关闭（涉及存储的命令自动交给系统 Shell）。
 - **AI 工具**：`run_linux_command` 自动把 `/sdcard`、`/storage/emulated/0` 等映射到 Alpine 的 `/mnt/sdcard`；系统提示词和工具描述说明只读/关闭时的行为。
@@ -924,7 +924,7 @@ app/src/test/java/com/DR/RF/  归档、搜索、命令目录、终端、AI 工�
 - 单线程/不支持 Range 的服务器：暂停点在分段下载时有效；此类服务器继续会从头下载（页面已有说明）。
 - 0.1.19.0 的 Alpine 存储/工具箱/保活、arm64 Landlock 限制与之前相同（arm64 包装器已打包但未在真机验证）。
 - 0.1.20.0 已正式发布到 GitCode 与 GitHub（debug 签名；与之前版本相同的本地构建方式）；`update.json` 已同步为 0.1.20.0 并包含两个来源的地址。两端 Release 资产和 `update.json` 直链已核对为 200，APK 大小为 20,601,419 字节。
-## 0.1.21.0（测试中，未发布）：美化与优化
+## 0.1.21.0（已发布）：美化与优化
 
 这一轮不堆新功能，专门打磨日常使用的观感、可读性和流畅度：
 
