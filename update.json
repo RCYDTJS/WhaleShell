@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "tag": "V0.1.23.0",
-  "version": "0.1.23.0",
+  "tag": "V0.1.24.0",
+  "version": "0.1.24.0",
   "updatedAt": "2026-12-31",
-  "notes": "## 蓝牙聊天（0.1.23.0，versionCode 53）\n\n本次更新（0.1.23.0，versionCode 53）：新增「蓝牙聊天」——两台手机经典蓝牙直连、不耗流量，并继续包含 0.1.22.0 的 AI 操作权限与撤销、文件类型图标、启动页修复、菜单整理与 0.1.21.2 的深色模式修复、液态玻璃滑动导航。\n\n· 新增「蓝牙聊天」：侧边抽屉 →「蓝牙聊天」（在「网盘分享下载」下面）。基于经典蓝牙 RFCOMM / SPP，两台手机点对点收发文字消息，不经过互联网、不耗流量。\n· 页面：显示蓝牙状态、本机名称与地址、当前连接状态；已配对设备列表点按连接；「等待对方连接（监听）」「断开连接」「打开系统蓝牙设置」；聊天气泡（自己靠右蓝底白字、对方靠左浅蓝底深字，最多 200 条，自动滚底）、输入框和发送按钮。\n· 使用：两台手机先系统蓝牙配对 → 都打开本页 → 一台点「等待对方连接（监听）」，另一台在已配对设备里点对方发起连接 → 连接成功后发消息。Android 12+ 首次进入请允许「附近设备」权限；拒绝后可点「授予蓝牙权限」重试。\n· 边界：仅列出已配对设备，不主动扫描；消息只保存在本次页面内存，不写本地、不留历史；单条最多 2000 字，单帧上限 8192 字节，超长行整行丢弃并恢复；同一台手机自连未单独拦截，由系统失败后给出提示。没有蓝牙硬件的设备仍可安装使用其他功能。\n· 验证：42 个测试类 / 530 个用例，0 失败 0 错误，2 个原有 Windows 符号链接用例跳过（新增 ChatFrameCodecTest 21 例）。Android 16 模拟器实测：抽屉入口、页面渲染、权限申请、蓝牙状态/已配对空列表、监听成功后状态切换、断开连接、未连接发送被拦截且保留输入，无崩溃。\n· 未验证：真机双机实际蓝牙配对/连接/消息收发/断线重连未验证（没有两台可配对的真机）；模拟器只验证空态与监听态，未完成两端真实消息互通。计划里的第 2 条「全量回归」仍未做；旧功能沿用 0.1.22.0 的验证结果。\n\n直接覆盖安装 0.1.22.0 或更早版本即可，不清应用数据。完整说明与限制见 Release 页。\n",
-  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
-  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.23.0",
+  "notes": "# WhaleShell 0.1.24.0（versionCode 54）发布说明\n\n发布日期：2026-12-31\n适用：Android 5.0+（minSdk 21，targetSdk 28）；AI 助手 / Alpine 终端建议 Android 8.0+、arm64-v8a 或 x86_64。直接覆盖安装即可，不清应用数据。\n\n本次是**文档与 AI 工具清单更新版**：应用逻辑与 0.1.23.0（蓝牙聊天）相同，重点把两份最长的文档做了目录化精简，并把 AI 工具清单更新到当前实际的 **41 个**。\n\n## 文档目录化精简\n\n| 文档 | 之前 | 现在 | 变化 |\n| --- | --- | --- | --- |\n| 功能总结.md | 1154 行 / 129 KB | 187 行 / 16.6 KB | 约 -87% |\n| 使用教程.md | 1906 行 / 188 KB | 254 行 / 21.9 KB | 约 -88% |\n\n- 两份文档都加上了**目录**与锚点，按“做什么 → 点哪里”和模块速查组织，不再一上来就是几千行版本流水账。\n- 旧版逐项长文完整移到 `docs/archive/`：\n  - `docs/archive/功能总结-详细版-0.1.23.0.md`\n  - `docs/archive/使用教程-详细版-0.1.23.0.md`\n- README 的文档索引、下载链接与版本号已同步到 0.1.24.0；历史更新日志继续保留在 CHANGELOG.md。\n\n## 更新 AI 工具清单（34 → 41）\n\n- 修正旧文档仍写“34 个工具”的过期信息；当前实际为 **41 个**（主智能体 41 / 子智能体 40，子智能体不含 `run_subagent`），由 `WhaleToolDefinitionsTest` 校验。\n- 功能总结新增完整分组清单：\n  - 文件与系统 17 个：`run_linux_command`、`read_file`、`write_file`、`list_dir`、`list_installed_apps`、`launch_app`、`fetch_webpage`、`delete_file`、`open_file`、`create_dir`、`list_images`、`image_info`、`copy_file`、`move_file`、`rename_file`、`set_wallpaper`、`run_subagent`；\n  - 查询、整理与系统 17 个：`get_file_info`、`storage_summary`、`find_duplicate_files`、`trash_file`、`list_trash`、`restore_trash`、`compress_files`、`extract_archive`、`search_files`、`edit_file`、`process_image`、`media_info`、`get_app_info`、`install_apk`、`uninstall_app`、`open_app_settings`、`system_status`；\n  - 下载与网盘 7 个：`download_url`、`list_downloads`、`pause_download`、`resume_download`、`cancel_download`、`parse_pan_share`、`download_pan_file`。\n- 使用教程新增“AI 工具怎么用”速查表（自然语言说法 → 对应工具），并补充 AI 三档权限、操作记录与撤销、Alpine 存储挂载、工具箱、蓝牙聊天等当前版本的用法说明。\n\n## 下载\n\n| 来源 | 安装包 | 说明 |\n| --- | --- | --- |\n| GitCode（国内推荐） | https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk | Release 页：https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.24.0 |\n| GitHub（海外备用） | https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk | Release 页：https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.24.0 |\n\n- 大小：19,424,035 字节（约 18.52 MiB）；debug 签名，适合自用与测试。\n- SHA-256：`dda21cec09531d836707361864941b55b3a2e82eb3573f017ecee8c1392bc003`\n- 已覆盖安装到 Android 16（API 37，x86_64）模拟器；版本号显示 0.1.24.0（versionCode 54）。\n- 首次启动会显示深蓝圆徽启动页；抽屉、文件页、检查更新页面与 0.1.23.0 一致。\n- App 内「检查更新」默认使用 GitCode 源，可选 GitHub；任一源失败会自动切换。\n\n## 测试与验证\n\n- 单元测试：**42 个测试类 / 530 个用例，0 失败、0 错误、2 个 Windows 符号链接用例跳过**。\n- `WhaleToolDefinitionsTest` 校验：主智能体 41 个工具、子智能体 40 个（无 `run_subagent`）。\n- APK 构建成功并完成模拟器覆盖安装；文档链接已校验存在，归档旧版长文完整保留。\n\n## 已知限制\n\n- 本版未改应用逻辑；各功能限制与 0.1.23.0 相同（详见功能总结第 8 节）。带真实登录 Cookie 的夸克/UC 成功下载、两台真机蓝牙实际收发仍未验证；arm64 真机与鸿蒙卓易通未完整回归。\n- 旧版文档归档标的是 0.1.23.0 时的内容；当前行为以根目录的 `功能总结.md` / `使用教程.md` 与 [CHANGELOG.md](https://github.com/RCYDTJS/WhaleShell/blob/main/CHANGELOG.md) 为准。\n\n## 校验\n\n- 更新清单：`update.json`（同版本随 Release 上传）。\n- 提示：覆盖安装不会清除数据；卸载或清除应用数据会删除回收站、下载断点、AI 操作记录、API Key 与 Alpine 文件系统。\n",
+  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk",
+  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.24.0",
   "sources": {
     "gitcode": {
-      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
-      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.23.0"
+      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk",
+      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.24.0"
     },
     "github": {
-      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
-      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.23.0"
+      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk",
+      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.24.0"
     }
   },
-  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
-  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.23.0"
+  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk",
+  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.24.0"
 }

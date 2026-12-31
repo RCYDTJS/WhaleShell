@@ -2,7 +2,7 @@
 
 **Android 文件管理器 + AI 助手 + Alpine Linux 终端**
 
-> 当前版本：**0.1.23.0（versionCode 53）**
+> 当前版本：**0.1.24.0（versionCode 54）**
 > 仓库：[GitCode](https://gitcode.com/Fantasm_s/WhaleShell)（主）· [GitHub](https://github.com/RCYDTJS/WhaleShell)（备用）
 > 文档：[使用教程](使用教程.md) · [功能总结](功能总结.md) · [完整更新日志](CHANGELOG.md)
 
@@ -12,8 +12,8 @@ WhaleShell 把「文件管理、AI 助手、Linux 终端」放进同一个 App�
 
 | 渠道 | 下载 | 说明 |
 | --- | --- | --- |
-| **GitCode（国内主源）** | [WhaleShell_Managet_0.1.23.0.apk](https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk) | 国内访问更稳；[Release 页](https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.23.0) |
-| **GitHub（海外备用）** | [WhaleShell_Managet_0.1.23.0.apk](https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk) | 海外访问与备用下载；[Release 页](https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.23.0) |
+| **GitCode（国内主源）** | [WhaleShell_Managet_0.1.24.0.apk](https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk) | 国内访问更稳；[Release 页](https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.24.0) |
+| **GitHub（海外备用）** | [WhaleShell_Managet_0.1.24.0.apk](https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.24.0/WhaleShell_Managet_0.1.24.0.apk) | 海外访问与备用下载；[Release 页](https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.24.0) |
 
 - APK 约 18.7 MB，debug 签名，适合自用与测试；直接覆盖安装即可，**不清应用数据**。
 - 基础文件管理支持 Android 5.0+（minSdk 21）；**AI 助手 / Alpine 终端**建议 Android 8.0+，arm64-v8a 或 x86_64，预留约 300 MB 空间。
@@ -89,7 +89,7 @@ WhaleShell 把「文件管理、AI 助手、Linux 终端」放进同一个 App�
 
 - 当前测试：**42 个测试类、530 个用例，0 失败、0 错误、2 跳过**（两个符号链接用例在 Windows 上按预期跳过）。
 - APK 产物：`app/build/outputs/apk/debug/app-debug.apk`。
-- 发布：`update.json` 与 `latest` 标签是检查更新的备用通道；每次发版需更新根目录 `update.json` 并作为 Release 附件上传，同时移动 `latest` 标签。本次 0.1.23.0 已同步发布到 GitCode 与 GitHub。
+- 发布：`update.json` 与 `latest` 标签是检查更新的备用通道；每次发版需更新根目录 `update.json` 并作为 Release 附件上传，同时移动 `latest` 标签。本次 0.1.24.0 已同步发布到 GitCode 与 GitHub。
 
 ## 目录结构
 
@@ -109,8 +109,8 @@ app/src/test/java/com/DR/RF/                     单元测试
 
 ## 文档
 
-- [使用教程.md](使用教程.md)：安装、各页面操作、排错与常见问题。
-- [功能总结.md](功能总结.md)：完整功能清单与限制。
+- [使用教程.md](使用教程.md)：精简版入门与操作速查；[详细版归档](docs/archive/使用教程-详细版-0.1.23.0.md) 保留旧版逐项长文。
+- [功能总结.md](功能总结.md)：精简版功能清单、41 个 AI 工具与限制；[详细版归档](docs/archive/功能总结-详细版-0.1.23.0.md) 保留旧版详述。
 - [CHANGELOG.md](CHANGELOG.md)：完整更新日志、历史版本说明与注意事项。
 - [terminal-assets-notes.md](terminal-assets-notes.md)：Alpine / proot 二进制资产来源与校验。
 
