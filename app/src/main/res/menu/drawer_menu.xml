@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 0.1.22.0 整理抽屉菜单：第一组「传输与清理」→ 第二组「空间与应用」→ 第三组「工具与设置」。
-     不常用动作（扫描变化 / 请求目录授权）和检查更新、教程、关于放到后面，日常入口前移。 -->
+<!-- 0.1.25.0：左侧抽屉按「传输与下载 / 其他工具 / 文件与空间 / 系统与设置」分组，
+     把蓝牙聊天、网盘分享下载归入「其他工具」。分组标题是 disabled 的普通 item，不响应点击。 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 传输与清理 -->
+    <item
+        android:id="@+id/nav_section_transfer"
+        android:enabled="false"
+        android:title="传输与下载" />
     <item
         android:id="@+id/nav_download"
         android:icon="@drawable/ic_download"
         android:title="文件下载" />
+    <item
+        android:id="@+id/nav_section_tools"
+        android:enabled="false"
+        android:title="其他工具" />
     <item
         android:id="@+id/nav_pan_share"
         android:icon="@drawable/ic_cloud_download"
@@ -16,10 +23,13 @@
         android:icon="@drawable/ic_bluetooth"
         android:title="蓝牙聊天" />
     <item
+        android:id="@+id/nav_section_space"
+        android:enabled="false"
+        android:title="文件与空间" />
+    <item
         android:id="@+id/nav_trash"
         android:icon="@drawable/ic_trash"
         android:title="回收站" />
-    <!-- 空间与应用 -->
     <item
         android:id="@+id/nav_duplicates"
         android:icon="@drawable/ic_duplicate"
@@ -36,7 +46,10 @@
         android:id="@+id/nav_process"
         android:icon="@drawable/ic_process"
         android:title="进程管理" />
-    <!-- 工具与设置 -->
+    <item
+        android:id="@+id/nav_section_system"
+        android:enabled="false"
+        android:title="系统与设置" />
     <item
         android:id="@+id/nav_scan"
         android:icon="@drawable/ic_scan"

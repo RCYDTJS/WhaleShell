@@ -124,6 +124,8 @@ public class TerminalSession {
     private volatile boolean interactiveNeedsSync = false;
     /** 当前这条命令是交互式会话用一次性系统 Shell 回退执行的：不要用宿主机 cwd 覆盖 Alpine 逻辑目录 */
     private volatile boolean interactiveSystemFallback = false;
+    /** 存储路径提示每次会话只提醒一次，避免每条命令都刷一行 */
+    private volatile boolean storageNoticeShown = false;
 
     public TerminalSession(Context context) {
         this(context, false);
@@ -667,9 +669,7 @@ public class TerminalSession {
         String ext = AlpineExec.externalRoot().getAbsolutePath();
         String home = AlpineRuntime.getHomeDir(appContext).getAbsolutePath();
         AlpinePathRouter.Plan plan = AlpinePathRouter.plan(command, commandModeCwd, mode, ext, home);
-        if (!plan.note.isEmpty()) {
-            emit("[*] " + plan.note + "\n");
-        }
+        emitRouteNote(plan);
         if (plan.useSystemShell) {
             // 挂载关闭 / 路径 Alpine 映射不了：本次命令单独起一个系统 Shell，不污染 Alpine
             runCommandScript(buildSystemCommandModeScript(plan.command),
@@ -850,7 +850,7 @@ public class TerminalSession {
         }
         if (host != null && host.isDirectory()) {
             if (!newPath.equals(rawPath)) {
-                emit("[*] 已进入 Alpine 路径：" + newPath + "（对应手机存储）\n");
+                emitStorageNoticeOnce("已进入 Alpine 路径：" + newPath + "（对应手机存储）");
             }
             commandModeCwd = newPath;
             finishCommand(0, newPath);
@@ -1221,6 +1221,32 @@ public class TerminalSession {
         });
     }
 
+    /**
+     * 路由提示：系统 Shell 直接访问手机存储，不需要 Alpine 的 /mnt/sdcard 映射，
+     * 因此不回显「已把存储路径映射到 Alpine…」；Alpine 会话里同一条提示只提醒一次。
+     */
+    private void emitRouteNote(AlpinePathRouter.Plan plan) {
+        if (plan == null || plan.note == null || plan.note.isEmpty()) {
+            return;
+        }
+        if (plan.note.startsWith("已把存储路径映射到 Alpine")) {
+            if (systemShell) {
+                return;
+            }
+            emitStorageNoticeOnce(plan.note);
+            return;
+        }
+        emit("[*] " + plan.note + "\n");
+    }
+
+    private void emitStorageNoticeOnce(String note) {
+        if (systemShell || storageNoticeShown || note == null || note.isEmpty()) {
+            return;
+        }
+        storageNoticeShown = true;
+        emit("[*] " + note + "\n");
+    }
+
     public void exec(final String command) {
         if (commandMode) {
             execCommandMode(command);
@@ -1239,9 +1265,7 @@ public class TerminalSession {
                 AlpineStorage.getMode(appContext),
                 AlpineExec.externalRoot().getAbsolutePath(),
                 AlpineRuntime.getHomeDir(appContext).getAbsolutePath());
-        if (!plan.note.isEmpty()) {
-            emit("[*] " + plan.note + "\n");
-        }
+        emitRouteNote(plan);
         if (plan.useSystemShell) {
             interactiveNeedsSync = true;
             interactiveSystemFallback = true;

@@ -4,7 +4,17 @@
 
 ## 更新日志
 
-- **0.1.24.0（versionCode 54，最新）**：文档目录化精简 + AI 工具清单更新（41 个）：
+- **0.1.25.0（versionCode 55，最新）**：AI 回复导出 Markdown、AI 工具 41 → 45、深色 Toast 可读、抽屉分组、终端存储提示只提醒一次：
+  - **AI 回复导出 .md**：每条 AI 回复下方新增「导出 .md」（长按回复 →「导出为 .md 文件」）；UTF-8 原样保留标题、列表、代码块等 Markdown 写法，保存到 `Download/WhaleMarkdown/whale_reply_yyyyMMdd_HHmmss.md`；同名不覆盖（自动追加 `_2`）；弹窗显示文件名、绝对路径、字符数，可「复制路径」；`ReplyMarkdownExporter` + `ReplyMarkdownExporterTest` 3。
+  - **AI 工具 45 个（子智能体 44）**：新增 `empty_trash`（清空回收站）、`delete_trash_item`（按 id 彻底删除回收站单项）、`read_clipboard`（读取系统剪贴板文字，最多 12000 字符）、`write_clipboard`（把文字写入系统剪贴板，覆盖原内容）；四者默认需确认，只读模式全部拦截；`empty_trash` / `delete_trash_item` 属不可恢复操作，`read_clipboard` 属敏感读取；`WhaleToolDefinitionsTest` 校验 45 / 44。
+  - **深色模式 Toast**：新增 `com.DR.RF.ui.Toast`，固定深蓝底 + 白字 + 浅描边 + 圆角，替代系统 TextToast 在深色下对比度不稳的外观；全应用 19 个 Java 文件的 Toast 引用统一切换，调用点不变。
+  - **抽屉分组**：左抽屉改为「传输与下载 / 其他工具 / 文件与空间 / 系统与设置」四组；「其他工具」集中放「网盘分享下载」「蓝牙聊天」；抽屉可滚动。
+  - **终端提示去重**：Alpine 读写/只读挂载映射提示每会话只发一次（首次 `cd /mnt/sdcard` 或存储命令时）；系统 Shell / 回退模式下不再误报“已映射到 Alpine 的 /mnt/sdcard”。
+  - 文档：README、功能总结（45 个 AI 工具）、使用教程同步更新；CHANGELOG 新增本条目。
+  - 测试：43 个测试类 / 533 个用例，0 失败、0 错误、2 个 Windows 符号链接用例跳过；模拟器实测导出 .md、存储提示一次、系统 Shell 不误报、深色 Toast、抽屉分组（Android 16 / API 37）。
+  - 产物：`WhaleShell_Managet_0.1.25.0.apk`（19,560,068 字节；SHA-256 `d13cb0d810be5a7dec064f164a0a18b3a77f9aac00935470375035b4e6c6a622`）。已同步发布到 GitCode 与 GitHub。
+
+- **0.1.24.0（versionCode 54）**：文档目录化精简 + AI 工具清单更新（41 个）：
   - `功能总结.md` 由 1154 行 / 129 KB 精简为 187 行 / 16.6 KB（-87% 体积），带目录、按模块速查，新增完整的 **41 个 AI 工具**分组清单（主 41 / 子 40），并补充 0.1.22.0 AI 权限 / 撤销 / 操作记录、0.1.23.0 蓝牙聊天、深色模式与液态玻璃导航现状。
   - `使用教程.md` 由 1906 行 / 188 KB 精简为 254 行 / 21.9 KB（-88% 体积），带目录与“做什么 → 点哪里”速查；覆盖安装授权、文件操作、搜索 / 压缩 / 回收站 / 查重 / 存储分析、下载与网盘、AI 工具、AI 权限与撤销、Alpine 终端、蓝牙聊天、常见问题。
   - 旧版逐项长文完整保留到 `docs/archive/功能总结-详细版-0.1.23.0.md` 与 `docs/archive/使用教程-详细版-0.1.23.0.md`；README 的文档索引与下载链接同步更新。

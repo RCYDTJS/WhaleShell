@@ -87,6 +87,14 @@ public final class AiPermissionPolicy {
             head = "将永久删除（不进回收站）：\n" + opt(o, "path") + "\n（仅普通文件且不超过 20MB 时可撤销）";
         } else if ("trash_file".equals(tool)) {
             head = "将移入回收站：\n" + opt(o, "path") + "\n（可在回收站恢复）";
+        } else if ("empty_trash".equals(tool)) {
+            head = "将清空回收站：\n永久删除回收站里的全部项目，不可恢复。";
+        } else if ("delete_trash_item".equals(tool)) {
+            head = "将彻底删除回收站项目：\nid=" + opt(o, "id") + "\n（永久删除，不可恢复）";
+        } else if ("read_clipboard".equals(tool)) {
+            head = "将读取系统剪贴板里的当前文字（可能包含密码、验证码等敏感内容）。";
+        } else if ("write_clipboard".equals(tool)) {
+            head = "将把文字写入系统剪贴板（会覆盖原剪贴板内容）：\n" + clip(opt(o, "text"), 600);
         } else if ("rename_file".equals(tool)) {
             head = "将重命名：\n" + opt(o, "path") + "\n→ " + opt(o, "new_name");
         } else if ("copy_file".equals(tool)) {

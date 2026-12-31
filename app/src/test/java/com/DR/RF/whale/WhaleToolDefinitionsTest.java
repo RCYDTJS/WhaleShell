@@ -13,7 +13,8 @@ import java.util.Set;
 
 /**
  * 工具定义的 JVM 检查（借助 testImplementation org.json，避免 Android 桩）：0.1.17.0 新增的 6 个工具
- * 历史新增工具与 0.1.20.0 下载/网盘 7 个工具都在 definitions 里；主智能体 41 个、子智能体 40 个（不含 run_subagent）。
+ * 历史新增工具与 0.1.20.0 下载/网盘 7 个工具都在 definitions 里；0.1.25.0 再加 3 个回收站/剪贴板工具。
+ * 主智能体 45 个、子智能体 44 个（不含 run_subagent）。
  */
 public class WhaleToolDefinitionsTest {
 
@@ -44,13 +45,15 @@ public class WhaleToolDefinitionsTest {
                 "uninstall_app", "open_app_settings", "system_status",
                 // 0.1.20.0：下载队列与夸克/UC 网盘分享
                 "download_url", "list_downloads", "pause_download", "resume_download",
-                "cancel_download", "parse_pan_share", "download_pan_file"
+                "cancel_download", "parse_pan_share", "download_pan_file",
+                // 0.1.25.0：清空回收站 / 彻底删除回收站单项 / 读取剪贴板
+                "empty_trash", "delete_trash_item", "read_clipboard", "write_clipboard"
         };
         for (String name : required) {
             assertTrue("缺少工具：" + name, names.contains(name));
         }
-        assertEquals("主智能体工具总数", 41, tools.length());
-        assertEquals(41, names.size());
+        assertEquals("主智能体工具总数", 45, tools.length());
+        assertEquals(45, names.size());
     }
 
     @Test
@@ -58,7 +61,7 @@ public class WhaleToolDefinitionsTest {
         JSONArray tools = WhaleTools.definitions(false);
         Set<String> names = names(tools);
         assertFalse(names.contains("run_subagent"));
-        assertEquals(40, tools.length());
+        assertEquals(44, tools.length());
         assertTrue(names.contains("get_file_info"));
         assertTrue(names.contains("trash_file"));
         assertTrue(names.contains("restore_trash"));

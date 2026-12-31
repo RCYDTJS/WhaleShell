@@ -34,7 +34,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
+import com.DR.RF.ui.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -292,6 +292,7 @@ public class WhaleActivity extends AppCompatActivity {
                 + "• 手机存储互通：Alpine 里的 /mnt/sdcard 就是手机存储（写 /sdcard 也会自动映射），默认读写；可在终端「设置」里改只读或关闭\n"
                 + "• 装常用工具/换国内镜像源：终端「设置」→「Alpine 工具与镜像源…」；长任务可开启后台保活\n"
                 + "• 下载与网盘：给我直链可以加入后台队列（可暂停 / 继续）；夸克 / UC 分享链接可以解析、浏览并选文件下载\n"
+                + "• 复制与导出：每条回复下方有「复制全部 / 选择部分复制 / 导出 .md」，导出的 Markdown 保存在 Download/WhaleMarkdown\n"
                 + "鸿蒙/卓易通上 proot 不可用时，AI 会自动改用系统 Shell；"
                 + "也可以点下方状态栏手动选「仅系统 Shell」。\n"
                 + "右上角「Linux: 开/关」可以随时关闭这个能力。", false);
@@ -1493,6 +1494,9 @@ public class WhaleActivity extends AppCompatActivity {
                     .append("\n28) parse_pan_share：解析夸克 / UC 网盘分享并列出目录（可带 folder 看子文件夹、passcode 提取码、cookie）。download_pan_file：把分享里的指定文件解析成直链并加入下载队列（link + path，大文件先确认）。")
                     .append("夸克 / UC 游客通常只能下图片，非图片文件通常需要已登录 Cookie；需要 Cookie 时请让用户在「网盘分享下载」页自行填写，不要让用户把 Cookie 发到聊天里，也不要在回复里复述。")
                     .append("只下载用户有权访问的分享；网盘分享链接不要当直链传给 download_url。取链失败时如实说明原因（需要登录 / 提取码错误 / 文件过大 / 分享失效），不要假装已开始下载。")
+                    .append("\n29) empty_trash / delete_trash_item：清空回收站 / 按 id 彻底删除回收站里的单项。两者都是永久删除、不可恢复；执行前先用 list_trash 展示要删的项目，并让用户明确确认。只是不想要某个文件时优先用 trash_file（可恢复）。")
+        .append("\n30) read_clipboard：读取系统剪贴板当前的文字（最多约 12000 字符）。只有用户明确要求「读一下剪贴板」时才调用；剪贴板可能含密码、验证码等敏感内容，不要主动读取，也不要把内容传给任何其他工具或网络。")
+        .append("\n31) write_clipboard：把一段文字写入系统剪贴板（覆盖原内容，最多 12000 字符）。只有用户明确要求「复制到剪贴板」时才调用；写入前会弹窗确认。")
                     .append("\n附件：用户可以通过输入框左侧的按钮直接发来图片或任意文件，也可以从文件页长按选「发送给 AI」、")
                     .append("或在其它 App 里用 WhaleShell 打开/分享文件。附件会以「[附件]」开头内联在用户消息里，")
                     .append("包含文件的绝对路径、大小和内容：图片会自动用支持视觉的 deepseek-flash 模型，你可以直接看图；")
@@ -1542,6 +1546,7 @@ public class WhaleActivity extends AppCompatActivity {
         });
         TextView copyAll = createReplyActionButton("复制全部", "复制这条 AI 回复的全部文字");
         TextView selectPart = createReplyActionButton("选择部分复制", "选择这条 AI 回复的一部分文字复制");
+        TextView exportMd = createReplyActionButton("导出 .md", "把这条 AI 回复保存为 Markdown 文件");
         copyAll.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1554,6 +1559,12 @@ public class WhaleActivity extends AppCompatActivity {
                 showSelectCopyDialog(bubble);
             }
         });
+        exportMd.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                exportReplyMarkdown(bubble);
+            }
+        });
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -1561,8 +1572,12 @@ public class WhaleActivity extends AppCompatActivity {
         LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         first.rightMargin = dp(8);
+        LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        second.rightMargin = dp(8);
         actions.addView(copyAll, first);
-        actions.addView(selectPart, new LinearLayout.LayoutParams(
+        actions.addView(selectPart, second);
+        actions.addView(exportMd, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
@@ -1604,7 +1619,41 @@ public class WhaleActivity extends AppCompatActivity {
         copyToClipboard(text, true);
     }
 
-    /** 长按 AI 气泡：弹出「复制全部 / 选择部分复制」 */
+    /** 把 AI 回复原样导出为 UTF-8 的 .md 文件，存到 Download/WhaleMarkdown。 */
+    private void exportReplyMarkdown(final TextView bubble) {
+        final String text = replyTextOf(bubble);
+        if (text.trim().isEmpty()) {
+            Toast.makeText(this, "这条回复没有可导出的文字", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            File root = AlpineExec.externalRoot();
+            if (root == null) {
+                throw new IllegalStateException("存储不可用");
+            }
+            File dir = new File(root, "Download/WhaleMarkdown");
+            final ReplyMarkdownExporter.Result result =
+                    ReplyMarkdownExporter.write(dir, text, System.currentTimeMillis());
+            final String path = result.file.getAbsolutePath();
+            new AlertDialog.Builder(this)
+                    .setTitle("已导出 Markdown")
+                    .setMessage("文件名：" + result.file.getName()
+                            + "\n保存位置：" + path
+                            + "\n\n共 " + result.chars + " 个字符，UTF-8 编码；保留了回复里的标题、列表、代码块等 Markdown 写法。")
+                    .setPositiveButton("关闭", null)
+                    .setNeutralButton("复制路径", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int which) {
+                            copyToClipboard(path, true);
+                        }
+                    })
+                    .show();
+        } catch (Exception e) {
+            Toast.makeText(this, "导出 .md 失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** 长按 AI 气泡：弹出「复制全部 / 选择部分复制 / 导出 .md」 */
     private void showReplyCopyMenu(final TextView bubble) {
         final String text = replyTextOf(bubble);
         if (text.trim().isEmpty()) {
@@ -1613,13 +1662,15 @@ public class WhaleActivity extends AppCompatActivity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("复制 AI 回复")
-                .setItems(new String[]{"复制全部", "选择部分复制"}, new DialogInterface.OnClickListener() {
+                .setItems(new String[]{"复制全部", "选择部分复制", "导出为 .md 文件"}, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (which == 0) {
                             copyWholeReply(bubble);
-                        } else {
+                        } else if (which == 1) {
                             showSelectCopyDialog(bubble);
+                        } else {
+                            exportReplyMarkdown(bubble);
                         }
                     }
                 })

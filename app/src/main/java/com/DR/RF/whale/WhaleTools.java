@@ -1,6 +1,8 @@
 package com.DR.RF.whale;
 
 import android.app.WallpaperManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -93,6 +95,11 @@ public final class WhaleTools {
     public static final String TOOL_TRASH_FILE = "trash_file";
     public static final String TOOL_LIST_TRASH = "list_trash";
     public static final String TOOL_RESTORE_TRASH = "restore_trash";
+    // 0.1.25.0 新增：清空回收站 / 彻底删除回收站单项 / 读取剪贴板
+    public static final String TOOL_EMPTY_TRASH = "empty_trash";
+    public static final String TOOL_DELETE_TRASH_ITEM = "delete_trash_item";
+    public static final String TOOL_READ_CLIPBOARD = "read_clipboard";
+    public static final String TOOL_WRITE_CLIPBOARD = "write_clipboard";
     // 0.1.18.0 新增：压缩/解压、搜索、文本精细编辑、媒体处理、包管理、系统状态
     public static final String TOOL_COMPRESS_FILES = "compress_files";
     public static final String TOOL_EXTRACT_ARCHIVE = "extract_archive";
@@ -395,6 +402,39 @@ public final class WhaleTools {
         tools.put(tool(TOOL_RESTORE_TRASH,
                 "把回收站里的一项恢复到原位置。若原位置已有同名文件，会自动改名为「name (已恢复).ext」，不会覆盖现有文件。",
                 restoreTrashParams));
+
+        JSONObject emptyTrashParams = schemaObject();
+        putObject(emptyTrashParams, "properties", new JSONObject());
+        putArray(emptyTrashParams, "required", arrayOf());
+        tools.put(tool(TOOL_EMPTY_TRASH,
+                "清空 WhaleShell 回收站：永久删除回收站里的全部项目（不可撤销，不进系统回收站）。"
+                        + "这是危险操作；先调用 list_trash 向用户展示内容，并让用户明确确认后再执行。",
+                emptyTrashParams));
+
+        JSONObject deleteTrashItemParams = schemaObject();
+        putObject(deleteTrashItemParams, "properties", object(
+                "id", stringProperty("要永久删除的回收站项目 id（来自 list_trash；必填）。")
+        ));
+        putArray(deleteTrashItemParams, "required", arrayOf("id"));
+        tools.put(tool(TOOL_DELETE_TRASH_ITEM,
+                "彻底删除回收站里的指定一项（按 id）：永久删除，不可恢复。先 list_trash 确认 id 和文件名，并向用户说明。",
+                deleteTrashItemParams));
+
+        JSONObject readClipboardParams = schemaObject();
+        putObject(readClipboardParams, "properties", new JSONObject());
+        putArray(readClipboardParams, "required", arrayOf());
+        tools.put(tool(TOOL_READ_CLIPBOARD,
+                "读取系统剪贴板里当前的文字（最多返回 12000 字符）。剪贴板可能含密码、验证码等敏感内容：只在用户明确要求时调用，不要把内容发送到任何网络服务。",
+                readClipboardParams));
+
+        JSONObject writeClipboardParams = schemaObject();
+        putObject(writeClipboardParams, "properties", object(
+                "text", stringProperty("要写入系统剪贴板的文字（必填，最多 12000 字符）。")
+        ));
+        putArray(writeClipboardParams, "required", arrayOf("text"));
+        tools.put(tool(TOOL_WRITE_CLIPBOARD,
+                "把一段文字写入系统剪贴板（会覆盖原剪贴板内容）。用于用户要求“复制到剪贴板”。需要确认；不要把密码、验证码等敏感内容写入日志或发送到网络。",
+                writeClipboardParams));
 
         // ===== 0.1.18.0 新增：压缩/解压、搜索、文本编辑、媒体、包管理、系统状态 =====
 
@@ -714,6 +754,18 @@ public final class WhaleTools {
             }
             if (TOOL_RESTORE_TRASH.equals(name)) {
                 return restoreTrash(arguments);
+            }
+            if (TOOL_EMPTY_TRASH.equals(name)) {
+                return emptyTrash(arguments);
+            }
+            if (TOOL_DELETE_TRASH_ITEM.equals(name)) {
+                return deleteTrashItem(arguments);
+            }
+            if (TOOL_READ_CLIPBOARD.equals(name)) {
+                return readClipboard(arguments);
+            }
+            if (TOOL_WRITE_CLIPBOARD.equals(name)) {
+                return writeClipboard(arguments);
             }
             if (TOOL_COMPRESS_FILES.equals(name)) {
                 return compressFiles(arguments);
@@ -1673,8 +1725,102 @@ public final class WhaleTools {
                     .append(" | 删除于 ").append(fmt.format(new Date(item.deletedAt))).append('\n');
             sb.append("  原位置：").append(item.originalPath).append('\n');
         }
-        sb.append("提示：restore_trash 可恢复；彻底删除请让用户在「回收站」页面手动操作。");
+        sb.append("提示：restore_trash 可恢复；delete_trash_item 可彻底删除单项；empty_trash 清空全部（两者都不可恢复，执行前必须让用户确认）。");
         return truncate(sb.toString(), MODEL_OUTPUT_LIMIT);
+    }
+
+    private String emptyTrash(JSONObject args) {
+        File root = trashRoot();
+        List<TrashManager.Item> items = TrashManager.list(root);
+        if (items.isEmpty()) {
+            return "回收站已经是空的，不需要清空。";
+        }
+        try {
+            int removed = TrashManager.empty(root);
+            return "已清空回收站：永久删除了 " + removed + " 项（不可恢复）。";
+        } catch (Exception e) {
+            return "清空回收站失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
+    private String deleteTrashItem(JSONObject args) {
+        String id = args.optString("id", "").trim();
+        if (id.isEmpty()) {
+            return "缺少 id 参数；请先调用 list_trash 获取回收站项目 id。";
+        }
+        List<TrashManager.Item> items = TrashManager.list(trashRoot());
+        TrashManager.Item target = null;
+        for (TrashManager.Item item : items) {
+            if (id.equals(item.id)) {
+                target = item;
+                break;
+            }
+        }
+        if (target == null) {
+            return "回收站里没有 id=" + id + " 的项目。请重新调用 list_trash 查看当前列表。";
+        }
+        boolean ok = TrashManager.deletePermanently(target);
+        if (!ok) {
+            return "彻底删除失败：" + target.name + "（可能已被其他操作删除或没有权限）。";
+        }
+        return "已彻底删除回收站项目：" + target.name + "（id=" + target.id + "，原位置：" + target.originalPath + "）。此操作不可恢复。";
+    }
+
+    private String readClipboard(JSONObject args) {
+        try {
+            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) {
+                return "这台设备没有可用的剪贴板服务。";
+            }
+            if (!cm.hasPrimaryClip()) {
+                return "剪贴板里现在没有文字。";
+            }
+            ClipData clip = cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                return "剪贴板里现在没有文字。";
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                CharSequence text = clip.getItemAt(i).coerceToText(context);
+                if (text == null) {
+                    continue;
+                }
+                String s = text.toString();
+                if (s.isEmpty()) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append("\n---\n");
+                }
+                sb.append(s);
+            }
+            if (sb.length() == 0) {
+                return "剪贴板里没有可读取的文字（可能只有图片或文件）。";
+            }
+            return truncate("剪贴板文字（" + sb.length() + " 字符）：\n" + sb.toString(), 12000);
+        } catch (Exception e) {
+            return "读取剪贴板失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
+    private String writeClipboard(JSONObject args) {
+        String text = args.optString("text", "");
+        if (text.isEmpty()) {
+            return "剪贴板内容为空，未写入。请提供 text。";
+        }
+        if (text.length() > 12000) {
+            return "文字太长（" + text.length() + " 字符），最多写入 12000 字符。";
+        }
+        try {
+            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) {
+                return "这台设备没有可用的剪贴板服务。";
+            }
+            cm.setPrimaryClip(ClipData.newPlainText("WhaleShell", text));
+            return "已写入系统剪贴板（" + text.length() + " 字符）。";
+        } catch (Exception e) {
+            return "写入剪贴板失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
+        }
     }
 
     private String restoreTrash(JSONObject args) {
