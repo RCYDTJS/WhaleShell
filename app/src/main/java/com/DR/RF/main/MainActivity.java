@@ -63,6 +63,7 @@ import com.DR.RF.filelogic.TextFile;
 import com.DR.RF.filelogic.TrashManager;
 import com.DR.RF.filelogic.TrashRoots;
 import com.DR.RF.page.AboutActivity;
+import com.DR.RF.page.BluetoothChatActivity;
 import com.DR.RF.page.DownloadActivity;
 import com.DR.RF.page.DuplicateFilesActivity;
 import com.DR.RF.page.PanShareActivity;
@@ -532,6 +533,8 @@ if (fileListView != null) {
                     openDownloadActivity();
                 } else if (id == R.id.nav_pan_share) {
                     startActivity(new Intent(MainActivity.this, PanShareActivity.class));
+                } else if (id == R.id.nav_bluetooth) {
+                    startActivity(new Intent(MainActivity.this, BluetoothChatActivity.class));
                 } else if (id == R.id.nav_trash) {
                     openTrash();
                 } else if (id == R.id.nav_duplicates) {

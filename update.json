@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "tag": "V0.1.22.0",
-  "version": "0.1.22.0",
+  "tag": "V0.1.23.0",
+  "version": "0.1.23.0",
   "updatedAt": "2026-12-31",
-  "notes": "本次更新（0.1.22.0，versionCode 52）：AI 操作权限与撤销、文件类型图标、启动页图标修复、菜单整理、新手指引，并继续包含 0.1.21.2 的深色修复与液态玻璃滑动导航。\n\n· 启动页：Android 12+ 冷启动改为与桌面一致的圆形徽章图标（深海蓝底 + 白描边圆章），不再显示方形白底图标。\n· 文件类型图标：新增 Markdown、纯文本/配置/日志/JSON、常见源码（Java/Kotlin/Python/C/C++/JS/TS/Go/Rust/Shell）和未知文件的专用图标；APK、图片、音频、视频、PDF、压缩包、Office 继续按类型分色。\n· 菜单整理：侧边抽屉按使用频率重排；右上「⋯」只保留当前目录操作（新建、排序与显示、Android/data、刷新），全局工具在抽屉里。\n· 新手指引：README 顶部新增「快速上手」，说明下载渠道、GitHub 备用源和第一次启动步骤。\n· AI 操作权限（Whale 右上「对话 → AI 权限」）：只读 / 写入与命令需确认（默认推荐）/ 全部自动。只读拦截一切写入、下载、安装、命令；确认模式每次执行前弹窗展示具体命令、路径或来源，可允许本次或拒绝。\n· AI 操作记录与撤销：记录最近 40 次工具调用；文件类工具（写入、编辑、建目录、删除、回收站、重命名、移动、复制）可「撤销最近一次」，仅普通文件、覆盖备份不超过 20MB；命令、下载、安装、解压、图片处理等不可撤销。\n· 验证：41 个测试类 / 509 个用例，0 失败 0 错误，2 个 Windows 符号链接用例跳过；模拟器实测启动页、13 种文件图标、菜单顺序、AI 权限弹窗与三模式切换。\n· 未验证 / 未包含：真实 API Key 下的 AI 工具确认→允许/拒绝→撤销整条链路未实测；蓝牙聊天未实现；旧功能沿用上一版验证。\n\n直接覆盖安装 0.1.21.2 / 0.1.21.1 / 0.1.21.0 或更早版本即可，不清应用数据。完整说明与限制见 Release 页。",
-  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.22.0/WhaleShell_Managet_0.1.22.0.apk",
-  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.22.0",
+  "notes": "## 蓝牙聊天（0.1.23.0，versionCode 53）\n\n本次更新（0.1.23.0，versionCode 53）：新增「蓝牙聊天」——两台手机经典蓝牙直连、不耗流量，并继续包含 0.1.22.0 的 AI 操作权限与撤销、文件类型图标、启动页修复、菜单整理与 0.1.21.2 的深色模式修复、液态玻璃滑动导航。\n\n· 新增「蓝牙聊天」：侧边抽屉 →「蓝牙聊天」（在「网盘分享下载」下面）。基于经典蓝牙 RFCOMM / SPP，两台手机点对点收发文字消息，不经过互联网、不耗流量。\n· 页面：显示蓝牙状态、本机名称与地址、当前连接状态；已配对设备列表点按连接；「等待对方连接（监听）」「断开连接」「打开系统蓝牙设置」；聊天气泡（自己靠右蓝底白字、对方靠左浅蓝底深字，最多 200 条，自动滚底）、输入框和发送按钮。\n· 使用：两台手机先系统蓝牙配对 → 都打开本页 → 一台点「等待对方连接（监听）」，另一台在已配对设备里点对方发起连接 → 连接成功后发消息。Android 12+ 首次进入请允许「附近设备」权限；拒绝后可点「授予蓝牙权限」重试。\n· 边界：仅列出已配对设备，不主动扫描；消息只保存在本次页面内存，不写本地、不留历史；单条最多 2000 字，单帧上限 8192 字节，超长行整行丢弃并恢复；同一台手机自连未单独拦截，由系统失败后给出提示。没有蓝牙硬件的设备仍可安装使用其他功能。\n· 验证：42 个测试类 / 530 个用例，0 失败 0 错误，2 个原有 Windows 符号链接用例跳过（新增 ChatFrameCodecTest 21 例）。Android 16 模拟器实测：抽屉入口、页面渲染、权限申请、蓝牙状态/已配对空列表、监听成功后状态切换、断开连接、未连接发送被拦截且保留输入，无崩溃。\n· 未验证：真机双机实际蓝牙配对/连接/消息收发/断线重连未验证（没有两台可配对的真机）；模拟器只验证空态与监听态，未完成两端真实消息互通。计划里的第 2 条「全量回归」仍未做；旧功能沿用 0.1.22.0 的验证结果。\n\n直接覆盖安装 0.1.22.0 或更早版本即可，不清应用数据。完整说明与限制见 Release 页。\n",
+  "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
+  "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.23.0",
   "sources": {
     "gitcode": {
-      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.22.0/WhaleShell_Managet_0.1.22.0.apk",
-      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.22.0"
+      "apkUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
+      "pageUrl": "https://gitcode.com/Fantasm_s/WhaleShell/releases/tag/V0.1.23.0"
     },
     "github": {
-      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.22.0/WhaleShell_Managet_0.1.22.0.apk",
-      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.22.0"
+      "apkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
+      "pageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.23.0"
     }
   },
-  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.22.0/WhaleShell_Managet_0.1.22.0.apk",
-  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.22.0"
+  "githubApkUrl": "https://github.com/RCYDTJS/WhaleShell/releases/download/V0.1.23.0/WhaleShell_Managet_0.1.23.0.apk",
+  "githubPageUrl": "https://github.com/RCYDTJS/WhaleShell/releases/tag/V0.1.23.0"
 }

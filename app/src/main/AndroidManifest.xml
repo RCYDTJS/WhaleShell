@@ -44,6 +44,15 @@
     <!-- 创建桌面快捷方式（Android 7.x 及更老的桌面走 INSTALL_SHORTCUT 广播） -->
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT"/>
 
+    <!-- 0.1.23.0：蓝牙聊天（经典蓝牙 RFCOMM / SPP 点对点文字聊天，不耗流量）。
+         Android 12+ 的 BLUETOOTH_CONNECT / BLUETOOTH_SCAN 在页面内运行期申请；
+         BLUETOOTH / BLUETOOTH_ADMIN 供 Android 11 及以下使用。 -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+
     <!-- targetSdk 30+ 时仍能看到有启动入口的应用 -->
     <queries>
         <intent>
@@ -216,6 +225,15 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="false"
             android:label="网盘分享下载"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 蓝牙聊天（0.1.23.0）：经典蓝牙 RFCOMM（SPP）点对点文字聊天，不经过互联网 -->
+        <activity
+            android:name=".page.BluetoothChatActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:label="蓝牙聊天"
+            android:theme="@style/AppTheme"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- 回收站（0.1.17.0）：移入回收站的文件可恢复 / 彻底删除 -->
