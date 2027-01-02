@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -408,7 +410,7 @@ public class SafBrowserActivity extends AppCompatActivity {
                 + "你可以：\n"
                 + "• 重新用「零宽字符 β」授权 Android/data（部分系统可用）；\n"
                 + "• 查看旧授权列表，确认系统是否还给 WhaleShell 保留了其它旧目录。";
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("没有可用的 SAF 授权")
                 .setMessage(message)
                 .setPositiveButton("重新授权（零宽 β）", new DialogInterface.OnClickListener() {

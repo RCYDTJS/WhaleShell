@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <group>
+        <item
+            android:id="@+id/file_scan"
+            android:icon="@drawable/ic_nav_file"
+            android:title="File" />
+
+        <item
+            android:id="@+id/DeepSeek_AI"
+            android:icon="@drawable/ic_nav_whale"
+            android:title="Whale" />
+
+        <item
+            android:id="@+id/Linux_container"
+            android:icon="@drawable/ic_nav_terminal"
+            android:title="Terminal" />
+    </group>
+</menu>

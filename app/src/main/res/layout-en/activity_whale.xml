@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.15 Ocean Glass 2.0：Whale 聊天页（品牌渐变顶栏 + 玻璃状态条 + AI 卡片气泡 + 浮起输入卡 + 悬浮底部导航） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/whale_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_screen"
+    android:orientation="vertical">
+
+    <!-- 顶栏：品牌圆章 + Whale / DeepSeek AI 助手 + 对话 / Linux / API Key 玻璃胶囊 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="78dp"
+        android:background="@drawable/bg_whale_header"
+        android:gravity="center_vertical"
+        android:minHeight="76dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="13dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="15dp">
+
+        <ImageView
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/ui_whale_avatar_bg"
+            android:contentDescription="@null"
+            android:padding="8dp"
+            android:src="@drawable/ic_whale_spark" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="9dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.02"
+                android:singleLine="true"
+                android:text="Whale"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:text="DeepSeek AI Assistant"
+                android:textColor="#B9D6F5"
+                android:textSize="10.5sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btn_history"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_header_button"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="8dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
+            android:text="Dialog Icon"
+            android:textAllCaps="false"
+            android:textColor="@color/app_header_text"
+            android:textSize="11.5sp" />
+
+        <Button
+            android:id="@+id/btn_linux"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="5dp"
+            android:background="@drawable/ui_whale_linux_on"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="8dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
+            android:text="Linux: On"
+            android:textAllCaps="false"
+            android:textColor="#A6FFD0"
+            android:textSize="11.5sp" />
+
+        <Button
+            android:id="@+id/btn_api_key"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="5dp"
+            android:background="@drawable/bg_header_button"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="8dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
+            android:text="API Key"
+            android:textAllCaps="false"
+            android:textColor="@color/app_header_text"
+            android:textSize="11.5sp" />
+    </LinearLayout>
+
+    <!-- 玻璃状态条：前置圆点 + 动态执行环境说明（tv_linux_status，点击可切换执行环境） -->
+    <TextView
+        android:id="@+id/tv_linux_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/ui_whale_status_bg"
+        android:drawableStart="@drawable/ui_whale_status_dot"
+        android:drawablePadding="8dp"
+        android:gravity="center_vertical"
+        android:lineSpacingExtra="1dp"
+        android:paddingStart="13dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="13dp"
+        android:paddingBottom="9dp"
+        android:text="Built-in Linux: Ready – The environment will be automatically prepared when the first command is executed."
+        android:textColor="@color/ui_whale_status_text"
+        android:textSize="11.5sp" />
+
+    <!-- 聊天记录（气泡由 WhaleActivity.appendBubble 动态添加：AI 头像 + 卡片气泡 / 渐变用户气泡 / 工具记录） -->
+    <ScrollView
+        android:id="@+id/chat_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/chat_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="12dp" />
+    </ScrollView>
+
+    <!-- 浮起输入卡片：附件预览 + 圆角工具按钮 + 圆角输入槽 + 渐变发送胶囊 -->
+    <LinearLayout
+        android:id="@+id/composer_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/ui_whale_composer_bg"
+        android:elevation="6dp"
+        android:orientation="vertical">
+
+        <!-- 待发送图片 / 文件预览 -->
+        <LinearLayout
+            android:id="@+id/image_preview_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="10dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/iv_attach_preview"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_card"
+                android:clipToOutline="true"
+                android:contentDescription="Preview of attachments to be sent"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/tv_attach_name"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:text="Images"
+                android:textColor="@color/app_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btn_attach_remove"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/ui_whale_round_btn"
+                android:contentDescription="Remove Attachment"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="✕"
+                android:textColor="@color/app_text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="8dp">
+
+            <ImageView
+                android:id="@+id/btn_attach_image"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_soft_pill"
+                android:contentDescription="Send Images"
+                android:padding="9dp"
+                android:src="@drawable/ic_image"
+                android:tint="@color/app_accent" />
+
+            <ImageView
+                android:id="@+id/btn_attach_file"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/bg_soft_pill"
+                android:contentDescription="Send files"
+                android:padding="9dp"
+                android:src="@drawable/ic_attach_file"
+                android:tint="@color/app_accent" />
+
+            <EditText
+                android:id="@+id/chat_input"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
+                android:layout_marginEnd="7dp"
+                android:layout_weight="1"
+                android:background="@drawable/ui_whale_input_bg"
+                android:hint="Input Messages"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLines="4"
+                android:minHeight="42dp"
+                android:paddingStart="13dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="10dp"
+                android:textColor="@color/app_text_primary"
+                android:textColorHint="@color/app_text_secondary"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btn_send"
+                android:layout_width="60dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_send_button"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="0dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="0dp"
+                android:paddingBottom="0dp"
+                android:stateListAnimator="@null"
+                android:text="Send"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 悬浮底部导航（Whale 传 dark=false，跟随 DayNight 语义色） -->
+    <include
+        android:id="@+id/bottom_nav"
+        layout="@layout/view_bottom_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="10dp" />
+
+</LinearLayout>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/menu_open_with"
+        android:title="Open with…" />
+    <item
+        android:id="@+id/menu_send_ai"
+        android:title="Send to AI" />
+    <item
+        android:id="@+id/menu_open_terminal"
+        android:title="Open with Terminal" />
+    <item
+        android:id="@+id/menu_create_shortcut"
+        android:title="Create Desktop Shortcut" />
+    <item
+        android:id="@+id/menu_compress"
+        android:title="Compression" />
+    <item
+        android:id="@+id/menu_extract"
+        android:title="Extract in" />
+    <item
+        android:id="@+id/menu_edit"
+        android:title="Editor" />
+    <item
+        android:id="@+id/menu_rename"
+        android:title="Rename" />
+    <item
+        android:id="@+id/menu_info"
+        android:title="Details / SHA-256" />
+    <item
+        android:id="@+id/menu_trash"
+        android:title="Trash" />
+    <item
+        android:id="@+id/menu_delete"
+        android:title="Completely remove" />
+    <item
+        android:id="@+id/menu_mark"
+        android:title="Marking" />
+    <item
+        android:id="@+id/menu_close_mark"
+        android:title="Kill States" />
+    <item
+        android:id="@+id/menu_protect"
+        android:title="Protection" />
+    <item
+        android:id="@+id/menu_unprotect"
+        android:title="unprotect" />
+    <item
+        android:id="@+id/menu_delete_mark"
+        android:title="Delete Markers" />
+</menu>

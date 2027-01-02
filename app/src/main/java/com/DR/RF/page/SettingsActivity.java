@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -302,7 +304,7 @@ public class SettingsActivity extends AppCompatActivity {
                 break;
             }
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("深色模式")
                 .setSingleChoiceItems(names, checked, new android.content.DialogInterface.OnClickListener() {
                     @Override
@@ -342,7 +344,7 @@ public class SettingsActivity extends AppCompatActivity {
                 break;
             }
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("点击文件的打开方式")
                 .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
                     @Override
@@ -553,7 +555,7 @@ public class SettingsActivity extends AppCompatActivity {
         listLp.topMargin = dp(6);
         box.addView(scroll, listLp);
 
-        dialogRef[0] = new AlertDialog.Builder(this)
+        dialogRef[0] = new LocalizedAlertDialogBuilder(this)
                 .setTitle("旧授权（仅 WhaleShell 自己保留的）")
                 .setView(box)
                 .setPositiveButton("重新授权（β）", new DialogInterface.OnClickListener() {
@@ -573,7 +575,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     /** 系统里没有任何给 WhaleShell 保留的旧 SAF 授权时的诚实说明（不借用其他 App 的授权）。 */
     private void showNoLegacyGrantsDialog() {
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("没有可用的旧授权")
                 .setMessage("系统里没有给 WhaleShell 保留的旧 SAF 授权。\n\n"
                         + "旧授权只能是 WhaleShell 以前成功申请、且系统仍为你保留的；"

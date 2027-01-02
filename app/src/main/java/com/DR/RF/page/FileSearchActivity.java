@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -33,6 +35,7 @@ import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import com.DR.RF.ui.Toast;
+import com.DR.RF.ui.Motion;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -513,6 +516,8 @@ public class FileSearchActivity extends AppCompatActivity {
             if (listView.getFirstVisiblePosition() != 0) {
                 listView.setSelection(0);
             }
+            // 0.1.26.0：搜索结果出来时错峰入场。
+            Motion.staggerList(listView);
         } else {
             listView.setVisibility(View.GONE);
             emptyStateContainer.setVisibility(View.VISIBLE);
@@ -550,7 +555,7 @@ public class FileSearchActivity extends AppCompatActivity {
             return;
         }
         final String[] actions = new String[]{"打开所在目录", "复制路径"};
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle(file.getName())
                 .setItems(actions, new DialogInterface.OnClickListener() {
                     @Override
@@ -742,6 +747,9 @@ public class FileSearchActivity extends AppCompatActivity {
                 }
                 convertView = inflater.inflate(R.layout.list_item_search_result, parent, false);
             }
+            // 0.1.26.0：搜索结果错峰入场后，复用行复原透明度/位移。
+            convertView.setAlpha(1f);
+            convertView.setTranslationY(0f);
             File file = results.get(position);
             ImageView iconView = convertView.findViewById(R.id.iv_search_icon);
             TextView nameView = convertView.findViewById(R.id.tv_search_name);

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.26.0 返回上一页：旧页面从左轻滑回 + 恢复不透明 -->
+<set xmlns:android="http://schemas.android.com/apk/res/android">
+    <translate
+        android:duration="260"
+        android:fromXDelta="-4%p"
+        android:interpolator="@android:interpolator/decelerate_cubic"
+        android:toXDelta="0" />
+    <alpha
+        android:duration="260"
+        android:fromAlpha="0.86"
+        android:interpolator="@android:interpolator/decelerate_cubic"
+        android:toAlpha="1" />
+</set>

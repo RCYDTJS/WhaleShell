@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">WhaleShell Managet</string>
+    <string name="user_agreement_title">User Agreement</string>
+<string name="user_agreement_content">
+1. This software is a personal, amateur open-source project provided "as is" and "as available," without any express or implied warranties. The developer assumes no responsibility for any loss, damage, inaccessibility of data, or other direct or indirect losses that may occur during use.
+
+
+2. This software is intended solely for personal study and research purposes. It is prohibited for use in hacking, malicious tampering with systems, mass destruction of files, or any other activities that violate laws and regulations.
+
+
+3. The experimental features built into this software are experimental in nature and may perform differently on different versions of Android/HarmonyOS (Zhuoyitong Container), or may even be disabled. The user assumes all risks associated with enabling experimental features.
+
+
+4. High-risk deletion protection is only an auxiliary reminder and does not guarantee complete prevention of accidental deletion. Users are advised to back up important files themselves and not to rely solely on this software for the protection of critical data.
+
+
+5. This software will not automatically upload your local files, images, or private data. However, when you voluntarily submit issues or logs, please be careful not to include personal private information. The user is responsible for any problems caused by voluntary sharing.
+
+
+6. This software is open-source under the GPL-3.0 license. Users are free to view the source code, and any redistribution must comply with the terms of this license.
+
+
+7. If you do not accept the above terms, please uninstall this software immediately.
+
+</string>
+</resources>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 0.1.16.0 点击路径 → 输入路径访问文件夹 -->
+<!-- 0.1.16.0 点击路径 → 输入路径访问文件夹；0.1.26.4 加快捷入口 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -95,6 +95,81 @@
             android:textSize="11sp" />
     </LinearLayout>
 
+    <!-- 0.1.26.4：本应用自己的数据目录 + 系统字体目录 + APK 输出目录 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_path_quick_app_data"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="本应用数据"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_app_files"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="本应用内部"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_hyphen"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="系统字体"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_apk"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="APK 输出"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/tv_path_error"
         android:layout_width="match_parent"
@@ -110,7 +185,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:lineSpacingExtra="2dp"
-        android:text="· ~ 代表手机内部存储根目录（/storage/emulated/0）&#10;· 相对路径（如 Download/子目录、../Pictures）按当前目录解析&#10;· /sdcard、/mnt/sdcard、/storage/self/primary 会自动映射到内部存储&#10;· 点「复制当前路径」可复制当前目录，再粘贴修改"
+        android:text="· ~ 代表手机内部存储根目录（/storage/emulated/0）&#10;· 相对路径（如 Download/子目录、../Pictures）按当前目录解析&#10;· /sdcard、/mnt/sdcard、/storage/self/primary 会自动映射到内部存储&#10;· 快捷入口：本应用数据=Android/data/com.DR.RF；本应用内部=/data/user/0/com.DR.RF/files；系统字体=/system/usr/hyphen-data；APK 输出=WhaleShell/apks&#10;· 点「复制当前路径」可复制当前目录，再粘贴修改"
         android:textColor="@color/app_text_secondary"
-        android:textSize="11sp" />
+        android:textSize="10.5sp" />
 </LinearLayout>

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_screen"
+    android:orientation="vertical">
+
+    <!-- 顶部栏：Ocean Glass 深海渐变圆角 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="66dp"
+        android:background="@drawable/bg_toolbar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp">
+
+        <ImageView
+            android:id="@+id/btn_editor_back"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_header_back"
+            android:contentDescription="&amp;Back\tF7"
+            android:padding="9dp"
+            android:src="@drawable/ic_arrow_back" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/editor_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:text="Edit Files"
+                android:textColor="@color/app_header_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:letterSpacing="0.02"
+                android:text="Built-in text editor"
+                android:textColor="#B8D6F5"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/editor_encoding"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingEnd="8dp"
+            android:text="UTF-8"
+            android:textColor="#B8D6F5"
+            android:textSize="10.5sp" />
+
+        <Button
+            android:id="@+id/btn_editor_save"
+            style="@style/WS.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:minHeight="38dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="SAVING"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- 完整路径 -->
+    <TextView
+        android:id="@+id/editor_path"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_card_flat"
+        android:ellipsize="middle"
+        android:paddingStart="14dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="9dp"
+        android:singleLine="true"
+        android:text="/sdcard/…"
+        android:textColor="@color/app_text_secondary"
+        android:textSize="11sp" />
+
+    <!-- 只读旧授权提示：仅 EXTRA_READ_ONLY=true 时显示（默认 gone，不影响原有编辑流程） -->
+    <TextView
+        android:id="@+id/editor_readonly_notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_card_flat"
+        android:fontFamily="sans-serif"
+        android:lineSpacingExtra="2dp"
+        android:paddingStart="14dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="9dp"
+        android:text="Read-only old authorization: The current authorization does not have write permission, so changes cannot be saved. You can view the text. Press and hold to select and copy."
+        android:textColor="@color/app_text_secondary"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <ScrollView
+        android:id="@+id/editor_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="10dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card_flat"
+        android:clipToOutline="true"
+        android:fillViewport="true">
+
+        <EditText
+            android:id="@+id/editor_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:gravity="top|start"
+            android:hint="Content goes here"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:lineSpacingExtra="3dp"
+            android:minHeight="400dp"
+            android:padding="14dp"
+            android:textColor="@color/app_text_primary"
+            android:textColorHint="@color/app_text_secondary"
+            android:textSize="13sp" />
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/editor_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/app_surface_alt"
+        android:paddingStart="16dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="7dp"
+        android:text="Ready"
+        android:textColor="@color/app_text_secondary"
+        android:textSize="11sp" />
+
+</LinearLayout>

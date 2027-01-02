@@ -1,5 +1,8 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+import com.DR.RF.ui.Localizer;
+
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
@@ -18,12 +21,15 @@ import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import com.DR.RF.ui.Toast;
+import com.DR.RF.ui.Motion;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.DR.RF.R;
 import com.DR.RF.filelogic.AppInventory;
+import com.DR.RF.filelogic.ApkExtractor;
+import com.DR.RF.main.MainActivity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -121,6 +127,8 @@ public class InstalledAppsActivity extends AppCompatActivity {
                             noteView.setVisibility(View.GONE);
                         }
                         applyFilter(searchInput.getText().toString());
+                        // 0.1.26.0：应用列表加载完成后错峰入场（输入筛选时不重复动画）。
+                        Motion.staggerList(listView);
                     }
                 });
             }
@@ -173,31 +181,110 @@ public class InstalledAppsActivity extends AppCompatActivity {
     }
 
     private void showActions(final AppInventory.AppEntry entry) {
-        String message = "包名：" + entry.packageName
-                + (entry.version == null || entry.version.isEmpty() ? "" : "\n版本：" + entry.version)
-                + "\n类型：" + (entry.system ? "系统应用" : "用户应用");
-        new AlertDialog.Builder(this)
+        String[] actions = new String[]{"启动应用", "提取 APK", "应用信息", "卸载"};
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle(entry.label)
-                .setMessage(message)
-                .setPositiveButton("启动", new DialogInterface.OnClickListener() {
+                .setItems(actions, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        launchApp(entry);
+                        if (which == 0) {
+                            launchApp(entry);
+                        } else if (which == 1) {
+                            extractApk(entry);
+                        } else if (which == 2) {
+                            openAppInfo(entry);
+                        } else if (which == 3) {
+                            uninstall(entry);
+                        }
                     }
                 })
-                .setNeutralButton("应用信息", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        openAppInfo(entry);
-                    }
-                })
-                .setNegativeButton("卸载", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        uninstall(entry);
-                    }
-                })
+                .setNegativeButton("取消", null)
                 .show();
+    }
+
+    /** 0.1.26.4：把应用的 APK 复制到 /storage/emulated/0/WhaleShell/apks。 */
+    private void extractApk(final AppInventory.AppEntry entry) {
+        Toast.makeText(this, "正在提取 " + entry.label + " 的 APK…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final ApkExtractor.Result result = ApkExtractor.extractInstalledApp(
+                        getApplicationContext(), entry.packageName, entry.label, entry.version);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        showExtractResult(entry, result);
+                    }
+                });
+            }
+        }, "extract-apk").start();
+    }
+
+    private void showExtractResult(AppInventory.AppEntry entry, final ApkExtractor.Result result) {
+        if (!result.ok) {
+            new LocalizedAlertDialogBuilder(this)
+                    .setTitle("提取失败")
+                    .setMessage(entry.label + "\n" + result.error)
+                    .setPositiveButton("知道了", null)
+                    .show();
+            return;
+        }
+        StringBuilder msg = new StringBuilder();
+        msg.append(Localizer.translate(this, "应用：")).append(entry.label).append("\n");
+        msg.append(Localizer.translate(this, "已保存：")).append(result.path).append("\n");
+        msg.append(Localizer.translate(this, "主 APK 大小：")).append(humanSize(result.bytes));
+        if (result.splitCount > 0) {
+            msg.append("\n").append(String.format(Locale.ROOT,
+                    Localizer.translate(this, "拆分 APK：已一并复制 %d 个"), result.splitCount));
+        }
+        if (result.splitFailures > 0) {
+            msg.append("\n").append(String.format(Locale.ROOT,
+                    Localizer.translate(this, "拆分 APK：有 %d 个未能复制"), result.splitFailures));
+        }
+        msg.append("\n").append(Localizer.translate(this, "输出目录：")).append(result.directory);
+        msg.append("\n\n").append(Localizer.translate(this, "同名文件不会被覆盖，重名时自动加 (2)。"));
+        final String dir = result.directory;
+        new LocalizedAlertDialogBuilder(this)
+                .setTitle("已提取 APK")
+                .setMessage(msg.toString())
+                .setPositiveButton("打开所在文件夹", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        openInMainActivity(dir);
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    private void openInMainActivity(String dirPath) {
+        try {
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra(MainActivity.EXTRA_OPEN_PATH, dirPath);
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(i);
+            finish();
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "无法打开所在文件夹：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String humanSize(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        double v = bytes / 1024.0;
+        if (v < 1024) {
+            return String.format(Locale.ROOT, "%.2f kB", v);
+        }
+        v /= 1024.0;
+        if (v < 1024) {
+            return String.format(Locale.ROOT, "%.2f MB", v);
+        }
+        return String.format(Locale.ROOT, "%.2f GB", v / 1024.0);
     }
 
     private void openAppInfo(AppInventory.AppEntry entry) {
@@ -246,6 +333,9 @@ public class InstalledAppsActivity extends AppCompatActivity {
                 }
                 convertView = inflater.inflate(R.layout.list_item_app, parent, false);
             }
+            // 0.1.26.0：错峰入场后，复用行复原透明度/位移。
+            convertView.setAlpha(1f);
+            convertView.setTranslationY(0f);
             AppInventory.AppEntry entry = shownApps.get(position);
             ImageView iconView = convertView.findViewById(R.id.iv_app_icon);
             TextView nameView = convertView.findViewById(R.id.tv_app_name);

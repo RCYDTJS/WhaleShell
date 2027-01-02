@@ -16,5 +16,6 @@
         <item name="colorPrimary">@color/ui_cmd_accent_cyan</item>
         <item name="android:backgroundDimAmount">0.72</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:windowAnimationStyle">@style/WS.DialogAnimation</item>
     </style>
 </resources>

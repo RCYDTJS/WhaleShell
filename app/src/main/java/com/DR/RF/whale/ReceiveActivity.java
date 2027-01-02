@@ -1,5 +1,7 @@
 package com.DR.RF.whale;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.DialogInterface;
@@ -178,7 +180,7 @@ public class ReceiveActivity extends AppCompatActivity {
         }
         final String fullText = message.toString();
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle("打不开这个文件")
                 .setMessage(fullText)
                 .setPositiveButton("重新选择", new DialogInterface.OnClickListener() {
@@ -266,7 +268,7 @@ public class ReceiveActivity extends AppCompatActivity {
             content.addView(noteText("文本内容会直接读给 AI，不需要它再翻目录。"));
         }
 
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle("用 WhaleShell 打开")
                 .setView(content)
                 .setNegativeButton("取消", new DialogInterface.OnClickListener() {
@@ -324,7 +326,7 @@ public class ReceiveActivity extends AppCompatActivity {
 
     private void askForText(final String text) {
         String preview = text.length() > 300 ? text.substring(0, 300) + "…" : text;
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("发送给 Whale AI")
                 .setMessage(preview)
                 .setPositiveButton("发送", new DialogInterface.OnClickListener() {

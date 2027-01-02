@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
@@ -11,6 +13,7 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import com.DR.RF.ui.Toast;
+import com.DR.RF.ui.Motion;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -117,6 +120,8 @@ public class TrashActivity extends AppCompatActivity {
         if (btnEmpty != null) {
             btnEmpty.setVisibility(empty ? View.GONE : View.VISIBLE);
         }
+        // 0.1.26.0：回收站列表错峰入场。
+        Motion.staggerList(listView);
     }
 
     private void showItemDialog(final TrashManager.Item item) {
@@ -125,7 +130,7 @@ public class TrashActivity extends AppCompatActivity {
                 + "\n删除时间：" + fmt.format(new Date(item.deletedAt))
                 + "\n大小：" + FileInspector.humanSize(item.size)
                 + (item.directory ? "（文件夹，含其中全部内容）" : "");
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle(item.name)
                 .setMessage(message)
                 .setPositiveButton("恢复", new DialogInterface.OnClickListener() {
@@ -186,7 +191,7 @@ public class TrashActivity extends AppCompatActivity {
     }
 
     private void confirmDeleteForever(final TrashManager.Item item) {
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("彻底删除")
                 .setMessage("彻底删除「" + item.name + "」？\n此操作不可恢复。")
                 .setPositiveButton("彻底删除", new DialogInterface.OnClickListener() {
@@ -230,7 +235,7 @@ public class TrashActivity extends AppCompatActivity {
         if (count == 0) {
             return;
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("清空回收站")
                 .setMessage("将彻底删除回收站里的 " + count + " 项内容，此操作不可恢复。")
                 .setPositiveButton("清空", new DialogInterface.OnClickListener() {
@@ -280,6 +285,9 @@ public class TrashActivity extends AppCompatActivity {
                 convertView = LayoutInflater.from(TrashActivity.this)
                         .inflate(R.layout.list_item_trash, parent, false);
             }
+            // 0.1.26.0：回收站错峰入场后，复用行复原透明度/位移。
+            convertView.setAlpha(1f);
+            convertView.setTranslationY(0f);
             TrashManager.Item item = items.get(position);
             TextView name = convertView.findViewById(R.id.tv_trash_name);
             TextView original = convertView.findViewById(R.id.tv_trash_original);

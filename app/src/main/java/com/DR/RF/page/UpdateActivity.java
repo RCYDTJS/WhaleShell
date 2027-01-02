@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -502,7 +504,7 @@ public class UpdateActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !getPackageManager().canRequestPackageInstalls()) {
             pendingApk = file;
-            new AlertDialog.Builder(this)
+            new LocalizedAlertDialogBuilder(this)
                     .setTitle("需要安装权限")
                     .setMessage("请允许「WhaleShell Managet」安装未知应用，然后返回这里继续安装。")
                     .setPositiveButton("去设置", new DialogInterface.OnClickListener() {

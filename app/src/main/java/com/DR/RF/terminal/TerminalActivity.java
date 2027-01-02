@@ -1,5 +1,7 @@
 package com.DR.RF.terminal;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -481,7 +483,7 @@ public class TerminalActivity extends AppCompatActivity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(grid);
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("插入符号")
                 .setView(scroll)
                 .setNegativeButton("关闭", null)
@@ -606,7 +608,7 @@ public class TerminalActivity extends AppCompatActivity {
         transcript.setPadding(dp(16), dp(12), dp(16), dp(12));
         ScrollView container = new ScrollView(this);
         container.addView(transcript);
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("终端内容（可长按选择）")
                 .setView(container)
                 .setPositiveButton("复制全部", new DialogInterface.OnClickListener() {
@@ -683,7 +685,7 @@ public class TerminalActivity extends AppCompatActivity {
      */
     private void showDangerCommandConfirm(final String command, final DangerGuard.Risk risk) {
         render();
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("危险命令确认：" + risk.title)
                 .setMessage(risk.detail + "\n\n命令：\n" + command)
                 .setPositiveButton("仍要执行", new DialogInterface.OnClickListener() {
@@ -960,7 +962,7 @@ public class TerminalActivity extends AppCompatActivity {
                 "清除 Alpine 文件系统（重新解压）",
                 "重启终端"
         };
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("终端设置")
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override
@@ -1045,7 +1047,7 @@ public class TerminalActivity extends AppCompatActivity {
                 break;
             }
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("手机存储挂载")
                 .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
                     @Override
@@ -1110,7 +1112,7 @@ public class TerminalActivity extends AppCompatActivity {
                 break;
             }
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("执行模式")
                 .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
                     @Override
@@ -1183,7 +1185,7 @@ public class TerminalActivity extends AppCompatActivity {
                 break;
             }
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("选择 ABI（设备支持：" + AlpineRuntime.getDeviceAbi() + "）")
                 .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
                     @Override
@@ -1210,7 +1212,7 @@ public class TerminalActivity extends AppCompatActivity {
         String message = "Alpine 根文件系统：\n" + new File(base, "root").getAbsolutePath()
                 + "\n\n用户 home（重装应用也保留）：\n" + new File(base, "home").getAbsolutePath()
                 + "\n\nproot 依赖库：\n" + new File(base, "L").getAbsolutePath();
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("存储路径")
                 .setMessage(message)
                 .setPositiveButton("知道了", null)

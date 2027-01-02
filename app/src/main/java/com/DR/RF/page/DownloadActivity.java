@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -576,7 +578,7 @@ public class DownloadActivity extends AppCompatActivity implements DownloadCente
                 R.layout.list_item_folder_picker, android.R.id.text1, names);
         lv.setAdapter(adapter);
 
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle("选择保存文件夹")
                 .setView(view)
                 .setPositiveButton("选择此文件夹", null)

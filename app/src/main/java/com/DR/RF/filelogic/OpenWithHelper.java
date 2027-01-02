@@ -1,5 +1,7 @@
 package com.DR.RF.filelogic;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -196,7 +198,7 @@ public final class OpenWithHelper {
         for (int i = 0; i < MODES.length; i++) {
             labels[i] = label(MODES[i]);
         }
-        new AlertDialog.Builder(activity)
+        new LocalizedAlertDialogBuilder(activity)
                 .setTitle("打开方式：" + file.getName())
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override
@@ -228,7 +230,7 @@ public final class OpenWithHelper {
             msg.append("可以继续选择「用其它应用打开」或「Whale 打开」。");
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+        AlertDialog.Builder builder = new LocalizedAlertDialogBuilder(activity)
                 .setTitle("文件信息")
                 .setMessage(msg.toString())
                 .setNegativeButton("关闭", null);

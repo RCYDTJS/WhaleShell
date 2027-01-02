@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.22.0 整理「⋯」菜单：只保留与当前目录直接相关的操作。
+     「文件下载 / 回收站」等全局入口统一放侧边抽屉，避免同一功能出现两遍、菜单越堆越长。 -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/menu_new_file"
+        android:title="New file" />
+    <item
+        android:id="@+id/menu_new_folder"
+        android:title="New folder" />
+    <item
+        android:id="@+id/menu_view_options"
+        android:title="Sort and Display..." />
+    <item
+        android:id="@+id/menu_android_data"
+        android:title="Android/data（β）" />
+    <item
+        android:id="@+id/menu_refresh"
+        android:title="Refresh Directory" />
+</menu>

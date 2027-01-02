@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 重复文件：单个副本行（复选框 + 文件名 / 所在目录） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <CheckBox
+        android:id="@+id/cb_dup_file"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:buttonTint="@color/app_accent"
+        android:contentDescription="Select the copies to move to the Recycle Bin"
+        android:minWidth="36dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tv_dup_file_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="middle"
+            android:fontFamily="sans-serif-medium"
+            android:singleLine="true"
+            android:textColor="@color/app_text_primary"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:id="@+id/tv_dup_file_path"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="middle"
+            android:singleLine="true"
+            android:textColor="@color/app_text_secondary"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+</LinearLayout>

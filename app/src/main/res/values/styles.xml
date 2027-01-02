@@ -13,6 +13,22 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="alertDialogTheme">@style/WS.Dialog</item>
         <item name="android:alertDialogTheme">@style/WS.Dialog</item>
+        <!-- 0.1.26.0：所有二级页面默认使用「淡入 + 轻滑」转场；底部切页在 BottomNavHelper 单独用交叉淡化 -->
+        <item name="android:windowAnimationStyle">@style/WS.WindowAnimation</item>
+    </style>
+
+    <!-- 0.1.26.0 页面转场：进入方向 14% 左滑 + 淡入，返回时反向轻滑；比系统默认更轻、更快 -->
+    <style name="WS.WindowAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/ws_page_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/ws_page_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/ws_page_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/ws_page_close_exit</item>
+    </style>
+
+    <!-- 0.1.26.0 弹窗转场：由 92% 轻弹到 100% + 淡入；关闭时轻缩淡出 -->
+    <style name="WS.DialogAnimation" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/ws_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/ws_dialog_exit</item>
     </style>
 
     <!-- 0.1.15 全站弹窗：大圆角、随 DayNight 换肤的玻璃卡片 -->
@@ -24,6 +40,7 @@
         <item name="android:textColorSecondary">@color/app_text_secondary</item>
         <item name="android:textColorAlertDialogListItem">@color/app_text_primary</item>
         <item name="android:backgroundDimAmount">0.55</item>
+        <item name="android:windowAnimationStyle">@style/WS.DialogAnimation</item>
     </style>
 
     <!-- 跨应用接收文件时的透明容器（只弹对话框，不显示页面） -->

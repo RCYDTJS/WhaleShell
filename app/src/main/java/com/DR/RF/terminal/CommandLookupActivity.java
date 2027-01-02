@@ -1,5 +1,7 @@
 package com.DR.RF.terminal;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -453,7 +455,7 @@ public class CommandLookupActivity extends AppCompatActivity {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.addView(content);
 
-        final AlertDialog dialog = new AlertDialog.Builder(this, R.style.WS_CmdDialog)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this, R.style.WS_CmdDialog)
                 .setCustomTitle(titleRow)
                 .setView(scroll)
                 .setPositiveButton("填入终端", new DialogInterface.OnClickListener() {

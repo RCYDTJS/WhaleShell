@@ -4,7 +4,17 @@
 
 ## 更新日志
 
-- **0.1.25.0（versionCode 55，最新）**：AI 回复导出 Markdown、AI 工具 41 → 45、深色 Toast 可读、抽屉分组、终端存储提示只提醒一次：
+- **0.1.26.4（versionCode 60，最新）**：过渡动画、本应用数据 / 系统字体快捷入口、APK 提取、界面语言跟随系统、README 精简 + 更新日志独立：
+  - **过渡动画**：`Motion` + `res/anim` 六套动画；二级页面右侧 14% 滑入 + 淡入（280ms），返回反向；弹窗 92% 轻弹到 100% + 淡入（230ms）；底部切页时胶囊滑动与新页面叠化同步、立即响应；文件 / 回收站 / 已安装应用 / 搜索结果首屏前 10 行错峰淡入上浮；复用行重置透明度与位移，避免错位。退场 / 暂停状态不重复播放。
+  - **快捷入口**：路径输入弹窗新增「本应用数据」（`/storage/emulated/0/Android/data/com.DR.RF`）、「本应用内部」（`/data/user/0/com.DR.RF/files`）、「系统字体」（`/system/usr/hyphen-data`）、「APK 输出」（`/storage/emulated/0/WhaleShell/apks`，自动创建）；保留原有 `~ 内部存储`、`~/Download`、`当前目录`。
+  - **提取 APK**：「已安装应用」长按 →「提取 APK」，解析系统包信息里的真实 APK 路径（无需列 `/data/app`），保存到 `/storage/emulated/0/WhaleShell/apks`；文件名 `应用名_版本.apk`，已存在自动追加序号；拆分安装的应用会同时复制 `xxx.split.N.apk` 并在结果里注明；失败给出原因。
+  - **界面语言跟随系统**：中文系统保持中文；其它语言显示英文。`res/layout-en`（32 个布局）、`res/menu-en`、`res/values-en` 覆盖 XML 文案；`Localizer` 在运行时翻译代码中的 2228 条中文文案（`res/raw/ui_en.tsv`），并处理 `N 项`、`文件夹 · N 项`、`已选 N 项` 等动态格式；`LocalizedAlertDialogBuilder` 覆盖 16 个文件的 64 处弹窗；Toast 同步翻译；未收录内容 / 文件名 / 终端输出 / AI 回复保持原文。
+  - **布局访问说明修正**：实测给 WhaleShell 开启「显示在其他应用上层」后 `/data/app` 仍被拒；系统 Shell 的 `id` 为 uid 10234 普通应用、`/data/app` 权限 `0711`（可进入、不可列目录）。移除 0.1.26.1 的悬浮窗权限请求与误导引导，恢复普通权限；/data 等系统目录访问以系统实际授权为准。
+  - **文档**：README 由 120+ 行精简为项目总览（下载、上手、功能速查、限制、构建、文档索引）；完整更新日志继续独立保存在本文件 `CHANGELOG.md`，README 不再重复堆叠历史细节。
+  - 测试：45 个测试类 / 544 个用例，0 失败、0 错误、2 个 Windows 符号链接用例跳过（含 `ApkExtractorTest` 7、`OverlayAccessTest` 已删除）。模拟器实测（Android 16 英文系统）：主界面 / 抽屉 / 路径弹窗 / 已安装应用全英文；7 个快捷入口；WhaleShell APK 提取成功（重名自动追加 (2)/(3)，不覆盖旧文件）；提取结果弹窗与长按菜单全英文。中文界面回归未在本次逐页截图（默认语言保持中文文案与资源）。
+  - 产物：`WhaleShell_Managet_0.1.26.4.apk`（19,725,131 字节；SHA-256 `0cf4c991780b5dd50bca3f531fdcd6c5270c3b20f7ff599bac7994b9185e1faa`）。已同步发布到 GitCode 与 GitHub；README 与 CHANGELOG 已同步到两个仓库，update.json 已指向本版本。
+
+- **0.1.25.0（versionCode 55）**：AI 回复导出 Markdown、AI 工具 41 → 45、深色 Toast 可读、抽屉分组、终端存储提示只提醒一次：
   - **AI 回复导出 .md**：每条 AI 回复下方新增「导出 .md」（长按回复 →「导出为 .md 文件」）；UTF-8 原样保留标题、列表、代码块等 Markdown 写法，保存到 `Download/WhaleMarkdown/whale_reply_yyyyMMdd_HHmmss.md`；同名不覆盖（自动追加 `_2`）；弹窗显示文件名、绝对路径、字符数，可「复制路径」；`ReplyMarkdownExporter` + `ReplyMarkdownExporterTest` 3。
   - **AI 工具 45 个（子智能体 44）**：新增 `empty_trash`（清空回收站）、`delete_trash_item`（按 id 彻底删除回收站单项）、`read_clipboard`（读取系统剪贴板文字，最多 12000 字符）、`write_clipboard`（把文字写入系统剪贴板，覆盖原内容）；四者默认需确认，只读模式全部拦截；`empty_trash` / `delete_trash_item` 属不可恢复操作，`read_clipboard` 属敏感读取；`WhaleToolDefinitionsTest` 校验 45 / 44。
   - **深色模式 Toast**：新增 `com.DR.RF.ui.Toast`，固定深蓝底 + 白字 + 浅描边 + 圆角，替代系统 TextToast 在深色下对比度不稳的外观；全应用 19 个 Java 文件的 Toast 引用统一切换，调用点不变。

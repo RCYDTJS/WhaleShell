@@ -26,6 +26,10 @@ public final class Toast {
 
     public static Toast makeText(Context context, CharSequence text, int duration) {
         String message = text == null ? "" : text.toString();
+        String localized = Localizer.translate(context, message);
+        if (localized != null) {
+            message = localized;
+        }
         return create(context, message, duration);
     }
 

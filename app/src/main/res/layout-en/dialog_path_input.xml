@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.16.0 点击路径 → 输入路径访问文件夹；0.1.26.4 加快捷入口 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="22dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="22dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:lineSpacingExtra="3dp"
+        android:text="Enter the folder path and click &quot;Go.&quot; You can also paste the file path, and it will automatically navigate to the folder where the file is located."
+        android:textColor="@color/app_text_primary"
+        android:textSize="13sp" />
+
+    <EditText
+        android:id="@+id/et_path_input"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_search_field"
+        android:hint="For example, /storage/emulated/0/Download or ~/Download"
+        android:imeOptions="actionGo"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp"
+        android:selectAllOnFocus="true"
+        android:singleLine="true"
+        android:textColor="@color/app_text_primary"
+        android:textColorHint="@color/app_text_secondary"
+        android:textSize="13.5sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_path_quick_home"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="Internal Storage"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_download"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="~/Download"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_current"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+                android:text="Current directory"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 0.1.26.4：本应用自己的数据目录 + 系统字体目录 + APK 输出目录 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_path_quick_app_data"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="App Data"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_app_files"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="Within this app"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_hyphen"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="System Fonts"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/tv_path_quick_apk"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_soft_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="APK Output"
+            android:textColor="@color/ui_set_pill_text"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tv_path_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:lineSpacingExtra="2dp"
+        android:textColor="@color/app_danger"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:lineSpacingExtra="2dp"
+        android:text="· ~ represents the root directory of the phone's internal storage (/storage/emulated/0)&#10;· Relative paths (e.g., Download/subdirectory, ../Pictures) are resolved based on the current directory&#10;· /sdcard, /mnt/sdcard, /storage/self/primary will be automatically mapped to internal storage&#10;· Quick access: This app's data = Android/data/com.DR.RF; This app's internal = /data/user/0/com.DR.RF/files; System fonts = /system/usr/hyphen-data; APK output = WhaleShell/apks&#10;· Tap &quot;Copy Current Path&quot; to copy the current directory, then paste and modify it."
+        android:textColor="@color/app_text_secondary"
+        android:textSize="10.5sp" />
+</LinearLayout>

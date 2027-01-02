@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -57,7 +59,7 @@ public class AboutActivity extends AppCompatActivity {
 
     // 显示用户协议弹窗
     private void showAgreementDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new LocalizedAlertDialogBuilder(this);
         builder.setTitle("用户协议");
 
         // 创建可滚动的 TextView 显示协议内容
@@ -89,7 +91,7 @@ public class AboutActivity extends AppCompatActivity {
             "项目地址：https://gitcode.com/Fantasm_s/WhaleShell\n" +
             "AI 维护声明见仓库 README。";
 
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
             .setTitle("参与人员")
             .setMessage(contributors)
             .setPositiveButton("关闭", null)

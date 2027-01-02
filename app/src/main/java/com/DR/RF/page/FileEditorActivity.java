@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.DialogInterface;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -251,7 +253,7 @@ public class FileEditorActivity extends AppCompatActivity {
                 }
                 if (error != null) {
                     loading = false;
-                    new AlertDialog.Builder(FileEditorActivity.this)
+                    new LocalizedAlertDialogBuilder(FileEditorActivity.this)
                             .setTitle("无法编辑")
                             .setMessage(error)
                             .setPositiveButton("关闭", new DialogInterface.OnClickListener() {
@@ -301,7 +303,7 @@ public class FileEditorActivity extends AppCompatActivity {
             return;
         }
         if (documentUri == null && isNew && file.exists() && file.length() > 0) {
-            new AlertDialog.Builder(this)
+            new LocalizedAlertDialogBuilder(this)
                     .setTitle("文件已存在")
                     .setMessage("同名文件已经存在，要覆盖它吗？\n" + file.getAbsolutePath())
                     .setPositiveButton("覆盖", new DialogInterface.OnClickListener() {
@@ -389,7 +391,7 @@ public class FileEditorActivity extends AppCompatActivity {
             finish();
             return;
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("有未保存的修改")
                 .setMessage("要保存后再退出吗？")
                 .setPositiveButton("保存并退出", new DialogInterface.OnClickListener() {

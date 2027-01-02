@@ -18,7 +18,8 @@ import android.widget.FrameLayout;
  * <p>一个真正的滑动高光胶囊：点击时缓动滑到目标 tab（带轻微拉伸），
  * 也可以按住底栏左右拖动，胶囊跟手移动并在松手后吸附到最近的 tab。
  * 文字/图标高亮通过 {@link OnHighlightListener} 交给 BottomNavHelper 上色，
- * 松手或动画结束后通过 {@link OnTabChosenListener} 通知打开对应页面。</p>
+ * 0.1.26.0 起点击/松手即通过 {@link OnTabChosenListener} 通知打开对应页面，
+ * 让胶囊滑动与新页面的转场动画同时进行，不再等胶囊停稳才切页。</p>
  */
 public class LiquidNavContainer extends FrameLayout {
 
@@ -155,11 +156,12 @@ public class LiquidNavContainer extends FrameLayout {
                 activeIndex = target;
                 setHighlight(target);
                 placeAtCenter(toCenter, 1f);
-                if (invokeChosen && chosenListener != null) chosenListener.onTabChosen(target);
             }
         });
         animator = a;
         a.start();
+        // 0.1.26.0：先启动新页面，让「胶囊滑动」和「页面交叉淡化」并行，切页更跟手。
+        if (invokeChosen && chosenListener != null) chosenListener.onTabChosen(target);
     }
 
     @Override

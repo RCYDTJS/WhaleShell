@@ -1,5 +1,7 @@
 package com.DR.RF.whale;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -361,7 +363,7 @@ public class WhaleActivity extends AppCompatActivity {
         String hint = Attachment.importErrorHint(error);
         String detail = error.getMessage() == null ? error.toString() : error.getMessage();
         String message = (hint.isEmpty() ? "" : hint + "\n\n") + "错误：" + detail;
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("读取文件失败")
                 .setMessage(message)
                 .setPositiveButton("重新选择", new DialogInterface.OnClickListener() {
@@ -535,7 +537,7 @@ public class WhaleActivity extends AppCompatActivity {
         chatStore.purgeOlderThan(System.currentTimeMillis() - ChatStore.RETENTION_MS);
         final List<ChatStore.Conversation> items = chatStore.listConversations();
         if (items.isEmpty()) {
-            new AlertDialog.Builder(this)
+            new LocalizedAlertDialogBuilder(this)
                     .setTitle("近期对话（保留 30 天）")
                     .setMessage("还没有历史对话。")
                     .setPositiveButton("新对话", new DialogInterface.OnClickListener() {
@@ -562,7 +564,7 @@ public class WhaleActivity extends AppCompatActivity {
         listView.setSelector(new ColorDrawable(android.graphics.Color.TRANSPARENT));
         listView.setPadding(dp(12), dp(8), dp(12), dp(4));
         listView.setClipToPadding(false);
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle("近期对话（保留 30 天）")
                 .setView(listView)
                 .setPositiveButton("新对话", new DialogInterface.OnClickListener() {
@@ -621,7 +623,7 @@ public class WhaleActivity extends AppCompatActivity {
                 }
                 String msg = AiPermissionPolicy.preview(call.name, call.arguments)
                         + "\n\n当前权限：" + AiPermissionPolicy.modeLabel(mode);
-                new AlertDialog.Builder(WhaleActivity.this)
+                new LocalizedAlertDialogBuilder(WhaleActivity.this)
                         .setTitle("AI 请求执行操作")
                         .setMessage(msg)
                         .setPositiveButton("允许本次", new DialogInterface.OnClickListener() {
@@ -674,7 +676,7 @@ public class WhaleActivity extends AppCompatActivity {
         } else {
             sb.append("\n可撤销：暂无（只记录普通文件的写入/重命名/移动/复制/删除；命令、下载、安装等不可撤销）");
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("AI 权限与操作记录")
                 .setMessage(sb.toString())
                 .setPositiveButton("关闭", null)
@@ -703,7 +705,7 @@ public class WhaleActivity extends AppCompatActivity {
         int checked = 1;
         String cur = currentAiPermissionMode();
         for (int i = 0; i < modes.length; i++) if (modes[i].equals(cur)) checked = i;
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("AI 操作权限")
                 .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
                     @Override
@@ -725,7 +727,7 @@ public class WhaleActivity extends AppCompatActivity {
             return;
         }
         final String label = AiUndoManager.pendingLabel(this);
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("撤销最近一次 AI 文件操作")
                 .setMessage("将恢复被覆盖的旧文件，并删除由「" + label + "」刚创建的目标文件。继续吗？")
                 .setPositiveButton("撤销", new DialogInterface.OnClickListener() {
@@ -742,7 +744,7 @@ public class WhaleActivity extends AppCompatActivity {
 
     private void confirmDeleteConversation(final ChatStore.Conversation conversation,
                                            final AlertDialog listDialog) {
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("删除对话")
                 .setMessage("确定删除「" + conversation.title + "」吗？")
                 .setPositiveButton("删除", new DialogInterface.OnClickListener() {
@@ -870,7 +872,7 @@ public class WhaleActivity extends AppCompatActivity {
                 "仅系统 Shell：/system/bin/sh（鸿蒙 / 卓易通推荐）"
         };
         int checked = isForceSystemShell() ? 1 : 0;
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("AI 执行环境")
                 .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
                     @Override
@@ -921,7 +923,7 @@ public class WhaleActivity extends AppCompatActivity {
         editText.setHint("sk-...");
         editText.setText(getApiKey());
 
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("DeepSeek API Key")
                 .setMessage("在 platform.deepseek.com → API Keys 里创建，形如 sk-xxxx")
                 .setView(editText)
@@ -1635,7 +1637,7 @@ public class WhaleActivity extends AppCompatActivity {
             final ReplyMarkdownExporter.Result result =
                     ReplyMarkdownExporter.write(dir, text, System.currentTimeMillis());
             final String path = result.file.getAbsolutePath();
-            new AlertDialog.Builder(this)
+            new LocalizedAlertDialogBuilder(this)
                     .setTitle("已导出 Markdown")
                     .setMessage("文件名：" + result.file.getName()
                             + "\n保存位置：" + path
@@ -1660,7 +1662,7 @@ public class WhaleActivity extends AppCompatActivity {
             Toast.makeText(this, "这条回复没有可复制的文字", Toast.LENGTH_SHORT).show();
             return;
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("复制 AI 回复")
                 .setItems(new String[]{"复制全部", "选择部分复制", "导出为 .md 文件"}, new DialogInterface.OnClickListener() {
                     @Override
@@ -1722,7 +1724,7 @@ public class WhaleActivity extends AppCompatActivity {
         scrollLp.topMargin = dp(4);
         box.addView(scroll, scrollLp);
 
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle("选择部分复制")
                 .setView(box)
                 .setPositiveButton("复制选中", null)

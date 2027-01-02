@@ -1,5 +1,7 @@
 package com.DR.RF.page;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.os.Environment;
@@ -369,7 +371,7 @@ public class DuplicateFilesActivity extends AppCompatActivity {
             return;
         }
         final List<String> paths = new ArrayList<String>(selected);
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("移到回收站")
                 .setMessage("将选中的 " + paths.size() + " 个文件移入回收站？\n\n"
                         + "· 默认每组保留的第一个文件不会被选中（除非你手动勾选）；\n"

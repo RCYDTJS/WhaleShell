@@ -126,6 +126,8 @@ public final class BottomNavHelper {
             Intent intent = new Intent(activity, target);
             intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             activity.startActivity(intent);
+            // 0.1.26.0：底部切页不走左右滑动，改为「轻上浮 + 交叉淡化」，和滑动胶囊呼应。
+            activity.overridePendingTransition(R.anim.ws_tab_enter, R.anim.ws_tab_exit);
         }
     }
 

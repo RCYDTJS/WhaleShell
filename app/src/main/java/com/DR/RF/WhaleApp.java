@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.DR.RF.main.AppState;
+import com.DR.RF.ui.Localizer;
 
 /**
  * 应用入口：启动时按用户设置应用浅色 / 深色 / 跟随系统主题。
@@ -21,6 +22,7 @@ public class WhaleApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Localizer.install(this);
         applyTheme(this);
         AppState.appStartedElapsed = android.os.SystemClock.elapsedRealtime();
     }

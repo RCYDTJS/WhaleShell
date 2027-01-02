@@ -1,5 +1,7 @@
 package com.DR.RF.main;
 
+import com.DR.RF.ui.LocalizedAlertDialogBuilder;
+
 import android.app.ActivityManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -38,6 +40,7 @@ import android.widget.ProgressBar;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import com.DR.RF.ui.Toast;
+import com.DR.RF.ui.Motion;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -383,7 +386,7 @@ if (fileListView != null) {
 }
                     
         private void showUserAgreementDialog() {
-                AlertDialog.Builder builder = new AlertDialog.Builder(this);
+                AlertDialog.Builder builder = new LocalizedAlertDialogBuilder(this);
                 builder.setTitle("用户协议");
 
                 // 创建可滚动的 TextView 显示协议内容
@@ -665,6 +668,8 @@ private void loadDirectory(File dir) {
     }
 
     updateToolbarTitle();
+    // 0.1.26.0：切目录 / 返回文件页时，让当前屏幕上的行依次淡入并轻上浮。
+    Motion.staggerList(fileListView);
 }
 
     /** 顶栏两行标题：大标题=当前目录名（内部存储/文件夹名），小字=完整路径，右侧=项目数 */
@@ -703,7 +708,7 @@ private void loadDirectory(File dir) {
         String msg = "文件存在\n";
         msg += "大小: " + file.length() + "B\n";
         msg += "修改时间: " + new Date(file.lastModified()).toString();
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("文件状态")
                 .setMessage(msg)
                 .setPositiveButton("确定", null)
@@ -962,8 +967,12 @@ private void loadDirectory(File dir) {
         TextView quickHome = view.findViewById(R.id.tv_path_quick_home);
         TextView quickDownload = view.findViewById(R.id.tv_path_quick_download);
         TextView quickCurrent = view.findViewById(R.id.tv_path_quick_current);
+        TextView quickAppData = view.findViewById(R.id.tv_path_quick_app_data);
+        TextView quickAppFiles = view.findViewById(R.id.tv_path_quick_app_files);
+        TextView quickHyphen = view.findViewById(R.id.tv_path_quick_hyphen);
+        TextView quickApk = view.findViewById(R.id.tv_path_quick_apk);
 
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle("输入路径访问文件夹")
                 .setView(view)
                 .setPositiveButton("前往", null)
@@ -1010,22 +1019,32 @@ private void loadDirectory(File dir) {
                     input.setText("~");
                 } else if (id == R.id.tv_path_quick_download) {
                     input.setText("~/Download");
-                } else {
+                } else if (id == R.id.tv_path_quick_current) {
                     input.setText(DirAccess.logicalPath(currentDir));
+                } else if (id == R.id.tv_path_quick_app_data) {
+                    input.setText(new File(home, "Android/data/" + getPackageName()).getAbsolutePath());
+                } else if (id == R.id.tv_path_quick_app_files) {
+                    input.setText(getFilesDir().getAbsolutePath());
+                } else if (id == R.id.tv_path_quick_hyphen) {
+                    input.setText("/system/usr/hyphen-data");
+                } else if (id == R.id.tv_path_quick_apk) {
+                    File out = new File(home, "WhaleShell/apks");
+                    if (!out.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        out.mkdirs();
+                    }
+                    input.setText(out.getAbsolutePath());
                 }
                 input.setSelection(input.getText().length());
                 error.setVisibility(View.GONE);
                 input.requestFocus();
             }
         };
-        if (quickHome != null) {
-            quickHome.setOnClickListener(chipClick);
-        }
-        if (quickDownload != null) {
-            quickDownload.setOnClickListener(chipClick);
-        }
-        if (quickCurrent != null) {
-            quickCurrent.setOnClickListener(chipClick);
+        for (TextView chip : new TextView[]{quickHome, quickDownload, quickCurrent,
+                quickAppData, quickAppFiles, quickHyphen, quickApk}) {
+            if (chip != null) {
+                chip.setOnClickListener(chipClick);
+            }
         }
 
         input.setText(DirAccess.logicalPath(currentDir));
@@ -1117,7 +1136,7 @@ private void loadDirectory(File dir) {
         rgOrder.check(fileSortAscending ? R.id.rb_sort_asc : R.id.rb_sort_desc);
         cbHidden.setChecked(showHiddenFiles);
 
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("排序与显示")
                 .setView(view)
                 .setPositiveButton("应用", new DialogInterface.OnClickListener() {
@@ -1157,7 +1176,7 @@ private void loadDirectory(File dir) {
         }
         final boolean isFile = file.isFile();
         final String[] hashHolder = new String[1];
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle(isFile ? "文件详情" : "文件夹详情")
                 .setMessage(isFile ? "正在读取详情并计算 SHA-256…" : "正在统计文件夹大小…")
                 .setPositiveButton("关闭", null)
@@ -1237,7 +1256,7 @@ private void loadDirectory(File dir) {
             message.append("\n\n注意：该文件受保护，移入回收站时会同时清除它的保护 / 标记状态，避免监控服务自动恢复它。");
         }
         final boolean protectedFile = isProtected;
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("移入回收站")
                 .setMessage(message.toString())
                 .setPositiveButton("移入回收站", new DialogInterface.OnClickListener() {
@@ -1359,7 +1378,7 @@ private void loadDirectory(File dir) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             return true;
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("需要 Android 8.0 及以上")
                 .setMessage("当前系统版本过低，压缩/解压功能需要 Android 8.0 及以上。\n\n当前系统：Android "
                         + Build.VERSION.RELEASE + "（API " + Build.VERSION.SDK_INT + "）。\n"
@@ -1384,7 +1403,7 @@ private void loadDirectory(File dir) {
         }
         final String[] labels = {"ZIP（通用，推荐）", "tar.gz（Linux / 终端常用）"};
         final String[] formats = {ArchiveManager.FORMAT_ZIP, ArchiveManager.FORMAT_TAR_GZ};
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("压缩：" + source.getName())
                 .setSingleChoiceItems(labels, 0, null)
                 .setPositiveButton("开始压缩", new DialogInterface.OnClickListener() {
@@ -1527,7 +1546,7 @@ private void loadDirectory(File dir) {
             input.setText(defaultDir.getAbsolutePath());
             input.setSelection(input.getText().length());
         }
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle("解压到哪？")
                 .setView(view)
                 .setPositiveButton("开始解压", null)
@@ -1707,7 +1726,7 @@ private void loadDirectory(File dir) {
                 bar.setProgress(0);
             }
         }
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new LocalizedAlertDialogBuilder(this)
                 .setTitle(title)
                 .setView(view)
                 .setCancelable(false)
@@ -1785,7 +1804,7 @@ private void loadDirectory(File dir) {
                 ? output.getAbsolutePath() : result.outputPath;
         sb.append("\n\n位置：\n").append(location);
         final String finalLocation = location;
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+        AlertDialog.Builder builder = new LocalizedAlertDialogBuilder(this)
                 .setTitle(action + "完成")
                 .setMessage(sb.toString())
                 .setNegativeButton("关闭", null);
@@ -1854,7 +1873,7 @@ private void loadDirectory(File dir) {
     }
 
     private void showArchiveResultDialog(String title, String message) {
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton("知道了", null)
@@ -1950,7 +1969,7 @@ private void loadDirectory(File dir) {
         final EditText input = new EditText(this);
         input.setSingleLine(true);
         input.setHint(isFile ? "例如 note.txt" : "例如 新文件夹");
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle(isFile ? "新建文件" : "新建文件夹")
                 .setMessage("位置：" + DirAccess.logicalPath(currentDir))
                 .setView(input)
@@ -1989,7 +2008,7 @@ private void loadDirectory(File dir) {
         input.setText(file.getName());
         input.setSelection(file.getName().length());
         input.setSingleLine(true);
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("重命名")
                 .setView(input)
                 .setPositiveButton("确定", new DialogInterface.OnClickListener() {
@@ -2040,7 +2059,7 @@ private void loadDirectory(File dir) {
         if (isProtected) {
             message += "\n\n注意：该文件受保护，删除后监控服务可能会尝试恢复它。";
         }
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("彻底删除")
                 .setMessage(message)
                 .setPositiveButton("彻底删除", new DialogInterface.OnClickListener() {
@@ -2437,7 +2456,7 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     private void showUpdateDialog(String version, String releaseNotes) {
         String message = (releaseNotes == null || releaseNotes.trim().isEmpty())
                 ? "发现新版本，是否查看更新详情？" : releaseNotes;
-        new AlertDialog.Builder(this)
+        new LocalizedAlertDialogBuilder(this)
                 .setTitle("发现新版本 " + version)
                 .setMessage(message)
                 .setPositiveButton("查看更新", new DialogInterface.OnClickListener() {
@@ -2456,7 +2475,7 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     }
 
   private void showTutorialDialog() {
-    AlertDialog.Builder builder = new AlertDialog.Builder(this);
+    AlertDialog.Builder builder = new LocalizedAlertDialogBuilder(this);
     builder.setTitle("📖 使用教程");
 
     // 教程内容（0.1.15.0：界面焕新说明 + 0.1.14.0 新功能；完整版见仓库《使用教程.md》）
@@ -2733,6 +2752,9 @@ protected void onResume() {
             } else {
                 holder = (FileRowHolder) convertView.getTag();
             }
+            // 0.1.26.0：错峰入场只针对当前可见行；复用的行先复原透明度/位移，避免残留半透明。
+            convertView.setAlpha(1f);
+            convertView.setTranslationY(0f);
 
             String fileName = fileNames.get(position);
             File file = new File(currentDir, fileName);

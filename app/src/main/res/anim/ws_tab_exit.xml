@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.26.0 底部标签切换：旧页面快速变淡，给新页面让出视野 -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="180"
+    android:fromAlpha="1"
+    android:interpolator="@android:interpolator/accelerate_decelerate"
+    android:toAlpha="0.55" />

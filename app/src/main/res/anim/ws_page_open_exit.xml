@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.26.0 二级页面进入时，旧页面略向左让位并轻微变淡 -->
+<set xmlns:android="http://schemas.android.com/apk/res/android">
+    <translate
+        android:duration="280"
+        android:fromXDelta="0"
+        android:interpolator="@android:interpolator/decelerate_cubic"
+        android:toXDelta="-4%p" />
+    <alpha
+        android:duration="280"
+        android:fromAlpha="1"
+        android:interpolator="@android:interpolator/decelerate_cubic"
+        android:toAlpha="0.86" />
+</set>
